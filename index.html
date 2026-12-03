@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Gorilla Tag Web // Gorilla OS 2.5</title>
   <link rel="preconnect" href="https://googleapis.com" />
-  <link href="https://googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=27" />
+  <link href="https://googleapis.com" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=28" />
   <script>
     window.addEventListener('error', function(e) {
       console.error('SCRIPT ERROR:', e.message, e.filename, e.lineno);
@@ -68,6 +68,10 @@
   <div id="gtag-vip-flare-banner" class="gtag-hidden">
     <div id="vip-flare-sender">[★] VIP BROADCAST</div>
     <div id="vip-flare-msg"></div>
+  </div>
+  <div id="gtag-mod-flare-banner" class="gtag-hidden">
+    <div id="mod-flare-sender">[!] MODERATOR BROADCAST</div>
+    <div id="mod-flare-msg"></div>
   </div>
   <div id="gtag-toast" class="gtag-hidden">
     <div id="gtag-toast-title">GORILLA OS</div>
@@ -174,7 +178,6 @@
             </div>
             <span class="ios-app-label">HUD STUDIO</span>
           </button>
-
           <!-- 7. MONKE INJECTOR (CUSTOM CODED MOD UPLOADER) -->
           <button class="ios-app-tile" onclick="openGorillaApp('injector')">
             <div class="ios-app-icon icon-injector">
@@ -278,7 +281,6 @@
           </button>
         </div>
       </div>
-
       <!-- APP 1: STUMP ACCOUNT + ELEMENT VIP SIGN-IN & CHAT -->
       <div id="tab-chat" class="ios-app-view gtag-hidden">
         <div id="matrix-login-box" class="auth-dual-grid">
@@ -379,7 +381,6 @@
           <button class="gtag-btn" onclick="playMonkeSound('shinyrock')">[★] SHINY ROCK CHIME</button>
         </div>
       </div>
-
       <!-- APP 3: STANDARD MODS -->
       <div id="tab-mods" class="ios-app-view gtag-hidden">
         <div style="display:flex; justify-content:space-between; align-items:center; font-size:8px; margin-bottom:8px;">
@@ -455,124 +456,41 @@
       <div id="tab-shop" class="ios-app-view gtag-hidden">
         <div id="banana-shop-container"></div>
       </div>
-
-      <!-- APP 6: HUD STUDIO (DRAG-AND-DROP BLOCKS & VARIABLES BUILDER) -->
-      <div id="tab-hudstudio" class="ios-app-view gtag-hidden">
-        <div class="hudstudio-topbar">
-          <input id="hudstudio-menu-name" type="text" maxlength="22" value="MY CUSTOM HUD" placeholder="MENU TITLE" />
-          <input id="hudstudio-accent-color" type="color" value="#4cc9f0" title="Menu Accent Color" />
-          <button id="hudstudio-live-toggle" class="gtag-btn active" onclick="toggleHudStudioLiveMenu()">HUD: ON</button>
-          <button class="gtag-btn" onclick="downloadHudStudioMenu()">DOWNLOAD</button>
-          <button class="gtag-btn vip-tab-btn" onclick="shareHudStudioMenuToChat()">SHARE</button>
-        </div>
-
-        <div class="hudstudio-workspace">
-          <!-- LEFT: DRAGGABLE BLOCK PALETTE -->
-          <div class="hudstudio-col">
-            <div class="hudstudio-col-head">BLOCKS (DRAG)</div>
-            <div class="hudstudio-palette">
-              <div class="hs-palette-block" draggable="true" data-block-type="toggle" onclick="addHudStudioBlock('toggle')">+ TOGGLE SWITCH</div>
-              <div class="hs-palette-block" draggable="true" data-block-type="button" onclick="addHudStudioBlock('button')">+ ACTION BUTTON</div>
-              <div class="hs-palette-block" draggable="true" data-block-type="slider" onclick="addHudStudioBlock('slider')">+ VALUE SLIDER</div>
-              <div class="hs-palette-block" draggable="true" data-block-type="var_text" onclick="addHudStudioBlock('var_text')">+ VAR READOUT</div>
-              <div class="hs-palette-block" draggable="true" data-block-type="stat_bn" onclick="addHudStudioBlock('stat_bn')">+ BANANA COUNTER</div>
-              <div class="hs-palette-block" draggable="true" data-block-type="stat_clock" onclick="addHudStudioBlock('stat_clock')">+ LIVE CLOCK</div>
-            </div>
-
-            <div class="hudstudio-col-head" style="margin-top:8px;">VARIABLES</div>
-            <div class="hs-var-creator">
-              <input id="hs-new-var-name" type="text" maxlength="12" placeholder="varName" />
-              <input id="hs-new-var-val" type="text" maxlength="16" placeholder="0" />
-              <button class="gtag-btn" style="padding:4px 6px; font-size:7px;" onclick="createHudStudioVariable()">+</button>
-            </div>
-            <div id="hudstudio-var-list" class="hs-var-list"></div>
-          </div>
-
-          <!-- CENTER: DROP CANVAS -->
-          <div class="hudstudio-col">
-            <div class="hudstudio-col-head">
-              <span>MENU CANVAS</span>
-              <button class="gtag-btn modfeat-tab-btn" style="padding:2px 5px; font-size:6.5px;" onclick="clearHudStudioCanvas()">CLEAR</button>
-            </div>
-            <div id="hudstudio-drop-canvas" class="hudstudio-canvas"></div>
-          </div>
-
-          <!-- RIGHT: SELECTED BLOCK INSPECTOR -->
-          <div class="hudstudio-col">
-            <div class="hudstudio-col-head">BLOCK PROPS</div>
-            <div id="hudstudio-prop-inspector" class="hs-inspector">
-              <div style="font-size:6.5px; color:#88a8b8; line-height:1.5;">
-                DRAG OR CLICK A BLOCK ON THE LEFT, THEN CLICK IT IN THE CANVAS TO EDIT ITS VARIABLE &amp; ACTION.
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <!-- APP 7: MONKE INJECTOR (.ZIP MOD PACKAGES + .JS/.JSON) -->
-      <div id="tab-injector" class="ios-app-view gtag-hidden">
-        <div style="display:flex; justify-content:space-between; align-items:center; font-size:8px; color:#00ff88; margin-bottom:8px;">
-          <span>MONKE INJECTOR // .ZIP MOD PACKAGES</span>
-          <span id="injector-status-pill" style="font-size:7px; color:#00ff88;">0 ACTIVE / 0 LOADED</span>
-        </div>
-
-        <input id="injector-file-input" type="file" accept=".zip,.js,.json" multiple class="gtag-hidden" />
-
-        <div id="injector-dropzone" class="injector-dropzone" onclick="document.getElementById('injector-file-input').click()">
-          <div style="font-size:8px; color:#00ff88; margin-bottom:5px;">[ + UPLOAD .ZIP MOD PACKAGE (index.html + ASSETS) ]</div>
-          <div style="font-size:6.5px; color:#9cffc9;">DRAG &amp; DROP OR CLICK TO SELECT A .ZIP WITH index.html + OPTIONAL FILES</div>
-        </div>
-
-        <div style="display:flex; gap:6px; margin-bottom:8px;">
-          <button class="gtag-btn" style="flex:1; border-color:#00ff88; color:#00ff88; font-size:7px;" onclick="document.getElementById('injector-file-input').click()">BROWSE .ZIP</button>
-          <button class="gtag-btn" style="font-size:7px;" onclick="downloadSampleModTemplate()">.ZIP TEMPLATE</button>
-          <button class="gtag-btn modfeat-tab-btn" style="font-size:7px;" onclick="ejectAllCustomMods()">EJECT ALL</button>
-        </div>
-
-        <div id="injector-mod-list" class="injector-mod-list"></div>
-
-        <div id="injector-console-log" class="injector-console">
-          <div>&gt; MONKE INJECTOR v2.5 READY — UPLOAD A .ZIP CONTAINING index.html + OPTIONAL FILES</div>
-        </div>
-      </div>
-
-      <!-- APP 8: MOD FEATURES (TEMP BAN & BANANA OVERRIDE ONLY) -->
-      <div id="tab-modfeatures" class="ios-app-view gtag-hidden">
-        <div id="modfeatures-locked-view" class="gtag-panel-box" style="border-color:#ff4444; text-align:center; padding:16px;">
-          <div style="font-size:9px; color:#ff4444; margin-bottom:10px;">MODERATOR FEATURES // ACCESS REQUIRED</div>
-          <div id="modfeatures-code-error" style="font-size:7px; color:#ff4444; margin-bottom:8px;"></div>
-          <div class="gtag-input-row" style="margin-bottom:10px;">
-            <span style="color:#ff4444; font-size:8px;">CODE:</span>
-            <input id="modfeatures-code-input" type="password" placeholder="ENTER MODERATOR CODE..." />
-            <button class="gtag-btn modfeat-tab-btn" onclick="unlockModFeatures()">UNLOCK</button>
-          </div>
-        </div>
-
         <div id="modfeatures-unlocked-view" class="gtag-hidden">
           <div style="display:flex; justify-content:space-between; align-items:center; font-size:8px; color:#ff4444; margin-bottom:8px;">
             <span id="modfeatures-selected-label">TARGET: ALL</span>
             <button class="gtag-btn modfeat-tab-btn" style="font-size:7px;" onclick="triggerTempUnban()">LIFT TEMP BAN</button>
           </div>
-          <div class="gtag-chat-layout" style="height:215px;">
+          <div class="gtag-chat-layout" style="height:225px;">
             <div class="gtag-room-sidebar" style="border-color:#551a1a;">
               <div class="gtag-sidebar-head"><span>ONLINE PLAYERS</span></div>
-              <div id="modfeatures-target-list" style="display:flex; flex-direction:column; gap:5px; max-height:175px; overflow-y:auto;"></div>
+              <div id="modfeatures-target-list" style="display:flex; flex-direction:column; gap:5px; max-height:185px; overflow-y:auto;"></div>
             </div>
-            <div class="gtag-chat-main" style="gap:10px;">
-              <div class="gtag-panel-box" style="border-color:#551a1a; margin-bottom:0;">
-                <div style="font-size:8px; color:#ff6666; margin-bottom:8px;">MODERATION // TEMP BAN</div>
-                <div style="display:flex; gap:6px; flex-wrap:wrap;">
-                  <button class="gtag-btn modfeat-tab-btn" onclick="triggerTempBan(5)">TEMP BAN (5 MIN)</button>
-                  <button class="gtag-btn modfeat-tab-btn" onclick="triggerTempBan(15)">TEMP BAN (15 MIN)</button>
-                  <button class="gtag-btn modfeat-tab-btn" onclick="triggerTempUnban()">UNBAN TARGET</button>
+            <div class="gtag-chat-main" style="gap:7px; overflow-y:auto;">
+              <div class="gtag-panel-box" style="border-color:#551a1a; margin-bottom:0; padding:9px;">
+                <div style="font-size:7.5px; color:#ff6666; margin-bottom:6px;">MOD FLARE // GLOBAL ALERT</div>
+                <div class="gtag-input-row">
+                  <input id="mod-flare-input" type="text" maxlength="85" placeholder="RED MOD BROADCAST..." />
+                  <button type="button" class="gtag-btn modfeat-tab-btn" style="font-size:6.5px; white-space:nowrap;" onclick="sendModBroadcastFlare()">SEND FLARE</button>
                 </div>
               </div>
-              <div class="gtag-panel-box" style="border-color:#551a1a; margin-bottom:0;">
-                <div style="font-size:8px; color:#ff6666; margin-bottom:8px;">BANANA ECONOMY OVERRIDE</div>
-                <div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap;">
-                  <input id="mod-bn-amt" type="number" min="0" value="100" style="width:105px; background:#0a0202; border:1px solid #ff4444; color:#ff6666; font-family:'Press Start 2P', monospace; font-size:9px; padding:6px;" />
-                  <button type="button" class="gtag-btn modfeat-tab-btn" onclick="setMyBananaCount()">SET MY BN</button>
-                  <button type="button" class="gtag-btn modfeat-tab-btn" onclick="setTargetBananaCount()">SET TARGET BN</button>
+              <div class="gtag-panel-box" style="border-color:#551a1a; margin-bottom:0; padding:9px;">
+                <div style="font-size:7.5px; color:#ff6666; margin-bottom:6px;">MODERATION // CUSTOM TEMP BAN</div>
+                <div style="display:flex; gap:6px; align-items:center; margin-bottom:6px;">
+                  <input id="mod-ban-mins" type="number" min="1" value="10" style="width:65px; background:#0a0202; border:1px solid #ff4444; color:#ff6666; font-family:'Press Start 2P', monospace; font-size:8px; padding:5px;" title="Minutes" />
+                  <input id="mod-ban-reason" type="text" maxlength="80" placeholder="BAN REASON..." style="flex:1; background:#0a0202; border:1px solid #ff4444; color:#ffbbbb; font-family:'Press Start 2P', monospace; font-size:7.5px; padding:5px;" />
+                </div>
+                <div style="display:flex; gap:6px; flex-wrap:wrap;">
+                  <button type="button" class="gtag-btn modfeat-tab-btn" style="font-size:7px;" onclick="triggerTempBan()">BAN TARGET</button>
+                  <button type="button" class="gtag-btn modfeat-tab-btn" style="font-size:7px;" onclick="triggerTempUnban()">UNBAN</button>
+                </div>
+              </div>
+              <div class="gtag-panel-box" style="border-color:#551a1a; margin-bottom:0; padding:9px;">
+                <div style="font-size:7.5px; color:#ff6666; margin-bottom:6px;">BANANA ECONOMY OVERRIDE</div>
+                <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
+                  <input id="mod-bn-amt" type="number" min="0" value="100" style="width:85px; background:#0a0202; border:1px solid #ff4444; color:#ff6666; font-family:'Press Start 2P', monospace; font-size:8px; padding:5px;" />
+                  <button type="button" class="gtag-btn modfeat-tab-btn" style="font-size:6.5px;" onclick="setMyBananaCount()">SET MY BN</button>
+                  <button type="button" class="gtag-btn modfeat-tab-btn" style="font-size:6.5px;" onclick="setTargetBananaCount()">SET TARGET BN</button>
                 </div>
               </div>
             </div>
@@ -617,13 +535,11 @@
         </div>
       </div>
 
-      <!-- iOS HOME INDICATOR BAR -->
       <div class="ios-home-indicator-wrap" onclick="openGorillaApp('home')" title="Return to Home Screen">
         <div class="ios-home-indicator"></div>
       </div>
     </div>
   </div>
-
   <!-- iOS APP ROUTER & STATUS CLOCK BRIDGE -->
   <script>
     (function initGorillaOSRouter() {
@@ -723,13 +639,12 @@
     })();
   </script>
 
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <script src="soundboard.js?v=27"></script>
-  <script src="ui-keybinds.js?v=27"></script>
-  <script src="storage.js?v=27"></script>
-  <script src="chat.js?v=27"></script>
-  <script src="banana-shop.js?v=27"></script>
-
+  <script src="https://cloudflare.com"></script>
+  <script src="soundboard.js?v=28"></script>
+  <script src="ui-keybinds.js?v=28"></script>
+  <script src="storage.js?v=28"></script>
+  <script src="chat.js?v=28"></script>
+  <script src="banana-shop.js?v=28"></script>
   <!-- PARALLEL & CACHED UNITY BOOT LOADER -->
   <script>
     (async function bootGorillaTagUnity() {
@@ -756,15 +671,11 @@
           try {
             const req = indexedDB.open("GorillaOS_UnityDataCache", 1);
             req.onupgradeneeded = () => {
-              if (!req.result.objectStoreNames.contains("builds")) {
-                req.result.createObjectStore("builds");
-              }
+              if (!req.result.objectStoreNames.contains("builds")) req.result.createObjectStore("builds");
             };
             req.onsuccess = () => resolve(req.result);
             req.onerror = () => resolve(null);
-          } catch (_) {
-            resolve(null);
-          }
+          } catch (_) { resolve(null); }
         });
       }
 
@@ -773,13 +684,10 @@
         if (!db) return null;
         return new Promise((resolve) => {
           try {
-            const tx = db.transaction("builds", "readonly");
-            const req = tx.objectStore("builds").get(key);
+            const req = db.transaction("builds", "readonly").objectStore("builds").get(key);
             req.onsuccess = () => resolve(req.result || null);
             req.onerror = () => resolve(null);
-          } catch (_) {
-            resolve(null);
-          }
+          } catch (_) { resolve(null); }
         });
       }
 
@@ -792,9 +700,7 @@
             tx.objectStore("builds").put(blob, key);
             tx.oncomplete = () => resolve();
             tx.onerror = () => resolve();
-          } catch (_) {
-            resolve();
-          }
+          } catch (_) { resolve(); }
         });
       }
 
@@ -835,7 +741,6 @@
                 partLoaded[partIndex] = 0;
                 const res = await fetch(url, { signal: ctrl.signal });
                 if (!res.ok) throw new Error(`Part ${partIndex + 1} HTTP ${res.status}`);
-
                 const len = parseInt(res.headers.get("Content-Length") || "0", 10);
                 if (len > 0) partTotals[partIndex] = len;
 
@@ -871,10 +776,7 @@
           }
 
           setProgress(3, `DOWNLOADING GAME DATA (0/${TOTAL_PARTS} PARTS)...`);
-          const chunks = await Promise.all(
-            Array.from({ length: TOTAL_PARTS }, (_, idx) => fetchChunkWithRetry(idx))
-          );
-
+          const chunks = await Promise.all(Array.from({ length: TOTAL_PARTS }, (_, idx) => fetchChunkWithRetry(idx)));
           mergedBlob = new Blob(chunks, { type: "application/octet-stream" });
           setProgress(64, "SAVING GAME DATA TO BROWSER CACHE...");
           await saveCachedBuildBlob(cacheKey, mergedBlob);
