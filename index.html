@@ -7,6 +7,7 @@
   <link rel="preconnect" href="https://googleapis.com" />
   <link href="https://googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="style.css?v=32" />
+  <link rel="stylesheet" href="options-plus.css?v=32" />
   <script>
     window.addEventListener('error', function(e) {
       console.error('SCRIPT ERROR:', e.message, e.filename, e.lineno);
@@ -46,6 +47,92 @@
   </div>
   <div id="gtag-hud-hint" title="Drag to move">[TAB] HOME | [T] CHAT | [B] SFX</div>
   <div id="gtag-leaderboard" title="Drag to move">
+      <div id="gtag-leaderboard" title="Drag to move">
+    <div class="gtag-lb-header"><span>ONLINE MONKES</span><span id="lb-count">1 ONLINE</span></div>
+    <div id="lb-list" class="gtag-lb-list"></div>
+  </div>
+
+  <!-- OPTIONS+ OVERLAY PANEL -->
+  <div id="options-plus-panel" class="hidden">
+    <div id="options-header">
+      <span>OPTIONS+ // INTERFACE</span>
+      <span id="header-bind-badge" class="badge">[CTRL]</span>
+    </div>
+
+    <div class="options-tabs">
+      <button class="tab-btn active" data-tab="theme">OS THEME</button>
+      <button class="tab-btn" data-tab="hud">HUD &amp; KEYS</button>
+      <button class="tab-btn" data-tab="presets">PRESETS</button>
+    </div>
+
+    <!-- Tab 1: OS Theme -->
+    <div id="tab-theme" class="tab-content">
+      <div class="control-row">
+        <label for="os-accent-color">PRIMARY ACCENT</label>
+        <input type="color" id="os-accent-color" value="#33ff33" />
+      </div>
+      <div class="control-row">
+        <label for="os-secondary-color">SECONDARY / VIP</label>
+        <input type="color" id="os-secondary-color" value="#ffaa00" />
+      </div>
+      <div class="control-group">
+        <div class="label-row">
+          <span>SHELL OPACITY</span>
+          <span id="val-opacity">94%</span>
+        </div>
+        <input type="range" id="os-opacity" min="30" max="100" value="94" />
+      </div>
+      <div class="control-group">
+        <div class="label-row">
+          <span>CORNER ROUNDNESS</span>
+          <span id="val-radius">26px</span>
+        </div>
+        <input type="range" id="os-radius" min="0" max="40" value="26" />
+      </div>
+      <div class="control-group">
+        <div class="label-row">
+          <span>GLOW INTENSITY</span>
+          <span id="val-glow">30px</span>
+        </div>
+        <input type="range" id="os-glow" min="0" max="60" value="30" />
+      </div>
+      <button id="toggle-scanlines">OS SCANLINES: ON</button>
+    </div>
+
+    <!-- Tab 2: HUD & Keys -->
+    <div id="tab-hud" class="tab-content hidden">
+      <div class="control-group">
+        <button id="toggle-shift-lock">SHIFT LOCK (HOLD SHIFT): OFF</button>
+        <div class="sub-hint">KEEPS [SHIFT] KEY HELD DOWN</div>
+      </div>
+      <div class="control-group">
+        <div class="label-row">
+          <span>MENU TOGGLE KEY</span>
+          <span id="val-menu-key">CTRL</span>
+        </div>
+        <button id="btn-rebind-menu">REBIND MENU KEY</button>
+      </div>
+      <div class="control-group">
+        <div class="label-row">
+          <span>HUD MODULE SCALE</span>
+          <span id="val-hud-scale">100%</span>
+        </div>
+        <input type="range" id="os-hud-scale" min="50" max="150" value="100" />
+      </div>
+      <button id="toggle-hide-hints">HIDE BOTTOM KEY HINT: OFF</button>
+    </div>
+
+    <!-- Tab 3: Presets -->
+    <div id="tab-presets" class="tab-content hidden">
+      <button class="preset-btn" data-preset="cyber">CYBER ICE BLUE</button>
+      <button class="preset-btn" data-preset="crimson">RED ALERT</button>
+      <button class="preset-btn" data-preset="stealth">STEALTH GLASS</button>
+      <button class="preset-btn danger" data-preset="reset">RESET GORILLA OS UI</button>
+    </div>
+  </div>
+
+  <div id="shift-lock-pill" class="hidden">SHIFT LOCK: ON</div>
+
     <div class="gtag-lb-header"><span>ONLINE MONKES</span><span id="lb-count">1 ONLINE</span></div>
     <div id="lb-list" class="gtag-lb-list"></div>
   </div>
@@ -681,6 +768,7 @@
   <script src="storage.js?v=32"></script>
   <script src="chat.js?v=32"></script>
   <script src="banana-shop.js?v=32"></script>
+  <script src="options-plus.js?v=32"></script>
   <!-- PARALLEL & CACHED UNITY BOOT LOADER -->
   <script>
     (async function bootGorillaTagUnity() {
