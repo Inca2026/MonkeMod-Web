@@ -751,7 +751,7 @@
 
     joinedRooms = [];
     if (generalRoomId) joinedRooms.push({ id: generalRoomId, name: "#GENERAL", readOnly: false });
-    if (rulesRoomId) joinedRooms.push({ id: rulesRoomId, name: "#RULES", readOnly: true });
+    if (rulesRoomId) joinedRooms.push({ id: rulesRoomId, name: "#UPDATES", readOnly: true });
     currentRoomId = generalRoomId;
     renderRoomSidebar();
     await loadRoomHistory(currentRoomId, 100);
@@ -1059,7 +1059,7 @@
     const activeRoom = joinedRooms.find((r) => r.id === currentRoomId);
     if (activeRoom?.readOnly && !modFeaturesUnlocked) {
       window.playTerminalSfx?.("error");
-      window.triggerModToast?.("READ-ONLY CHANNEL", "ONLY MODERATORS CAN POST IN #RULES.");
+      window.triggerModToast?.("READ-ONLY CHANNEL", "ONLY MODERATORS CAN POST IN #UPDATES.");
       return;
     }
     const input = document.getElementById("chat-input");
