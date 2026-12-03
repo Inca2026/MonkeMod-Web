@@ -16,7 +16,9 @@
     "gtag_keybinds",
     "gtag_hud_positions",
     "gtag_hud_studio",
-    "gtag_injector_mods"
+    "gtag_injector_mods",
+    "gtag_friends",
+    "gtag_ui_prefs"
   ]);
 
   const origSetItem = Storage.prototype.setItem;
@@ -84,7 +86,6 @@
       return "";
     }
   }
-
   function collectLocalSnapshot() {
     const snapshot = {};
     SYNCED_KEYS.forEach((key) => {
@@ -115,6 +116,8 @@
     window.renderBananaShopApp?.();
     window.applyHudStudioSettings?.();
     window.syncHudStudioUI?.();
+    window.applyUiPrefs?.();
+    window.renderFriendsList?.();
     window.refreshAccountHeaderStatus?.();
   }
 
@@ -170,9 +173,7 @@
         }
       );
 
-      if (res.status === 404) {
-        return await pushToCloud(false);
-      }
+      if (res.status === 404) return await pushToCloud(false);
       if (!res.ok) return false;
 
       const body = await res.json();
@@ -189,9 +190,7 @@
   function scheduleDebouncedPush(delayMs = 2500) {
     hasPendingPush = true;
     clearTimeout(pushDebounceTimer);
-    pushDebounceTimer = setTimeout(() => {
-      pushToCloud(false);
-    }, delayMs);
+    pushDebounceTimer = setTimeout(() => pushToCloud(false), delayMs);
   }
 
   Storage.prototype.setItem = function (key, value) {
