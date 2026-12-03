@@ -2,6 +2,8 @@
   { "name": "monke", "file": "monke.png", "category": "General", "shop": "no" },
   
   { "name": "festive-gorilla", "file": "festive-gorilla.png", "category": "Christmas", "shop": "10" },
+
+  { "name": "ferb-christmas", "file": "ferb-christmas.png", "category": "Christmas", "shop": "20" },
   
   { "name": "lava-monke", "file": "lavamonke.png", "category": "General", "shop": "no" },
   
