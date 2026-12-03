@@ -25,7 +25,7 @@
   let relayRoomId = "";
   let dataRoomId = "";
   let currentRoomId = "";
-  let joinedRooms = []; // { id, name, readOnly }
+  let joinedRooms = [];
   let syncSinceToken = "";
   let syncAbortCtrl = null;
   let isSyncRunning = false;
@@ -38,14 +38,14 @@
 
   const onlinePlayers = new Map();
   const roomSeenEventIds = new Map();
-  const customEmojiMap = new Map(); // name -> "emoji/file.png"
+  const customEmojiMap = new Map();
+  let emojiCatalog = [];
+  let activeEmojiCategory = "All";
 
   window.isMatrixConnected = false;
 
   function getRoomSeenSet(roomId) {
-    if (!roomSeenEventIds.has(roomId)) {
-      roomSeenEventIds.set(roomId, new Set());
-    }
+    if (!roomSeenEventIds.has(roomId)) roomSeenEventIds.set(roomId, new Set());
     return roomSeenEventIds.get(roomId);
   }
 
@@ -54,7 +54,6 @@
       tokenConfig = { ...tokenConfig, ...window.GorillaTokens };
       return tokenConfig;
     }
-
     try {
       const res = await fetch(`./tokens.json?t=${Date.now()}`, { cache: "no-store" });
       if (res.ok) {
@@ -69,9 +68,20 @@
     } catch (err) {
       console.warn("Could not load tokens.json:", err);
     }
-
     return tokenConfig;
   };
+  function canUseCustomEmoji(name) {
+    const entry = emojiCatalog.find((e) => e.name === name);
+    if (!entry) return false;
+    if (entry.shop === "no") return true;
+    try {
+      const owned = JSON.parse(localStorage.getItem("gtag_owned_items") || "[]");
+      return Array.isArray(owned) && owned.includes(`emoji_${name}`);
+    } catch (_) {
+      return false;
+    }
+  }
+
   window.loadGorillaEmojis = async function () {
     try {
       const res = await fetch(`./emoji/emojis.json?t=${Date.now()}`, { cache: "no-store" });
@@ -80,11 +90,15 @@
       if (!Array.isArray(list)) return;
 
       customEmojiMap.clear();
+      emojiCatalog = [];
       list.forEach((item) => {
         const cleanName = String(item?.name || "").toLowerCase().replace(/[^a-z0-9_-]/g, "");
         const cleanFile = String(item?.file || "").replace(/[^a-zA-Z0-9._-]/g, "");
+        const category = String(item?.category || "General").trim() || "General";
+        const shop = String(item?.shop ?? "no").trim().toLowerCase();
         if (cleanName && cleanFile) {
           customEmojiMap.set(cleanName, `emoji/${cleanFile}`);
+          emojiCatalog.push({ name: cleanName, src: `emoji/${cleanFile}`, category, shop });
         }
       });
       renderChatEmojiPicker();
@@ -96,18 +110,39 @@
     if (!picker) return;
     picker.innerHTML = "";
 
-    if (customEmojiMap.size === 0) {
+    if (emojiCatalog.length === 0) {
       picker.innerHTML = `<span style="font-size:6.5px; color:#6b8e6b;">NO EMOJIS IN emoji/emojis.json</span>`;
       return;
     }
 
-    customEmojiMap.forEach((src, name) => {
+    const categories = ["All", ...new Set(emojiCatalog.map((e) => e.category))];
+    if (!categories.includes(activeEmojiCategory)) activeEmojiCategory = "All";
+
+    const catBar = document.createElement("div");
+    catBar.className = "chat-emoji-cats";
+    categories.forEach((cat) => {
+      const cBtn = document.createElement("button");
+      cBtn.type = "button";
+      cBtn.className = `chat-emoji-cat-btn ${activeEmojiCategory === cat ? "active" : ""}`;
+      cBtn.textContent = cat.toUpperCase();
+      cBtn.onclick = () => { activeEmojiCategory = cat; renderChatEmojiPicker(); };
+      catBar.appendChild(cBtn);
+    });
+    picker.appendChild(catBar);
+
+    const visible = emojiCatalog.filter((e) => activeEmojiCategory === "All" || e.category === activeEmojiCategory);
+    visible.forEach(({ name, src, shop }) => {
+      const unlocked = canUseCustomEmoji(name);
       const btn = document.createElement("button");
       btn.type = "button";
-      btn.className = "chat-emoji-pick-btn";
-      btn.title = `:${name}:`;
-      btn.innerHTML = `<img src="${src}" class="chat-custom-emoji" alt=":${name}:" /><span>:${name}:</span>`;
+      btn.className = `chat-emoji-pick-btn ${unlocked ? "" : "locked"}`;
+      btn.title = unlocked ? `:${name}:` : (shop === "nfs" ? "OFF-SALE EMOJI" : `UNLOCK IN BN SHOP (${shop} BN)`);
+      btn.innerHTML = `<img src="${src}" class="chat-custom-emoji" alt=":${name}:" /><span>:${name}:${unlocked ? "" : " 🔒"}</span>`;
       btn.onclick = () => {
+        if (!unlocked) {
+          window.triggerModToast?.("EMOJI LOCKED", shop === "nfs" ? "THIS EMOJI IS NO LONGER FOR SALE." : `BUY :${name.toUpperCase()}: IN BN SHOP (${shop} BN)!`);
+          return;
+        }
         const input = document.getElementById("chat-input");
         if (input && !input.disabled) {
           input.value = `${input.value}${input.value && !input.value.endsWith(" ") ? " " : ""}:${name}: `;
@@ -121,16 +156,17 @@
   window.toggleChatEmojiPicker = function () {
     const picker = document.getElementById("chat-emoji-picker");
     if (!picker) return;
+    renderChatEmojiPicker();
     picker.classList.toggle("gtag-hidden");
     window.playTerminalSfx?.("click");
   };
-
   function buildMessageFragmentWithEmojis(text) {
     const frag = document.createDocumentFragment();
     const parts = String(text || "").split(/(:[a-zA-Z0-9_-]+:)/g);
     parts.forEach((part) => {
       const match = part.match(/^:([a-zA-Z0-9_-]+):$/);
-      const src = match ? customEmojiMap.get(match[1].toLowerCase()) : null;
+      const eName = match ? match[1].toLowerCase() : "";
+      const src = eName && canUseCustomEmoji(eName) ? customEmojiMap.get(eName) : null;
       if (src) {
         const img = document.createElement("img");
         img.src = src;
@@ -155,13 +191,11 @@
     try {
       const owned = JSON.parse(localStorage.getItem("gtag_owned_items") || "[]");
       const customDisplay = (localStorage.getItem("gtag_premium_displayname") || "").trim();
-      if (Array.isArray(owned) && owned.includes("premium_displayname") && customDisplay) {
-        return customDisplay;
-      }
+      if (Array.isArray(owned) && owned.includes("premium_displayname") && customDisplay) return customDisplay;
     } catch (_) {}
-
     return window.getAccountUsername();
   };
+
   window.getGorillaSessionAuth = function () {
     return {
       server: activeServer,
@@ -179,9 +213,7 @@
     if (window.crypto?.subtle) {
       const encoded = new TextEncoder().encode(raw);
       const buf = await crypto.subtle.digest("SHA-256", encoded);
-      return Array.from(new Uint8Array(buf))
-        .map((b) => b.toString(16).padStart(2, "0"))
-        .join("");
+      return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
     }
     let h = 2166136261;
     for (let i = 0; i < raw.length; i++) {
@@ -217,7 +249,6 @@
       el.style.color = !msg ? "#33ff33" : isSuccess ? "#33ff33" : "#ff4444";
     }
   }
-
   function updateAccountStatusUI() {
     const vipLocked = document.getElementById("vip-locked-view");
     const vipUnlocked = document.getElementById("vip-unlocked-view");
@@ -264,6 +295,7 @@
 
     return roomId;
   }
+
   async function sendRoomText(roomId, body) {
     if (!activeToken || !roomId || !body) return false;
     const txnId = `${Date.now()}_${Math.random().toString(36).slice(2, 9)}`;
@@ -287,7 +319,7 @@
 
     if (input) {
       input.disabled = locked;
-      input.placeholder = locked ? "READ-ONLY // MODS ONLY IN #RULES" : "TYPE MESSAGE OR :EMOJI:...";
+      input.placeholder = locked ? `MOD ONLY // ${activeRoom?.name || "#ROOM"}` : "TYPE MESSAGE OR :EMOJI:...";
     }
     if (sendBtn) sendBtn.disabled = locked;
     if (emojiBtn) emojiBtn.disabled = locked;
@@ -300,7 +332,6 @@
     if (chatBox && roomId === currentRoomId) {
       chatBox.innerHTML = `<div class="chat-time" style="padding:4px;">LOADING CHAT HISTORY...</div>`;
     }
-
     try {
       const url = `${activeServer}/_matrix/client/v3/rooms/${encodeURIComponent(roomId)}/messages?dir=b&limit=${limit}`;
       const res = await fetch(url, { headers: getAuthHeaders(false) });
@@ -308,20 +339,16 @@
         if (chatBox && roomId === currentRoomId) chatBox.innerHTML = "";
         return;
       }
-
       const data = await res.json();
       const events = (data.chunk || []).slice().reverse();
-
       if (roomId !== currentRoomId) return;
       if (chatBox) chatBox.innerHTML = "";
       getRoomSeenSet(roomId).clear();
-
       events.forEach((ev) => processTimelineEvent(roomId, ev, true));
     } catch (_) {
       if (chatBox && roomId === currentRoomId) chatBox.innerHTML = "";
     }
   }
-
   function renderRoomSidebar() {
     const list = document.getElementById("room-sidebar-list");
     const label = document.getElementById("matrix-room-label");
@@ -346,10 +373,9 @@
 
   function formatChatTimestamp(tsMs) {
     const d = new Date(tsMs || Date.now());
-    const hh = String(d.getHours()).padStart(2, "0");
-    const mm = String(d.getMinutes()).padStart(2, "0");
-    return `[${hh}:${mm}]`;
+    return `[${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}]`;
   }
+
   function appendChatLine(sender, text, isVip = false, nameColor = "", tsMs = Date.now(), flareType = "") {
     const box = document.getElementById("chat-messages");
     if (!box) return;
@@ -372,24 +398,18 @@
       userSpan.style.color = "#ff3333";
       userSpan.textContent = `[! MOD FLARE] ${sender}: `;
     } else {
-      if (nameColor && /^#[0-9a-fA-F]{6}$/.test(nameColor)) {
-        userSpan.style.color = nameColor;
-      }
+      if (nameColor && /^#[0-9a-fA-F]{6}$/.test(nameColor)) userSpan.style.color = nameColor;
       userSpan.textContent = isVip ? `[★] ${sender}: ` : `${sender}: `;
     }
 
     const msgSpan = document.createElement("span");
     msgSpan.appendChild(buildMessageFragmentWithEmojis(text));
 
-    line.appendChild(timeSpan);
-    line.appendChild(userSpan);
-    line.appendChild(msgSpan);
+    line.append(timeSpan, userSpan, msgSpan);
     box.appendChild(line);
     box.scrollTop = box.scrollHeight;
 
-    if (window.gtagMods?.chatnotify && typeof playTerminalSfx === "function") {
-      playTerminalSfx("click");
-    }
+    if (window.gtagMods?.chatnotify && typeof playTerminalSfx === "function") playTerminalSfx("click");
   }
 
   function appendSharedHudCard(sender, hudTitle, encodedPayload, isVip = false, nameColor = "", tsMs = Date.now()) {
@@ -409,20 +429,14 @@
 
     const senderSpan = document.createElement("span");
     senderSpan.className = "chat-user";
-    if (nameColor && /^#[0-9a-fA-F]{6}$/.test(nameColor)) {
-      senderSpan.style.color = nameColor;
-    }
+    if (nameColor && /^#[0-9a-fA-F]{6}$/.test(nameColor)) senderSpan.style.color = nameColor;
     senderSpan.textContent = isVip ? `[★] ${sender}` : sender;
-
-    leftWrap.appendChild(timeSpan);
-    leftWrap.appendChild(senderSpan);
+    leftWrap.append(timeSpan, senderSpan);
 
     const tagSpan = document.createElement("span");
     tagSpan.className = "chat-hud-share-badge";
     tagSpan.textContent = "HUD STUDIO LAYOUT";
-
-    header.appendChild(leftWrap);
-    header.appendChild(tagSpan);
+    header.append(leftWrap, tagSpan);
 
     const bodyRow = document.createElement("div");
     bodyRow.className = "chat-hud-share-body";
@@ -436,32 +450,21 @@
     installBtn.textContent = "INSTALL HUD";
     installBtn.onclick = () => {
       window.playTerminalSfx?.("open");
-      if (window.importSharedHudMenu?.(encodedPayload)) {
-        window.openGorillaApp?.("hudstudio");
-      }
+      if (window.importSharedHudMenu?.(encodedPayload)) window.openGorillaApp?.("hudstudio");
     };
 
-    bodyRow.appendChild(titleEl);
-    bodyRow.appendChild(installBtn);
-
-    card.appendChild(header);
-    card.appendChild(bodyRow);
+    bodyRow.append(titleEl, installBtn);
+    card.append(header, bodyRow);
     box.appendChild(card);
     box.scrollTop = box.scrollHeight;
   }
   function refreshLeaderboardAndTargets() {
     const now = Date.now();
     const me = window.getMyGorillaName();
-    onlinePlayers.set(me.toLowerCase(), {
-      name: me,
-      isVip: Boolean(activeToken && !isNormalAccount),
-      lastSeen: now
-    });
+    onlinePlayers.set(me.toLowerCase(), { name: me, isVip: Boolean(activeToken && !isNormalAccount), lastSeen: now });
 
     for (const [key, info] of onlinePlayers.entries()) {
-      if (now - info.lastSeen > 65000 && key !== me.toLowerCase()) {
-        onlinePlayers.delete(key);
-      }
+      if (now - info.lastSeen > 65000 && key !== me.toLowerCase()) onlinePlayers.delete(key);
     }
 
     const lbList = document.getElementById("lb-list");
@@ -474,12 +477,7 @@
         const row = document.createElement("div");
         const isSelf = info.name.toLowerCase() === me.toLowerCase();
         row.className = `lb-row ${isSelf ? "self-entry" : ""}`;
-        const nameSpan = document.createElement("span");
-        nameSpan.textContent = info.isVip ? `[★] ${info.name}` : info.name;
-        const tagSpan = document.createElement("span");
-        tagSpan.textContent = isSelf ? "YOU" : "ONLINE";
-        row.appendChild(nameSpan);
-        row.appendChild(tagSpan);
+        row.innerHTML = `<span>${info.isVip ? "[★] " : ""}${info.name}</span><span>${isSelf ? "YOU" : "ONLINE"}</span>`;
         lbList.appendChild(row);
       });
     }
@@ -490,9 +488,7 @@
 
   function sendPresenceHeartbeat() {
     if (!activeToken || !relayRoomId) return;
-    const me = window.getMyGorillaName();
-    const vipFlag = !isNormalAccount ? "1" : "0";
-    sendRoomText(relayRoomId, `[PRESENCE|${me}|${vipFlag}]`).catch(() => {});
+    sendRoomText(relayRoomId, `[PRESENCE|${window.getMyGorillaName()}|${!isNormalAccount ? "1" : "0"}]`).catch(() => {});
     refreshLeaderboardAndTargets();
   }
 
@@ -509,75 +505,52 @@
       localStorage.removeItem("gtag_tempban_by");
       localStorage.removeItem("gtag_tempban_reason");
       screen?.classList.add("gtag-hidden");
-      if (tempBanInterval) {
-        clearInterval(tempBanInterval);
-        tempBanInterval = null;
-      }
+      if (tempBanInterval) { clearInterval(tempBanInterval); tempBanInterval = null; }
       return;
     }
 
     if (document.pointerLockElement) document.exitPointerLock();
     screen?.classList.remove("gtag-hidden");
-    if (reasonText) {
-      reasonText.textContent = banReason
-        ? `BANNED BY ${bannedBy.toUpperCase()} // REASON: ${banReason}`
-        : `TEMPORARILY BANNED BY ${bannedBy.toUpperCase()}.`;
-    }
+    if (reasonText) reasonText.textContent = banReason ? `BANNED BY ${bannedBy.toUpperCase()} // REASON: ${banReason}` : `TEMPORARILY BANNED BY ${bannedBy.toUpperCase()}.`;
 
     const remSec = Math.max(0, Math.ceil((banUntil - Date.now()) / 1000));
     const hrs = Math.floor(remSec / 3600);
     const mins = String(Math.floor((remSec % 3600) / 60)).padStart(2, "0");
     const secs = String(remSec % 60).padStart(2, "0");
-    if (timerText) {
-      timerText.textContent = hrs > 0
-        ? `TIME REMAINING: ${String(hrs).padStart(2, "0")}:${mins}:${secs}`
-        : `TIME REMAINING: ${mins}:${secs}`;
-    }
+    if (timerText) timerText.textContent = hrs > 0 ? `TIME REMAINING: ${String(hrs).padStart(2, "0")}:${mins}:${secs}` : `TIME REMAINING: ${mins}:${secs}`;
   }
 
   function startTempBanWatchdog() {
     applyTempBanState();
-    if (!tempBanInterval) {
-      tempBanInterval = setInterval(applyTempBanState, 1000);
-    }
+    if (!tempBanInterval) tempBanInterval = setInterval(applyTempBanState, 1000);
   }
-  function handleRelayPacket(senderUserId, body, tsMs = Date.now()) {
+
+  function handleRelayPacket(senderUserId, body) {
     const me = window.getMyGorillaName().toLowerCase();
     const rawUser = window.getAccountUsername().toLowerCase();
 
     if (body.startsWith("[PRESENCE|") && body.endsWith("]")) {
       const [name, vipFlag] = body.slice(10, -1).split("|");
-      if (name) {
-        onlinePlayers.set(name.toLowerCase(), { name, isVip: vipFlag === "1", lastSeen: Date.now() });
-        refreshLeaderboardAndTargets();
-      }
+      if (name) { onlinePlayers.set(name.toLowerCase(), { name, isVip: vipFlag === "1", lastSeen: Date.now() }); refreshLeaderboardAndTargets(); }
       return;
     }
-
     if (body.startsWith("[SFX|") && body.endsWith("]")) {
       const soundName = body.slice(5, -1).trim();
       if (soundName && typeof playMonkeSound === "function") playMonkeSound(soundName, true);
       return;
     }
-
     if (body.startsWith("[FRIEND_REQ|") && body.endsWith("]")) {
       const [fromUser, toUser] = body.slice(12, -1).split("|");
       const toLow = (toUser || "").toLowerCase();
-      if (fromUser && (toLow === me || toLow === rawUser)) {
-        window.receiveFriendRequest?.(fromUser);
-      }
+      if (fromUser && (toLow === me || toLow === rawUser)) window.receiveFriendRequest?.(fromUser);
       return;
     }
-
     if (body.startsWith("[FRIEND_ACC|") && body.endsWith("]")) {
       const [fromUser, toUser] = body.slice(12, -1).split("|");
       const toLow = (toUser || "").toLowerCase();
-      if (fromUser && (toLow === me || toLow === rawUser)) {
-        window.receiveFriendAccept?.(fromUser);
-      }
+      if (fromUser && (toLow === me || toLow === rawUser)) window.receiveFriendAccept?.(fromUser);
       return;
     }
-
     if (body.startsWith("[VIP_FLARE|") && body.endsWith("]")) {
       const [senderName, ...rest] = body.slice(11, -1).split("|");
       const flareMsg = rest.join("|");
@@ -587,9 +560,6 @@
         document.getElementById("vip-flare-msg").textContent = flareMsg;
         banner.classList.remove("gtag-hidden");
         setTimeout(() => banner.classList.add("gtag-hidden"), 6500);
-        if (currentRoomId === generalRoomId) {
-          appendChatLine(senderName || senderUserId, flareMsg, true, "#ffaa00", tsMs, "vip");
-        }
       }
       return;
     }
@@ -604,18 +574,13 @@
         banner.classList.remove("gtag-hidden");
         window.playTerminalSfx?.("error");
         setTimeout(() => banner.classList.add("gtag-hidden"), 8000);
-        if (currentRoomId === generalRoomId) {
-          appendChatLine(senderName || "MOD", flareMsg, false, "#ff3333", tsMs, "mod");
-        }
       }
       return;
     }
 
     if (body.startsWith("[TEMPBAN|") && body.endsWith("]")) {
       const [target, rawDur, modName, ...reasonParts] = body.slice(9, -1).split("|");
-      const durationMs = String(rawDur || "").endsWith("ms")
-        ? Math.max(1000, parseInt(rawDur, 10) || 60000)
-        : Math.max(1, parseInt(rawDur, 10) || 5) * 60 * 1000;
+      const durationMs = String(rawDur || "").endsWith("ms") ? Math.max(1000, parseInt(rawDur, 10) || 60000) : Math.max(1, parseInt(rawDur, 10) || 5) * 60 * 1000;
       const tLow = (target || "").toLowerCase();
       if (target && (tLow === me || tLow === rawUser || (target === "ALL" && (modName || "").toLowerCase() !== me))) {
         localStorage.setItem("gtag_tempban_until", String(Date.now() + durationMs));
@@ -639,10 +604,9 @@
       return;
     }
 
-    if (body.startsWith("[BANANA_SET|")) {
-      window.handleBananaRelayPacket?.(body);
-    }
+    if (body.startsWith("[BANANA_SET|")) window.handleBananaRelayPacket?.(body);
   }
+
   function processTimelineEvent(roomId, ev, isHistory = false) {
     if (!ev || ev.type !== "m.room.message" || !ev.content?.body) return;
     const seen = getRoomSeenSet(roomId);
@@ -654,10 +618,9 @@
     const tsMs = ev.origin_server_ts || Date.now();
 
     if (roomId === relayRoomId) {
-      if (!isHistory) handleRelayPacket(senderId, rawBody, tsMs);
+      if (!isHistory) handleRelayPacket(senderId, rawBody);
       return;
     }
-
     if (roomId !== currentRoomId) return;
 
     let displaySender = senderId.replace(/^@/, "").split(":")[0];
@@ -669,23 +632,21 @@
     const legacyGuestMatch = rawBody.match(/^\[GUEST\|([^\]]+)\]\s*(.*)$/);
 
     if (stumpMatch) {
-      displaySender = stumpMatch[1];
-      nameColor = stumpMatch[2] || "";
-      displayText = stumpMatch[3];
-      isVip = false;
+      displaySender = stumpMatch[1]; nameColor = stumpMatch[2] || ""; displayText = stumpMatch[3]; isVip = false;
     } else if (legacyGuestMatch) {
-      displaySender = legacyGuestMatch[1];
-      displayText = legacyGuestMatch[2];
-      isVip = false;
+      displaySender = legacyGuestMatch[1]; displayText = legacyGuestMatch[2]; isVip = false;
     }
 
     if (!isHistory) {
-      onlinePlayers.set(displaySender.toLowerCase(), {
-        name: displaySender,
-        isVip,
-        lastSeen: Date.now()
-      });
+      onlinePlayers.set(displaySender.toLowerCase(), { name: displaySender, isVip, lastSeen: Date.now() });
       refreshLeaderboardAndTargets();
+    }
+
+    const flareMatch = displayText.match(/^\[FLARE\|(vip|mod)\|([^|\]]+)\|(.*)\]$/);
+    if (flareMatch) {
+      const [, fType, fSender, fMsg] = flareMatch;
+      appendChatLine(fSender, fMsg, fType === "vip", fType === "vip" ? "#ffaa00" : "#ff3333", tsMs, fType);
+      return;
     }
 
     const hudShareMatch = displayText.match(/^\[HUD_SHARE\|([^|\]]+)\|([A-Za-z0-9+/=]+)\]$/);
@@ -696,40 +657,21 @@
 
     appendChatLine(displaySender, displayText, isVip, nameColor, tsMs);
   }
-
   async function startMatrixSyncLoop() {
     if (isSyncRunning || !activeToken) return;
     isSyncRunning = true;
-
     while (isSyncRunning && activeToken) {
       try {
         syncAbortCtrl = new AbortController();
-        const url = syncSinceToken
-          ? `${activeServer}/_matrix/client/v3/sync?since=${encodeURIComponent(syncSinceToken)}&timeout=25000`
-          : `${activeServer}/_matrix/client/v3/sync?timeout=0`;
-
-        const res = await fetch(url, {
-          headers: getAuthHeaders(false),
-          signal: syncAbortCtrl.signal
-        });
-
+        const url = syncSinceToken ? `${activeServer}/_matrix/client/v3/sync?since=${encodeURIComponent(syncSinceToken)}&timeout=25000` : `${activeServer}/_matrix/client/v3/sync?timeout=0`;
+        const res = await fetch(url, { headers: getAuthHeaders(false), signal: syncAbortCtrl.signal });
         if (!res.ok) {
-          if (res.status === 401) {
-            window.logoutMatrixSession("SESSION EXPIRED — PLEASE SIGN IN AGAIN.");
-            break;
-          }
-          await new Promise((r) => setTimeout(r, 3000));
-          continue;
+          if (res.status === 401) { window.logoutMatrixSession("SESSION EXPIRED — PLEASE SIGN IN AGAIN."); break; }
+          await new Promise((r) => setTimeout(r, 3000)); continue;
         }
-
         const data = await res.json();
         syncSinceToken = data.next_batch || syncSinceToken;
-
-        const rooms = data.rooms?.join || {};
-        Object.entries(rooms).forEach(([rId, rData]) => {
-          const events = rData.timeline?.events || [];
-          events.forEach((ev) => processTimelineEvent(rId, ev, false));
-        });
+        Object.entries(data.rooms?.join || {}).forEach(([rId, rData]) => (rData.timeline?.events || []).forEach((ev) => processTimelineEvent(rId, ev, false)));
       } catch (err) {
         if (err?.name === "AbortError") break;
         await new Promise((r) => setTimeout(r, 3000));
@@ -744,27 +686,78 @@
     document.getElementById("matrix-chat-box")?.classList.remove("gtag-hidden");
     resetInactivityTimer();
 
-    generalRoomId = await resolveAndJoinRoom(GENERAL_ROOM_ALIAS);
-    rulesRoomId = await resolveAndJoinRoom(RULES_ROOM_ALIAS);
     relayRoomId = await resolveAndJoinRoom(RELAY_ROOM_ALIAS);
     dataRoomId = await resolveAndJoinRoom(DATA_ROOM_ALIAS);
-
     joinedRooms = [];
-    if (generalRoomId) joinedRooms.push({ id: generalRoomId, name: "#GENERAL", readOnly: false });
-    if (rulesRoomId) joinedRooms.push({ id: rulesRoomId, name: "#UPDATES", readOnly: true });
+
+    try {
+      const rRes = await fetch(`./rooms.json?t=${Date.now()}`, { cache: "no-store" });
+      const roomDefs = rRes.ok ? await rRes.json() : [];
+      for (const r of roomDefs) {
+        const rId = await resolveAndJoinRoom(r.alias || r.roomId);
+        if (rId) {
+          if (r.id === "general" || !generalRoomId) generalRoomId = rId;
+          joinedRooms.push({ id: rId, name: String(r.name || "#ROOM").toUpperCase(), readOnly: Boolean(r.modOnly) });
+        }
+      }
+    } catch (_) {}
+
+    if (joinedRooms.length === 0) {
+      generalRoomId = await resolveAndJoinRoom(GENERAL_ROOM_ALIAS);
+      if (generalRoomId) joinedRooms.push({ id: generalRoomId, name: "#GENERAL", readOnly: false });
+    }
+
     currentRoomId = generalRoomId;
     renderRoomSidebar();
     await loadRoomHistory(currentRoomId, 100);
-
     await window.GorillaStorage?.pullFromCloud?.();
     updateAccountStatusUI();
     window.renderFriendsList?.();
-
     sendPresenceHeartbeat();
     clearInterval(heartbeatTimer);
     heartbeatTimer = setInterval(sendPresenceHeartbeat, 25000);
     startMatrixSyncLoop();
   }
+
+  window.sendVipBroadcastFlare = async function () {
+    if (isNormalAccount || !activeToken || !relayRoomId) return;
+    const input = document.getElementById("vip-flare-input");
+    const msg = (input?.value || "").trim();
+    if (!msg) return;
+    input.value = "";
+    const me = window.getMyGorillaName();
+    await sendRoomText(relayRoomId, `[VIP_FLARE|${me}|${msg}]`);
+    if (generalRoomId) await sendRoomText(generalRoomId, `[FLARE|vip|${me}|${msg}]`);
+  };
+
+  window.sendModBroadcastFlare = async function () {
+    if (!modFeaturesUnlocked || !relayRoomId) return;
+    const input = document.getElementById("mod-flare-input");
+    const msg = (input?.value || "").trim();
+    if (!msg) return;
+    input.value = "";
+    const me = window.getMyGorillaName();
+    await sendRoomText(relayRoomId, `[MOD_FLARE|${me}|${msg}]`);
+    if (generalRoomId) await sendRoomText(generalRoomId, `[FLARE|mod|${me}|${msg}]`);
+  };
+
+  window.sendStumpChatInput = async function () {
+    const activeRoom = joinedRooms.find((r) => r.id === currentRoomId);
+    if (activeRoom?.readOnly && !modFeaturesUnlocked) {
+      window.playTerminalSfx?.("error");
+      window.triggerModToast?.("MOD ONLY ROOM", `ONLY MODERATORS CAN TYPE IN ${activeRoom.name}.`);
+      return;
+    }
+    const input = document.getElementById("chat-input");
+    const raw = (input?.value || "").trim();
+    if (!raw || !currentRoomId || !activeToken) return;
+    input.value = "";
+    document.getElementById("chat-emoji-picker")?.classList.add("gtag-hidden");
+    const prefixTag = window.getBananaChatTags?.() || "";
+    const formattedMsg = prefixTag ? `${prefixTag} ${raw}` : raw;
+    const outbound = isNormalAccount ? `[STUMP|${window.getMyGorillaName()}|${window.getPremiumNameColor?.() || ""}] ${formattedMsg}` : formattedMsg;
+    await sendRoomText(currentRoomId, outbound);
+  };
   window.registerNormalAccount = async function () {
     await window.loadGorillaTokens();
     const relayToken = tokenConfig.guestRelayToken;
@@ -775,45 +768,26 @@
       return;
     }
 
-    const rawUser = (document.getElementById("normal-reg-user")?.value || "")
-      .trim()
-      .replace(/[^a-zA-Z0-9_-]/g, "")
-      .slice(0, 16);
+    const rawUser = (document.getElementById("normal-reg-user")?.value || "").trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 16);
     const pass = document.getElementById("normal-reg-pass")?.value || "";
     const confirm = document.getElementById("normal-reg-confirm")?.value || "";
 
-    if (rawUser.length < 3) {
-      setLoginError("USERNAME MUST BE AT LEAST 3 CHARACTERS.");
-      return;
-    }
-    if (pass.length < 4) {
-      setLoginError("PASSWORD MUST BE AT LEAST 4 CHARACTERS.");
-      return;
-    }
-    if (pass !== confirm) {
-      setLoginError("PASSWORDS DO NOT MATCH.");
-      return;
-    }
+    if (rawUser.length < 3) { setLoginError("USERNAME MUST BE AT LEAST 3 CHARACTERS."); return; }
+    if (pass.length < 4) { setLoginError("PASSWORD MUST BE AT LEAST 4 CHARACTERS."); return; }
+    if (pass !== confirm) { setLoginError("PASSWORDS DO NOT MATCH."); return; }
 
     setLoginError("CHECKING USERNAME AVAILABILITY...", true);
 
     try {
       const dRoom = await resolveAndJoinRoom(DATA_ROOM_ALIAS, relayToken);
-      if (!dRoom) {
-        setLoginError("COULD NOT CONNECT TO SERVER DATA ROOM.");
-        return;
-      }
+      if (!dRoom) { setLoginError("COULD NOT CONNECT TO SERVER DATA ROOM."); return; }
 
       const stateKey = `acct_${rawUser.toLowerCase()}`;
       const checkRes = await fetch(
         `${DEFAULT_SERVER}/_matrix/client/v3/rooms/${encodeURIComponent(dRoom)}/state/${encodeURIComponent(ACCOUNT_EVENT_TYPE)}/${encodeURIComponent(stateKey)}`,
         { headers: getAuthHeaders(false, relayToken) }
       );
-
-      if (checkRes.ok) {
-        setLoginError("USERNAME ALREADY TAKEN — CHOOSE ANOTHER.");
-        return;
-      }
+      if (checkRes.ok) { setLoginError("USERNAME ALREADY TAKEN — CHOOSE ANOTHER."); return; }
 
       const passwordHash = await hashAccountPassword(rawUser, pass);
       const createRes = await fetch(
@@ -827,20 +801,12 @@
 
       if (!createRes.ok) {
         const errData = await createRes.json().catch(() => ({}));
-        setLoginError(
-          createRes.status === 403
-            ? "RELAY BOT NEEDS MODERATOR (PL 50) IN #STUMP-NETWORK-DATA."
-            : `REGISTER FAILED (${createRes.status}): ${(errData.error || "SERVER ERROR").toUpperCase()}`
-        );
+        setLoginError(createRes.status === 403 ? "RELAY BOT NEEDS MODERATOR (PL 50) IN #STUMP-NETWORK-DATA." : `REGISTER FAILED (${createRes.status}): ${(errData.error || "SERVER ERROR").toUpperCase()}`);
         return;
       }
 
-      activeServer = DEFAULT_SERVER;
-      activeToken = relayToken;
-      activeUserId = relayUser;
-      isNormalAccount = true;
-      accountUsername = rawUser;
-      dataRoomId = dRoom;
+      activeServer = DEFAULT_SERVER; activeToken = relayToken; activeUserId = relayUser;
+      isNormalAccount = true; accountUsername = rawUser; dataRoomId = dRoom;
 
       localStorage.setItem("gtag_normal_user", rawUser);
       localStorage.setItem("gtag_normal_hash", passwordHash);
@@ -866,25 +832,18 @@
       return false;
     }
 
-    const rawUser = autoResumeUser || (document.getElementById("normal-user-input")?.value || "")
-      .trim()
-      .replace(/[^a-zA-Z0-9_-]/g, "")
-      .slice(0, 16);
+    const rawUser = autoResumeUser || (document.getElementById("normal-user-input")?.value || "").trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 16);
     const pass = document.getElementById("normal-pass-input")?.value || "";
 
     if (!rawUser || (!autoResumeHash && !pass)) {
       if (!autoResumeUser) setLoginError("ENTER YOUR USERNAME AND PASSWORD.");
       return false;
     }
-
     if (!autoResumeUser) setLoginError("VERIFYING STUMP ACCOUNT...", true);
 
     try {
       const dRoom = await resolveAndJoinRoom(DATA_ROOM_ALIAS, relayToken);
-      if (!dRoom) {
-        if (!autoResumeUser) setLoginError("COULD NOT CONNECT TO SERVER DATA ROOM.");
-        return false;
-      }
+      if (!dRoom) { if (!autoResumeUser) setLoginError("COULD NOT CONNECT TO SERVER DATA ROOM."); return false; }
 
       const stateKey = `acct_${rawUser.toLowerCase()}`;
       const res = await fetch(
@@ -892,29 +851,18 @@
         { headers: getAuthHeaders(false, relayToken) }
       );
 
-      if (res.status === 404) {
-        if (!autoResumeUser) setLoginError("ACCOUNT NOT FOUND — CLICK REGISTER TO CREATE ONE.");
-        return false;
-      }
-      if (!res.ok) {
-        if (!autoResumeUser) setLoginError("SERVER ERROR VERIFYING ACCOUNT.");
-        return false;
-      }
+      if (res.status === 404) { if (!autoResumeUser) setLoginError("ACCOUNT NOT FOUND — CLICK REGISTER TO CREATE ONE."); return false; }
+      if (!res.ok) { if (!autoResumeUser) setLoginError("SERVER ERROR VERIFYING ACCOUNT."); return false; }
 
       const record = await res.json();
       const expectedHash = autoResumeHash || (await hashAccountPassword(rawUser, pass));
-
       if (!record?.passwordHash || record.passwordHash !== expectedHash) {
         if (!autoResumeUser) setLoginError("INCORRECT PASSWORD.");
         return false;
       }
 
-      activeServer = DEFAULT_SERVER;
-      activeToken = relayToken;
-      activeUserId = relayUser;
-      isNormalAccount = true;
-      accountUsername = record.username || rawUser;
-      dataRoomId = dRoom;
+      activeServer = DEFAULT_SERVER; activeToken = relayToken; activeUserId = relayUser;
+      isNormalAccount = true; accountUsername = record.username || rawUser; dataRoomId = dRoom;
 
       localStorage.setItem("gtag_normal_user", accountUsername);
       localStorage.setItem("gtag_normal_hash", expectedHash);
@@ -933,34 +881,23 @@
 
   async function pruneOldGorillaDevices(serverUrl, token, cleanUser, password, currentDeviceId) {
     try {
-      const listRes = await fetch(`${serverUrl}/_matrix/client/v3/devices`, {
-        headers: { Authorization: `Bearer ${token}` }
-      });
+      const listRes = await fetch(`${serverUrl}/_matrix/client/v3/devices`, { headers: { Authorization: `Bearer ${token}` } });
       if (!listRes.ok) return;
       const { devices = [] } = await listRes.json();
-      const staleIds = devices
-        .filter((d) => d.display_name === "Gorilla OS Web" && d.device_id !== currentDeviceId)
-        .map((d) => d.device_id);
+      const staleIds = devices.filter((d) => d.display_name === "Gorilla OS Web" && d.device_id !== currentDeviceId).map((d) => d.device_id);
       if (staleIds.length === 0) return;
 
       await fetch(`${serverUrl}/_matrix/client/v3/delete_devices`, {
         method: "POST",
         headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
-        body: JSON.stringify({
-          devices: staleIds,
-          auth: { type: "m.login.password", identifier: { type: "m.id.user", user: cleanUser }, password }
-        })
+        body: JSON.stringify({ devices: staleIds, auth: { type: "m.login.password", identifier: { type: "m.id.user", user: cleanUser }, password } })
       });
     } catch (_) {}
   }
-
   window.loginElementAccount = async function () {
     const userInput = (document.getElementById("matrix-user-input")?.value || "").trim();
     const passInput = document.getElementById("matrix-pass-input")?.value || "";
-    if (!userInput || !passInput) {
-      setLoginError("ENTER YOUR ELEMENT USERNAME AND PASSWORD.");
-      return;
-    }
+    if (!userInput || !passInput) { setLoginError("ENTER YOUR ELEMENT USERNAME AND PASSWORD."); return; }
 
     setLoginError("CONNECTING TO MATRIX...", true);
     const cleanUser = userInput.startsWith("@") ? userInput : `@${userInput}:matrix.org`;
@@ -982,23 +919,15 @@
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(loginBody)
       });
-
       const data = await res.json();
       if (!res.ok || !data.access_token) {
         const errMsg = data.error || "INVALID ELEMENT CREDENTIALS.";
-        setLoginError(
-          errMsg.toLowerCase().includes("device")
-            ? "DEVICE LIMIT HIT — SIGN OUT OLD SESSIONS IN ELEMENT SETTINGS ONCE."
-            : errMsg.toUpperCase()
-        );
+        setLoginError(errMsg.toLowerCase().includes("device") ? "DEVICE LIMIT HIT — SIGN OUT OLD SESSIONS IN ELEMENT SETTINGS ONCE." : errMsg.toUpperCase());
         return;
       }
 
-      activeServer = serverUrl;
-      activeToken = data.access_token;
-      activeUserId = data.user_id || cleanUser;
-      isNormalAccount = false;
-      accountUsername = activeUserId.replace(/^@/, "").split(":")[0];
+      activeServer = serverUrl; activeToken = data.access_token; activeUserId = data.user_id || cleanUser;
+      isNormalAccount = false; accountUsername = activeUserId.replace(/^@/, "").split(":")[0];
 
       localStorage.setItem("gtag_mx_token", activeToken);
       localStorage.setItem("gtag_mx_user", activeUserId);
@@ -1014,6 +943,7 @@
       setLoginError("NETWORK ERROR CONNECTING TO MATRIX.");
     }
   };
+
   window.logoutMatrixSession = async function (reason = "") {
     isSyncRunning = false;
     syncAbortCtrl?.abort();
@@ -1035,8 +965,7 @@
 
     if (wasVipDevice) {
       fetch(`${serverToRevoke}/_matrix/client/v3/logout`, {
-        method: "POST",
-        keepalive: true,
+        method: "POST", keepalive: true,
         headers: { Authorization: `Bearer ${tokenToRevoke}`, "Content-Type": "application/json" },
         body: "{}"
       }).catch(() => {});
@@ -1044,34 +973,13 @@
 
     const chatBox = document.getElementById("chat-messages");
     if (chatBox) chatBox.innerHTML = "";
-
     document.getElementById("matrix-chat-box")?.classList.add("gtag-hidden");
     document.getElementById("matrix-login-box")?.classList.remove("gtag-hidden");
     updateAccountStatusUI();
     window.playTerminalSfx?.("close");
-
     if (reason) setLoginError(reason);
     window.toggleOverlay?.(true, "chat");
     window.triggerModToast?.("SIGNED OUT", reason || "DEVICE REMOVED & SIGNED OUT.");
-  };
-
-  window.sendStumpChatInput = async function () {
-    const activeRoom = joinedRooms.find((r) => r.id === currentRoomId);
-    if (activeRoom?.readOnly && !modFeaturesUnlocked) {
-      window.playTerminalSfx?.("error");
-      window.triggerModToast?.("READ-ONLY CHANNEL", "ONLY MODERATORS CAN POST IN #UPDATES.");
-      return;
-    }
-    const input = document.getElementById("chat-input");
-    const raw = (input?.value || "").trim();
-    if (!raw || !currentRoomId || !activeToken) return;
-    input.value = "";
-    document.getElementById("chat-emoji-picker")?.classList.add("gtag-hidden");
-
-    const prefixTag = window.getBananaChatTags?.() || "";
-    const formattedMsg = prefixTag ? `${prefixTag} ${raw}` : raw;
-    const outbound = isNormalAccount ? `[STUMP|${window.getMyGorillaName()}|${window.getPremiumNameColor?.() || ""}] ${formattedMsg}` : formattedMsg;
-    await sendRoomText(currentRoomId, outbound);
   };
 
   window.sendSharedHudMenuPacket = async function (hudTitle, encodedPayload) {
@@ -1082,25 +990,6 @@
     const outbound = isNormalAccount ? `[STUMP|${window.getMyGorillaName()}|${window.getPremiumNameColor?.() || ""}] ${packet}` : packet;
     return await sendRoomText(targetRoom, outbound);
   };
-
-  window.sendVipBroadcastFlare = async function () {
-    if (isNormalAccount || !activeToken || !relayRoomId) return;
-    const input = document.getElementById("vip-flare-input");
-    const msg = (input?.value || "").trim();
-    if (!msg) return;
-    input.value = "";
-    await sendRoomText(relayRoomId, `[VIP_FLARE|${window.getMyGorillaName()}|${msg}]`);
-  };
-
-  window.sendModBroadcastFlare = async function () {
-    if (!modFeaturesUnlocked || !relayRoomId) return;
-    const input = document.getElementById("mod-flare-input");
-    const msg = (input?.value || "").trim();
-    if (!msg) return;
-    input.value = "";
-    await sendRoomText(relayRoomId, `[MOD_FLARE|${window.getMyGorillaName()}|${msg}]`);
-  };
-
   window.unlockModFeatures = async function () {
     await window.loadGorillaTokens();
     const input = document.getElementById("modfeatures-code-input");
@@ -1108,15 +997,8 @@
     const entered = (input?.value || "").trim();
     const expectedCode = tokenConfig.modAccessCode;
 
-    if (!expectedCode || expectedCode === "PASTE_MOD_CODE_HERE") {
-      if (errEl) errEl.textContent = "SET modAccessCode IN tokens.json FIRST.";
-      return;
-    }
-    if (entered !== expectedCode) {
-      if (errEl) errEl.textContent = "INVALID MODERATOR CODE.";
-      window.playTerminalSfx?.("error");
-      return;
-    }
+    if (!expectedCode || expectedCode === "PASTE_MOD_CODE_HERE") { if (errEl) errEl.textContent = "SET modAccessCode IN tokens.json FIRST."; return; }
+    if (entered !== expectedCode) { if (errEl) errEl.textContent = "INVALID MODERATOR CODE."; window.playTerminalSfx?.("error"); return; }
 
     modFeaturesUnlocked = true;
     if (errEl) errEl.textContent = "";
@@ -1137,14 +1019,11 @@
       const btn = document.createElement("button");
       btn.className = `gtag-room-item ${selectedModTarget === targetName ? "active" : ""}`;
       btn.textContent = targetName;
-      btn.onclick = () => {
-        selectedModTarget = targetName;
-        if (label) label.textContent = `TARGET: ${selectedModTarget.toUpperCase()}`;
-        window.renderModFeaturesTargetList();
-      };
+      btn.onclick = () => { selectedModTarget = targetName; if (label) label.textContent = `TARGET: ${selectedModTarget.toUpperCase()}`; window.renderModFeaturesTargetList(); };
       list.appendChild(btn);
     });
   };
+
   window.triggerTempBan = async function () {
     if (!modFeaturesUnlocked || !relayRoomId) return;
     const amt = Math.max(1, parseInt(document.getElementById("mod-ban-amount")?.value ?? "10", 10) || 10);
@@ -1176,16 +1055,10 @@
   };
 
   function getFriendsData() {
-    try {
-      const d = JSON.parse(localStorage.getItem("gtag_friends") || "{}");
-      return { friends: Array.isArray(d.friends) ? d.friends : [], incoming: Array.isArray(d.incoming) ? d.incoming : [] };
-    } catch (_) { return { friends: [], incoming: [] }; }
+    try { const d = JSON.parse(localStorage.getItem("gtag_friends") || "{}"); return { friends: Array.isArray(d.friends) ? d.friends : [], incoming: Array.isArray(d.incoming) ? d.incoming : [] }; }
+    catch (_) { return { friends: [], incoming: [] }; }
   }
-
-  function saveFriendsData(data) {
-    localStorage.setItem("gtag_friends", JSON.stringify(data));
-    window.renderFriendsList?.();
-  }
+  function saveFriendsData(data) { localStorage.setItem("gtag_friends", JSON.stringify(data)); window.renderFriendsList?.(); }
 
   window.sendFriendRequest = async function () {
     const inp = document.getElementById("friend-add-input");
@@ -1200,11 +1073,7 @@
   window.receiveFriendRequest = function (fromUser) {
     const data = getFriendsData();
     if (data.friends.some((f) => f.toLowerCase() === fromUser.toLowerCase())) return;
-    if (!data.incoming.some((f) => f.toLowerCase() === fromUser.toLowerCase())) {
-      data.incoming.push(fromUser);
-      saveFriendsData(data);
-      window.triggerModToast?.("FRIEND REQUEST", `${fromUser.toUpperCase()} WANTS TO BE FRIENDS!`);
-    }
+    if (!data.incoming.some((f) => f.toLowerCase() === fromUser.toLowerCase())) { data.incoming.push(fromUser); saveFriendsData(data); window.triggerModToast?.("FRIEND REQUEST", `${fromUser.toUpperCase()} WANTS TO BE FRIENDS!`); }
   };
 
   window.acceptFriendRequest = async function (fromUser) {
@@ -1217,11 +1086,7 @@
 
   window.receiveFriendAccept = function (fromUser) {
     const data = getFriendsData();
-    if (!data.friends.some((f) => f.toLowerCase() === fromUser.toLowerCase())) {
-      data.friends.push(fromUser);
-      saveFriendsData(data);
-      window.triggerModToast?.("FRIEND ADDED", `${fromUser.toUpperCase()} ACCEPTED YOUR REQUEST!`);
-    }
+    if (!data.friends.some((f) => f.toLowerCase() === fromUser.toLowerCase())) { data.friends.push(fromUser); saveFriendsData(data); window.triggerModToast?.("FRIEND ADDED", `${fromUser.toUpperCase()} ACCEPTED YOUR REQUEST!`); }
   };
 
   window.removeFriend = function (name) {
@@ -1236,39 +1101,19 @@
     const listEl = document.getElementById("friends-list-container");
     if (!reqEl || !listEl) return;
     const { friends, incoming } = getFriendsData();
-    reqEl.innerHTML = "";
-    listEl.innerHTML = "";
-
+    reqEl.innerHTML = ""; listEl.innerHTML = "";
     incoming.forEach((name) => {
-      const row = document.createElement("div");
-      row.className = "lb-row";
-      row.innerHTML = `<span style="color:#ffaa00;">REQ: ${name}</span>`;
-      const acc = document.createElement("button");
-      acc.className = "gtag-btn";
-      acc.style.cssText = "font-size:6px; padding:3px 6px;";
-      acc.textContent = "ACCEPT";
-      acc.onclick = () => window.acceptFriendRequest(name);
-      row.appendChild(acc);
-      reqEl.appendChild(row);
+      const row = document.createElement("div"); row.className = "lb-row"; row.innerHTML = `<span style="color:#ffaa00;">REQ: ${name}</span>`;
+      const acc = document.createElement("button"); acc.className = "gtag-btn"; acc.style.cssText = "font-size:6px; padding:3px 6px;"; acc.textContent = "ACCEPT"; acc.onclick = () => window.acceptFriendRequest(name);
+      row.appendChild(acc); reqEl.appendChild(row);
     });
-
-    if (friends.length === 0) {
-      listEl.innerHTML = `<div style="font-size:6.5px; color:#6b8e6b;">NO FRIENDS ADDED YET</div>`;
-      return;
-    }
-
+    if (friends.length === 0) { listEl.innerHTML = `<div style="font-size:6.5px; color:#6b8e6b;">NO FRIENDS ADDED YET</div>`; return; }
     friends.forEach((name) => {
       const isOnline = onlinePlayers.has(name.toLowerCase());
-      const row = document.createElement("div");
-      row.className = "lb-row";
+      const row = document.createElement("div"); row.className = "lb-row";
       row.innerHTML = `<span>${name} <span style="color:${isOnline ? "#33ff33" : "#666"};">(${isOnline ? "ONLINE" : "OFFLINE"})</span></span>`;
-      const del = document.createElement("button");
-      del.className = "gtag-btn modfeat-tab-btn";
-      del.style.cssText = "font-size:6px; padding:2px 5px;";
-      del.textContent = "✕";
-      del.onclick = () => window.removeFriend(name);
-      row.appendChild(del);
-      listEl.appendChild(row);
+      const del = document.createElement("button"); del.className = "gtag-btn modfeat-tab-btn"; del.style.cssText = "font-size:6px; padding:2px 5px;"; del.textContent = "✕"; del.onclick = () => window.removeFriend(name);
+      row.appendChild(del); listEl.appendChild(row);
     });
   };
 
@@ -1290,9 +1135,7 @@
       const roomId = await resolveAndJoinRoom(alias.trim());
       if (roomId && !joinedRooms.some((r) => r.id === roomId)) {
         joinedRooms.push({ id: roomId, name: alias.trim().toUpperCase(), readOnly: false });
-        currentRoomId = roomId;
-        renderRoomSidebar();
-        await loadRoomHistory(roomId, 100);
+        currentRoomId = roomId; renderRoomSidebar(); await loadRoomHistory(roomId, 100);
       }
     });
 
@@ -1310,8 +1153,7 @@
       const ok = await window.loginNormalAccount(savedNormalUser, savedNormalHash);
       if (!ok) { updateAccountStatusUI(); window.toggleOverlay?.(true, "chat"); }
     } else {
-      updateAccountStatusUI();
-      window.toggleOverlay?.(true, "chat");
+      updateAccountStatusUI(); window.toggleOverlay?.(true, "chat");
     }
   });
 })();
