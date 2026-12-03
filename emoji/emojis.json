@@ -1,5 +1,6 @@
 [
   { "name": "monke", "file": "monke.png" },
   { "name": "lava-monke", "file": "lavamonke.png" },  
+  { "name": "blue-monke-reaching", "file": "blue-monke-reaching.png" },  
   { "name": "banana", "file": "banana.png" }
 ]
