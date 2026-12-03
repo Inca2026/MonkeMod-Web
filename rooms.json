@@ -1,5 +1,6 @@
 [
   { "id": "general", "name": "#GENERAL", "alias": "#stump-network-general:matrix.org", "modOnly": false },
   { "id": "rules", "name": "#RULES", "alias": "#stump-network-rules:matrix.org", "modOnly": true },
+  { "id": "emojishowcase", "name": "#EMOJI-SHOWCASE", "alias": "#stump-network-emoji-showcase:matrix.org", "modOnly": true },
   { "id": "updates", "name": "#UPDATES", "alias": "#stump-network-updates:matrix.org", "modOnly": true }
 ]
