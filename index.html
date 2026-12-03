@@ -6,8 +6,7 @@
   <title>Gorilla Tag Web // Gorilla OS 2.5</title>
   <link rel="preconnect" href="https://googleapis.com" />
   <link href="https://googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=32" />
-  <link rel="stylesheet" href="options-plus.css?v=32" />
+  <link rel="stylesheet" href="style.css?v=34" />
   <script>
     window.addEventListener('error', function(e) {
       console.error('SCRIPT ERROR:', e.message, e.filename, e.lineno);
@@ -47,92 +46,6 @@
   </div>
   <div id="gtag-hud-hint" title="Drag to move">[TAB] HOME | [T] CHAT | [B] SFX</div>
   <div id="gtag-leaderboard" title="Drag to move">
-      <div id="gtag-leaderboard" title="Drag to move">
-    <div class="gtag-lb-header"><span>ONLINE MONKES</span><span id="lb-count">1 ONLINE</span></div>
-    <div id="lb-list" class="gtag-lb-list"></div>
-  </div>
-
-  <!-- OPTIONS+ OVERLAY PANEL -->
-  <div id="options-plus-panel">
-    <div id="options-header">
-      <span>OPTIONS+ // INTERFACE</span>
-      <span id="header-bind-badge" class="badge">[CTRL]</span>
-    </div>
-
-    <div class="options-tabs">
-      <button class="tab-btn active" data-tab="theme">OS THEME</button>
-      <button class="tab-btn" data-tab="hud">HUD &amp; KEYS</button>
-      <button class="tab-btn" data-tab="presets">PRESETS</button>
-    </div>
-
-    <!-- Tab 1: OS Theme -->
-    <div id="tab-theme" class="tab-content">
-      <div class="control-row">
-        <label for="os-accent-color">PRIMARY ACCENT</label>
-        <input type="color" id="os-accent-color" value="#33ff33" />
-      </div>
-      <div class="control-row">
-        <label for="os-secondary-color">SECONDARY / VIP</label>
-        <input type="color" id="os-secondary-color" value="#ffaa00" />
-      </div>
-      <div class="control-group">
-        <div class="label-row">
-          <span>SHELL OPACITY</span>
-          <span id="val-opacity">94%</span>
-        </div>
-        <input type="range" id="os-opacity" min="30" max="100" value="94" />
-      </div>
-      <div class="control-group">
-        <div class="label-row">
-          <span>CORNER ROUNDNESS</span>
-          <span id="val-radius">26px</span>
-        </div>
-        <input type="range" id="os-radius" min="0" max="40" value="26" />
-      </div>
-      <div class="control-group">
-        <div class="label-row">
-          <span>GLOW INTENSITY</span>
-          <span id="val-glow">30px</span>
-        </div>
-        <input type="range" id="os-glow" min="0" max="60" value="30" />
-      </div>
-      <button id="toggle-scanlines">OS SCANLINES: ON</button>
-    </div>
-
-    <!-- Tab 2: HUD & Keys -->
-    <div id="tab-hud" class="tab-content hidden">
-      <div class="control-group">
-        <button id="toggle-shift-lock">SHIFT LOCK (HOLD SHIFT): OFF</button>
-        <div class="sub-hint">KEEPS [SHIFT] KEY HELD DOWN</div>
-      </div>
-      <div class="control-group">
-        <div class="label-row">
-          <span>MENU TOGGLE KEY</span>
-          <span id="val-menu-key">CTRL</span>
-        </div>
-        <button id="btn-rebind-menu">REBIND MENU KEY</button>
-      </div>
-      <div class="control-group">
-        <div class="label-row">
-          <span>HUD MODULE SCALE</span>
-          <span id="val-hud-scale">100%</span>
-        </div>
-        <input type="range" id="os-hud-scale" min="50" max="150" value="100" />
-      </div>
-      <button id="toggle-hide-hints">HIDE BOTTOM KEY HINT: OFF</button>
-    </div>
-
-    <!-- Tab 3: Presets -->
-    <div id="tab-presets" class="tab-content hidden">
-      <button class="preset-btn" data-preset="cyber">CYBER ICE BLUE</button>
-      <button class="preset-btn" data-preset="crimson">RED ALERT</button>
-      <button class="preset-btn" data-preset="stealth">STEALTH GLASS</button>
-      <button class="preset-btn danger" data-preset="reset">RESET GORILLA OS UI</button>
-    </div>
-  </div>
-
-  <div id="shift-lock-pill" class="hidden">SHIFT LOCK: ON</div>
-
     <div class="gtag-lb-header"><span>ONLINE MONKES</span><span id="lb-count">1 ONLINE</span></div>
     <div id="lb-list" class="gtag-lb-list"></div>
   </div>
@@ -245,7 +158,6 @@
             </div>
             <span class="ios-app-label">BN SHOP</span>
           </button>
-
           <button class="ios-app-tile" onclick="openGorillaApp('hudstudio')">
             <div class="ios-app-icon icon-hud">
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#4cc9f0" stroke-width="2.2" stroke-linecap="square">
@@ -342,7 +254,6 @@
           </button>
         </div>
       </div>
-
       <!-- APP 1: STUMP ACCOUNT + ELEMENT VIP SIGN-IN & CHAT -->
       <div id="tab-chat" class="ios-app-view gtag-hidden">
         <div id="matrix-login-box" class="auth-dual-grid">
@@ -439,7 +350,6 @@
           <button class="gtag-btn" onclick="playMonkeSound('shinyrock')">[★] SHINY ROCK CHIME</button>
         </div>
       </div>
-
       <!-- APP 3: STANDARD MODS -->
       <div id="tab-mods" class="ios-app-view gtag-hidden">
         <div style="display:flex; justify-content:space-between; align-items:center; font-size:8px; margin-bottom:8px;">
@@ -479,13 +389,12 @@
           <button class="gtag-btn" onclick="clearUnityCosmetics()">UNSTUCK HAT</button>
         </div>
       </div>
+
       <!-- APP 4: VIP VAULT -->
       <div id="tab-vip" class="ios-app-view gtag-hidden">
         <div id="vip-locked-view" class="gtag-vip-lock-card">
           <div style="font-size:10px; color:#ffaa00; margin-bottom:10px;">[★] ELEMENT ACCOUNT REQUIRED</div>
-          <div style="font-size:8px; line-height:1.8; color:#ddd; margin-bottom:14px;">
-            STANDARD STUMP ACCOUNTS CANNOT ACCESS THE VIP VAULT. SIGN IN WITH A FREE ELEMENT / MATRIX ACCOUNT IN THE CHAT APP TO UNLOCK 10 EXCLUSIVE MODS, GLOBAL BROADCAST FLARES, AND VIP SOUNDS!
-          </div>
+          <div style="font-size:8px; line-height:1.8; color:#ddd; margin-bottom:14px;">STANDARD STUMP ACCOUNTS CANNOT ACCESS THE VIP VAULT. SIGN IN WITH A FREE ELEMENT / MATRIX ACCOUNT IN THE CHAT APP TO UNLOCK 10 EXCLUSIVE MODS, GLOBAL BROADCAST FLARES, AND VIP SOUNDS!</div>
           <button class="gtag-btn vip-tab-btn" onclick="openGorillaApp('chat')">GO TO ELEMENT SIGN IN</button>
         </div>
         <div id="vip-unlocked-view" class="gtag-hidden">
@@ -512,7 +421,6 @@
 
       <!-- APP 5: BANANA SHOP & PREMIUM DISPLAYNAMES -->
       <div id="tab-shop" class="ios-app-view gtag-hidden"><div id="banana-shop-container"></div></div>
-
       <!-- APP 6: HUD STUDIO -->
       <div id="tab-hudstudio" class="ios-app-view gtag-hidden">
         <div class="hudstudio-topbar">
@@ -665,18 +573,11 @@
   <script>
     (function initGorillaOSRouter() {
       const APP_TITLES = {
-        chat: "STUMP CHAT",
-        sounds: "SOUNDBOARD",
-        mods: "VISUAL MODS",
-        vip: "[★] VIP VAULT",
-        shop: "BN SHOP & DISPLAYNAMES",
-        hudstudio: "HUD STUDIO // BLOCKS & VARS",
-        injector: "MONKE INJECTOR // UPLOADER",
-        modfeatures: "MOD FEATURES",
-        settings: "SETTINGS & FRIENDS",
-        about: "ABOUT GORILLA OS"
+        chat: "STUMP CHAT", sounds: "SOUNDBOARD", mods: "VISUAL MODS", vip: "[★] VIP VAULT",
+        shop: "BN SHOP & DISPLAYNAMES", hudstudio: "HUD STUDIO // BLOCKS & VARS",
+        injector: "MONKE INJECTOR // UPLOADER", modfeatures: "MOD FEATURES",
+        settings: "SETTINGS & FRIENDS", about: "ABOUT GORILLA OS"
       };
-
       window.switchNormalAuthMode = function (mode) {
         const isReg = mode === "register";
         document.getElementById("normal-signin-panel")?.classList.toggle("gtag-hidden", isReg);
@@ -684,53 +585,25 @@
         document.getElementById("btn-auth-normal-login")?.classList.toggle("active", !isReg);
         document.getElementById("btn-auth-normal-register")?.classList.toggle("active", isReg);
       };
-
       window.openGorillaApp = function (appName) {
         const target = appName || "home";
-        const homeEl = document.getElementById("tab-home");
-        const navBar = document.getElementById("ios-app-navbar");
-        const titleEl = document.getElementById("ios-app-title");
-
+        const homeEl = document.getElementById("tab-home"), navBar = document.getElementById("ios-app-navbar"), titleEl = document.getElementById("ios-app-title");
         document.querySelectorAll(".ios-app-view").forEach((el) => el.classList.add("gtag-hidden"));
-
-        if (target === "home") {
-          homeEl?.classList.remove("gtag-hidden");
-          navBar?.classList.add("gtag-hidden");
-          window.playTerminalSfx?.("tab");
-          return;
-        }
-
-        homeEl?.classList.add("gtag-hidden");
-        navBar?.classList.remove("gtag-hidden");
+        if (target === "home") { homeEl?.classList.remove("gtag-hidden"); navBar?.classList.add("gtag-hidden"); window.playTerminalSfx?.("tab"); return; }
+        homeEl?.classList.add("gtag-hidden"); navBar?.classList.remove("gtag-hidden");
         if (titleEl) titleEl.textContent = APP_TITLES[target] || target.toUpperCase();
-
         document.getElementById(`tab-${target}`)?.classList.remove("gtag-hidden");
         window.playTerminalSfx?.("tab");
-
         if (target === "chat") {
           const chatBox = document.getElementById("matrix-chat-box");
-          if (chatBox && !chatBox.classList.contains("gtag-hidden")) {
-            setTimeout(() => document.getElementById("chat-input")?.focus(), 15);
-          } else {
-            setTimeout(() => document.getElementById("normal-user-input")?.focus(), 15);
-          }
-        } else if (target === "vip") {
-          setTimeout(() => document.getElementById("vip-flare-input")?.focus(), 15);
-        } else if (target === "modfeatures") {
-          window.renderModFeaturesTargetList?.();
-          setTimeout(() => document.getElementById("modfeatures-code-input")?.focus(), 15);
-        } else if (target === "shop") {
-          window.renderBananaShopApp?.();
-        } else if (target === "hudstudio") {
-          window.renderHudStudioWorkspace?.();
-        } else if (target === "injector") {
-          window.renderInjectorModList?.();
-        } else if (target === "settings") {
-          window.renderFriendsList?.();
-          window.applyUiPrefs?.();
-        }
+          setTimeout(() => document.getElementById(chatBox && !chatBox.classList.contains("gtag-hidden") ? "chat-input" : "normal-user-input")?.focus(), 15);
+        } else if (target === "vip") setTimeout(() => document.getElementById("vip-flare-input")?.focus(), 15);
+        else if (target === "modfeatures") { window.renderModFeaturesTargetList?.(); setTimeout(() => document.getElementById("modfeatures-code-input")?.focus(), 15); }
+        else if (target === "shop") window.renderBananaShopApp?.();
+        else if (target === "hudstudio") window.renderHudStudioWorkspace?.();
+        else if (target === "injector") window.renderInjectorModList?.();
+        else if (target === "settings") { window.renderFriendsList?.(); window.applyUiPrefs?.(); }
       };
-
       window.triggerManualCloudSync = async function () {
         window.playTerminalSfx?.("click");
         if (window.GorillaStorage?.syncNow) {
@@ -738,207 +611,67 @@
           window.triggerModToast?.("CLOUD SYNC", ok ? "SAVE SYNCED TO SERVER." : "SIGN IN TO SYNC CLOUD SAVE.");
         }
       };
-
       function updateStatusBar() {
-        const clockEl = document.getElementById("ios-status-clock");
-        if (clockEl) {
-          clockEl.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-        }
-        const bnEl = document.getElementById("ios-status-bananas");
-        if (bnEl) {
-          bnEl.textContent = `${localStorage.getItem("gtag_bananas") || "0"} BN`;
-        }
+        const clockEl = document.getElementById("ios-status-clock"), bnEl = document.getElementById("ios-status-bananas");
+        if (clockEl) clockEl.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+        if (bnEl) bnEl.textContent = `${localStorage.getItem("gtag_bananas") || "0"} BN`;
       }
-
       setInterval(updateStatusBar, 1000);
       document.addEventListener("DOMContentLoaded", () => {
         updateStatusBar();
         const origSwitch = window.switchTab;
-        window.switchTab = function (tabName) {
-          if (typeof origSwitch === "function") origSwitch(tabName);
-          window.openGorillaApp(tabName);
-        };
+        window.switchTab = function (tabName) { if (typeof origSwitch === "function") origSwitch(tabName); window.openGorillaApp(tabName); };
       });
     })();
   </script>
 
   <script src="https://cloudflare.com"></script>
-  <script src="soundboard.js?v=32"></script>
-  <script src="ui-keybinds.js?v=32"></script>
-  <script src="storage.js?v=32"></script>
-  <script src="chat.js?v=32"></script>
-  <script src="banana-shop.js?v=32"></script>
-    <script>
-    window.GorillaModAPI = window.GorillaModAPI || {
-      playSound: (name) => window.playMonkeSound?.(name),
-      toast: (title, msg) => window.triggerModToast?.(title, msg),
-      setInterval: (fn, ms) => window.setInterval(fn, ms),
-      onUnload: () => {}
-    };
-  </script>
-  <script src="options-plus.js?v=32"></script>
+  <script src="soundboard.js?v=34"></script>
+  <script src="ui-keybinds.js?v=34"></script>
+  <script src="storage.js?v=34"></script>
+  <script src="chat.js?v=34"></script>
+  <script src="banana-shop.js?v=34"></script>
+
   <!-- PARALLEL & CACHED UNITY BOOT LOADER -->
   <script>
     (async function bootGorillaTagUnity() {
-      const DATA_VERSION = "v8";
-      const TOTAL_PARTS = 8;
-      const statusEl = document.getElementById("gtag-load-status");
-      const barEl = document.getElementById("gtag-bar-inner");
-      const loadingScreen = document.getElementById("gtag-loading");
-      const canvas = document.getElementById("unity-canvas");
-
-      function setProgress(pct, label) {
-        if (barEl) barEl.style.width = `${Math.min(100, Math.max(0, pct))}%`;
-        if (statusEl && label) statusEl.textContent = label;
-      }
-
-      if (window.location.protocol === "file:") {
-        setProgress(100, "ERROR: OPEN VIA GITHUB PAGES (HTTPS), NOT FILE://");
-        if (statusEl) statusEl.style.color = "#ff4444";
-        return;
-      }
-
-      function openDataCacheDB() {
-        return new Promise((resolve) => {
-          try {
-            const req = indexedDB.open("GorillaOS_UnityDataCache", 1);
-            req.onupgradeneeded = () => {
-              if (!req.result.objectStoreNames.contains("builds")) req.result.createObjectStore("builds");
-            };
-            req.onsuccess = () => resolve(req.result);
-            req.onerror = () => resolve(null);
-          } catch (_) { resolve(null); }
-        });
-      }
-
-      async function getCachedBuildBlob(key) {
-        const db = await openDataCacheDB();
-        if (!db) return null;
-        return new Promise((resolve) => {
-          try {
-            const req = db.transaction("builds", "readonly").objectStore("builds").get(key);
-            req.onsuccess = () => resolve(req.result || null);
-            req.onerror = () => resolve(null);
-          } catch (_) { resolve(null); }
-        });
-      }
-
-      async function saveCachedBuildBlob(key, blob) {
-        const db = await openDataCacheDB();
-        if (!db) return;
-        return new Promise((resolve) => {
-          try {
-            const tx = db.transaction("builds", "readwrite");
-            tx.objectStore("builds").put(blob, key);
-            tx.oncomplete = () => resolve();
-            tx.onerror = () => resolve();
-          } catch (_) { resolve(); }
-        });
-      }
-
-      const loaderPromise = new Promise((resolve, reject) => {
-        const s = document.createElement("script");
-        s.src = `Build/gtagwebR2.loader.js?${DATA_VERSION}`;
-        s.onload = resolve;
-        s.onerror = () => reject(new Error("Failed to load Build/gtagwebR2.loader.js"));
-        document.body.appendChild(s);
-      });
+      const DATA_VERSION = "v8", TOTAL_PARTS = 8;
+      const statusEl = document.getElementById("gtag-load-status"), barEl = document.getElementById("gtag-bar-inner");
+      const loadingScreen = document.getElementById("gtag-loading"), canvas = document.getElementById("unity-canvas");
+      function setProgress(pct, label) { if (barEl) barEl.style.width = `${Math.min(100, Math.max(0, pct))}%`; if (statusEl && label) statusEl.textContent = label; }
+      if (window.location.protocol === "file:") { setProgress(100, "ERROR: OPEN VIA GITHUB PAGES (HTTPS), NOT FILE://"); if (statusEl) statusEl.style.color = "#ff4444"; return; }
+      function openDataCacheDB() { return new Promise((resolve) => { try { const req = indexedDB.open("GorillaOS_UnityDataCache", 1); req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains("builds")) req.result.createObjectStore("builds"); }; req.onsuccess = () => resolve(req.result); req.onerror = () => resolve(null); } catch (_) { resolve(null); } }); }
+      async function getCachedBuildBlob(key) { const db = await openDataCacheDB(); if (!db) return null; return new Promise((resolve) => { try { const req = db.transaction("builds", "readonly").objectStore("builds").get(key); req.onsuccess = () => resolve(req.result || null); req.onerror = () => resolve(null); } catch (_) { resolve(null); } }); }
+      async function saveCachedBuildBlob(key, blob) { const db = await openDataCacheDB(); if (!db) return; return new Promise((resolve) => { try { const tx = db.transaction("builds", "readwrite"); tx.objectStore("builds").put(blob, key); tx.oncomplete = () => resolve(); tx.onerror = () => resolve(); } catch (_) { resolve(); } }); }
+      const loaderPromise = new Promise((resolve, reject) => { const s = document.createElement("script"); s.src = `Build/gtagwebR2.loader.js?${DATA_VERSION}`; s.onload = resolve; s.onerror = () => reject(new Error("Failed to load Build/gtagwebR2.loader.js")); document.body.appendChild(s); });
       try {
-        const cacheKey = `gtagwebR2_data_${DATA_VERSION}`;
-        let mergedBlob = await getCachedBuildBlob(cacheKey);
-
-        if (mergedBlob) {
-          setProgress(62, "LOADED GAME DATA FROM LOCAL CACHE...");
-        } else {
-          const partLoaded = new Array(TOTAL_PARTS).fill(0);
-          const partTotals = new Array(TOTAL_PARTS).fill(0);
-          let completedParts = 0;
-
-          function updateDownloadProgress() {
-            const loadedBytes = partLoaded.reduce((a, b) => a + b, 0);
-            const totalBytes = partTotals.reduce((a, b) => a + b, 0);
-            const ratio = totalBytes > 0 ? loadedBytes / totalBytes : completedParts / TOTAL_PARTS;
-            const pct = 3 + Math.round(ratio * 60);
-            const mb = (loadedBytes / (1024 * 1024)).toFixed(1);
-            setProgress(pct, `DOWNLOADING GAME DATA... ${mb} MB (${completedParts}/${TOTAL_PARTS} PARTS)`);
-          }
-
+        const cacheKey = `gtagwebR2_data_${DATA_VERSION}`; let mergedBlob = await getCachedBuildBlob(cacheKey);
+        if (mergedBlob) setProgress(62, "LOADED GAME DATA FROM LOCAL CACHE...");
+        else {
+          const partLoaded = new Array(TOTAL_PARTS).fill(0), partTotals = new Array(TOTAL_PARTS).fill(0); let completedParts = 0;
+          function updateDownloadProgress() { const lb = partLoaded.reduce((a, b) => a + b, 0), tb = partTotals.reduce((a, b) => a + b, 0), ratio = tb > 0 ? lb / tb : completedParts / TOTAL_PARTS; setProgress(3 + Math.round(ratio * 60), `DOWNLOADING GAME DATA... ${(lb / 1048576).toFixed(1)} MB (${completedParts}/${TOTAL_PARTS} PARTS)`); }
           async function fetchChunkWithRetry(partIndex, retries = 3) {
             const url = `Build/gtagwebR2.data.unityweb.part${partIndex + 1}?${DATA_VERSION}`;
             for (let attempt = 1; attempt <= retries; attempt++) {
-              const ctrl = new AbortController();
-              const timer = setTimeout(() => ctrl.abort(), 45000);
+              const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 45000);
               try {
-                partLoaded[partIndex] = 0;
-                const res = await fetch(url, { signal: ctrl.signal });
-                if (!res.ok) throw new Error(`Part ${partIndex + 1} HTTP ${res.status}`);
-                const len = parseInt(res.headers.get("Content-Length") || "0", 10);
-                if (len > 0) partTotals[partIndex] = len;
-
-                if (!res.body) {
-                  const buf = await res.arrayBuffer();
-                  partLoaded[partIndex] = buf.byteLength;
-                  if (!partTotals[partIndex]) partTotals[partIndex] = buf.byteLength;
-                  clearTimeout(timer);
-                  completedParts += 1;
-                  updateDownloadProgress();
-                  return buf;
-                }
-
-                const reader = res.body.getReader();
-                const pieces = [];
-                while (true) {
-                  const { done, value } = await reader.read();
-                  if (done) break;
-                  pieces.push(value);
-                  partLoaded[partIndex] += value.byteLength;
-                  updateDownloadProgress();
-                }
-                clearTimeout(timer);
-                completedParts += 1;
-                updateDownloadProgress();
-                return new Blob(pieces);
-              } catch (err) {
-                clearTimeout(timer);
-                if (attempt === retries) throw err;
-                await new Promise((r) => setTimeout(r, 1000 * attempt));
-              }
+                partLoaded[partIndex] = 0; const res = await fetch(url, { signal: ctrl.signal }); if (!res.ok) throw new Error(`Part ${partIndex + 1} HTTP ${res.status}`);
+                const len = parseInt(res.headers.get("Content-Length") || "0", 10); if (len > 0) partTotals[partIndex] = len;
+                if (!res.body) { const buf = await res.arrayBuffer(); partLoaded[partIndex] = buf.byteLength; if (!partTotals[partIndex]) partTotals[partIndex] = buf.byteLength; clearTimeout(timer); completedParts += 1; updateDownloadProgress(); return buf; }
+                const reader = res.body.getReader(), pieces = [];
+                while (true) { const { done, value } = await reader.read(); if (done) break; pieces.push(value); partLoaded[partIndex] += value.byteLength; updateDownloadProgress(); }
+                clearTimeout(timer); completedParts += 1; updateDownloadProgress(); return new Blob(pieces);
+              } catch (err) { clearTimeout(timer); if (attempt === retries) throw err; await new Promise((r) => setTimeout(r, 1000 * attempt)); }
             }
           }
-
           setProgress(3, `DOWNLOADING GAME DATA (0/${TOTAL_PARTS} PARTS)...`);
           const chunks = await Promise.all(Array.from({ length: TOTAL_PARTS }, (_, idx) => fetchChunkWithRetry(idx)));
-          mergedBlob = new Blob(chunks, { type: "application/octet-stream" });
-          setProgress(64, "SAVING GAME DATA TO BROWSER CACHE...");
-          await saveCachedBuildBlob(cacheKey, mergedBlob);
+          mergedBlob = new Blob(chunks, { type: "application/octet-stream" }); setProgress(64, "SAVING GAME DATA TO BROWSER CACHE..."); await saveCachedBuildBlob(cacheKey, mergedBlob);
         }
-
-        const mergedDataUrl = URL.createObjectURL(mergedBlob);
-        setProgress(65, "INITIALIZING UNITY LOADER...");
-        await loaderPromise;
-
-        await createUnityInstance(
-          canvas,
-          {
-            dataUrl: mergedDataUrl,
-            frameworkUrl: "Build/gtagwebR2.framework.js.unityweb",
-            codeUrl: "Build/gtagwebR2.wasm.unityweb",
-            streamingAssetsUrl: "StreamingAssets",
-            companyName: "Another Axiom",
-            productName: "Gorilla Tag Web",
-            productVersion: "1.0"
-          },
-          (p) => setProgress(65 + Math.round(p * 35), `BOOTING MONKE ENGINE... ${65 + Math.round(p * 35)}%`)
-        );
-
-        URL.revokeObjectURL(mergedDataUrl);
-        loadingScreen?.classList.add("gtag-hidden");
-      } catch (err) {
-        console.error(err);
-        const msg = err?.name === "AbortError" ? "NETWORK TIMEOUT — REFRESH TO RETRY" : (err?.message || String(err));
-        setProgress(100, `BOOT ERROR: ${msg}`);
-        if (statusEl) statusEl.style.color = "#ff4444";
-      }
+        const mergedDataUrl = URL.createObjectURL(mergedBlob); setProgress(65, "INITIALIZING UNITY LOADER..."); await loaderPromise;
+        await createUnityInstance(canvas, { dataUrl: mergedDataUrl, frameworkUrl: "Build/gtagwebR2.framework.js.unityweb", codeUrl: "Build/gtagwebR2.wasm.unityweb", streamingAssetsUrl: "StreamingAssets", companyName: "Another Axiom", productName: "Gorilla Tag Web", productVersion: "1.0" }, (p) => setProgress(65 + Math.round(p * 35), `BOOTING MONKE ENGINE... ${65 + Math.round(p * 35)}%`));
+        URL.revokeObjectURL(mergedDataUrl); loadingScreen?.classList.add("gtag-hidden");
+      } catch (err) { console.error(err); const msg = err?.name === "AbortError" ? "NETWORK TIMEOUT — REFRESH TO RETRY" : (err?.message || String(err)); setProgress(100, `BOOT ERROR: ${msg}`); if (statusEl) statusEl.style.color = "#ff4444"; }
     })();
   </script>
 </body>
