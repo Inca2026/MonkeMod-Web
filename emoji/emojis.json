@@ -1,4 +1,5 @@
 [
   { "name": "monke", "file": "monke.png" },
+  { "name": "lava-monke", "file": "lavamonke.png" },  
   { "name": "banana", "file": "banana.png" }
 ]
