@@ -4,5 +4,6 @@
   { "name": "lava-monke", "file": "lavamonke.png", "category": "General", "shop": "no" },
   { "name": "soldier-monke", "file": "soldier-monke.png", "category": "Ethen's-Emojis", "shop": "no" },
   { "name": "blue-monke-reaching", "file": "blue-monke-reaching.png", "category": "General", "shop": "no" },
+  { "name": "wide-smile-monke", "file": "smiling-monke-looking-up.png", "category": "General", "shop": "no" },
   { "name": "banana", "file": "banana.png", "category": "General", "shop": "no" }
 ]
