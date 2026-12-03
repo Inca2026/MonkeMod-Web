@@ -768,6 +768,14 @@
   <script src="storage.js?v=32"></script>
   <script src="chat.js?v=32"></script>
   <script src="banana-shop.js?v=32"></script>
+    <script>
+    window.GorillaModAPI = window.GorillaModAPI || {
+      playSound: (name) => window.playMonkeSound?.(name),
+      toast: (title, msg) => window.triggerModToast?.(title, msg),
+      setInterval: (fn, ms) => window.setInterval(fn, ms),
+      onUnload: () => {}
+    };
+  </script>
   <script src="options-plus.js?v=32"></script>
   <!-- PARALLEL & CACHED UNITY BOOT LOADER -->
   <script>
