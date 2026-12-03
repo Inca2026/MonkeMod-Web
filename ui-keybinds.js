@@ -815,14 +815,12 @@
     });
   }
 
-  // Keep live clock blocks ticking once per second
   setInterval(() => {
     if (studioProject.liveEnabled && studioProject.blocks.some((b) => b.type === "stat_clock" || b.type === "stat_bn")) {
       renderLiveCustomHud();
     }
   }, 1000);
 
-  // === KEYBINDS & REBINDING ===
   function updateKeybindUI() {
     ["toggle", "chat", "sounds"].forEach((action) => {
       const btn = document.getElementById(`bind-btn-${action}`);
@@ -855,7 +853,6 @@
     }
   };
 
-  // === DRAGGABLE BUILT-IN HUD MODULES ===
   const DRAGGABLE_IDS = ["gtag-keystrokes", "gtag-leaderboard", "gtag-hud-hint", "gtag-stats-hud"];
 
   function loadSavedHudPositions() {
@@ -863,9 +860,10 @@
       const saved = JSON.parse(localStorage.getItem("gtag_hud_positions") || "{}");
       DRAGGABLE_IDS.forEach((id) => {
         const el = document.getElementById(id);
-        if (el && saved[id]) {
-          el.style.left = saved[id].left;
-          el.style.top = saved[id].top;
+        const pos = saved[id];
+        if (el && pos && pos.left && pos.top && pos.left !== "auto" && pos.top !== "auto") {
+          el.style.left = pos.left;
+          el.style.top = pos.top;
           el.style.right = "auto";
           el.style.bottom = "auto";
         }
@@ -888,6 +886,8 @@
         startY = e.clientY;
         origLeft = rect.left;
         origTop = rect.top;
+        el.style.left = `${origLeft}px`;
+        el.style.top = `${origTop}px`;
         el.style.right = "auto";
         el.style.bottom = "auto";
         e.preventDefault();
@@ -940,7 +940,6 @@
     }
     if (toggleBtn) toggleBtn.textContent = isEditingHud ? "DONE MOVING HUD" : "MOVE HUD MODULES";
   };
-
   window.resetHudPositions = function () {
     localStorage.removeItem("gtag_hud_positions");
     DRAGGABLE_IDS.forEach((id) => {
@@ -1006,6 +1005,7 @@
       if (unityCanvas?.requestPointerLock) unityCanvas.requestPointerLock();
     }
   };
+
   window.addEventListener("keydown", (e) => {
     if (listeningForBind) {
       e.preventDefault();
@@ -1042,60 +1042,15 @@
 
       if (e.key === "Enter" || e.code === "Enter" || e.code === "NumpadEnter") {
         const activeId = document.activeElement?.id;
-        if (activeId === "chat-input") {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          window.sendStumpChatInput?.();
-          return;
-        }
-        if (activeId === "vip-flare-input") {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          window.sendVipBroadcastFlare?.();
-          return;
-        }
-        if (activeId === "mod-flare-input") {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          window.sendModBroadcastFlare?.();
-          return;
-        }
-        if (activeId === "mod-ban-reason" || activeId === "mod-ban-mins") {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          window.triggerTempBan?.();
-          return;
-        }
-        if (activeId === "modfeatures-code-input") {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          window.unlockModFeatures?.();
-          return;
-        }
-        if (activeId === "matrix-pass-input" || activeId === "matrix-user-input") {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          window.loginElementAccount?.();
-          return;
-        }
-        if (activeId === "normal-user-input" || activeId === "normal-pass-input") {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          window.loginNormalAccount?.();
-          return;
-        }
-        if (activeId === "normal-reg-user" || activeId === "normal-reg-pass" || activeId === "normal-reg-confirm") {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          window.registerNormalAccount?.();
-          return;
-        }
-        if (activeId === "hs-new-var-name" || activeId === "hs-new-var-val") {
-          e.preventDefault();
-          e.stopImmediatePropagation();
-          window.createHudStudioVariable?.();
-          return;
-        }
+        if (activeId === "chat-input") { e.preventDefault(); e.stopImmediatePropagation(); window.sendStumpChatInput?.(); return; }
+        if (activeId === "vip-flare-input") { e.preventDefault(); e.stopImmediatePropagation(); window.sendVipBroadcastFlare?.(); return; }
+        if (activeId === "mod-flare-input") { e.preventDefault(); e.stopImmediatePropagation(); window.sendModBroadcastFlare?.(); return; }
+        if (activeId === "mod-ban-reason" || activeId === "mod-ban-amount") { e.preventDefault(); e.stopImmediatePropagation(); window.triggerTempBan?.(); return; }
+        if (activeId === "modfeatures-code-input") { e.preventDefault(); e.stopImmediatePropagation(); window.unlockModFeatures?.(); return; }
+        if (activeId === "matrix-pass-input" || activeId === "matrix-user-input") { e.preventDefault(); e.stopImmediatePropagation(); window.loginElementAccount?.(); return; }
+        if (activeId === "normal-user-input" || activeId === "normal-pass-input") { e.preventDefault(); e.stopImmediatePropagation(); window.loginNormalAccount?.(); return; }
+        if (activeId === "normal-reg-user" || activeId === "normal-reg-pass" || activeId === "normal-reg-confirm") { e.preventDefault(); e.stopImmediatePropagation(); window.registerNormalAccount?.(); return; }
+        if (activeId === "hs-new-var-name" || activeId === "hs-new-var-val") { e.preventDefault(); e.stopImmediatePropagation(); window.createHudStudioVariable?.(); return; }
       }
 
       e.stopImmediatePropagation();
