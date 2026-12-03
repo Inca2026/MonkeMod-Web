@@ -541,3 +541,8 @@ input[type="range"] { accent-color: #33ff33; cursor: pointer; }
 .chat-emoji-pick-btn { background: #142014; border: 1px solid #33ff33; border-radius: 6px; padding: 4px 6px; cursor: pointer; display: flex; align-items: center; gap: 5px; color: #9cff9c; font-family: 'Press Start 2P', monospace; font-size: 6px; }
 .chat-emoji-pick-btn .chat-custom-emoji { width: 26px; height: 26px; margin: 0; }
 .chat-emoji-pick-btn:hover { background: #233823; }
+.chat-emoji-cats { display: flex; gap: 4px; flex-wrap: wrap; width: 100%; border-bottom: 1px solid #2b452b; padding-bottom: 5px; margin-bottom: 5px; }
+.chat-emoji-cat-btn { background: #101a10; border: 1px solid #2b452b; color: #7ca87c; font-family: 'Press Start 2P', monospace; font-size: 5.5px; padding: 3px 5px; border-radius: 4px; cursor: pointer; }
+.chat-emoji-cat-btn.active, .chat-emoji-cat-btn:hover { background: #33ff33; color: #0b110b; border-color: #33ff33; }
+.chat-emoji-pick-btn.locked { opacity: 0.45; border-color: #ffe135; color: #ffe135; }
+.banana-emoji-preview { width: 34px; height: 34px; object-fit: contain; margin-bottom: 4px; }
