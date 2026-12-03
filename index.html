@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Gorilla Tag Web // Gorilla OS 2.5</title>
   <link rel="preconnect" href="https://googleapis.com" />
-  <link href="https://googleapis.com" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=31" />
+  <link href="https://googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="style.css?v=32" />
   <script>
     window.addEventListener('error', function(e) {
       console.error('SCRIPT ERROR:', e.message, e.filename, e.lineno);
@@ -193,7 +193,6 @@
             </div>
             <span class="ios-app-label">MOD FEAT</span>
           </button>
-
           <button class="ios-app-tile" onclick="triggerManualCloudSync()">
             <div class="ios-app-icon icon-sync">
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#90e0ef" stroke-width="2.2" stroke-linecap="square">
@@ -256,18 +255,17 @@
           </button>
         </div>
       </div>
+
       <!-- APP 1: STUMP ACCOUNT + ELEMENT VIP SIGN-IN & CHAT -->
       <div id="tab-chat" class="ios-app-view gtag-hidden">
         <div id="matrix-login-box" class="auth-dual-grid">
           <div id="matrix-login-error" class="auth-error-banner"></div>
-
           <div class="gtag-panel-box auth-card-col">
             <div class="auth-card-title">STUMP ACCOUNT // CLOUD SAVE</div>
             <div class="auth-subtabs">
               <button id="btn-auth-normal-login" class="gtag-btn active" onclick="switchNormalAuthMode('login')">SIGN IN</button>
               <button id="btn-auth-normal-register" class="gtag-btn" onclick="switchNormalAuthMode('register')">REGISTER</button>
             </div>
-
             <div id="normal-signin-panel">
               <div class="gtag-input-row" style="margin-bottom:8px;">
                 <span style="font-size:7px;">USER:</span>
@@ -279,7 +277,6 @@
               </div>
               <button id="normal-login-btn" class="gtag-btn" style="width:100%;">SIGN IN TO ACCOUNT</button>
             </div>
-
             <div id="normal-register-panel" class="gtag-hidden">
               <div class="gtag-input-row" style="margin-bottom:7px;">
                 <span style="font-size:7px;">USER:</span>
@@ -296,7 +293,6 @@
               <button id="normal-register-btn" class="gtag-btn" style="width:100%;">CREATE ACCOUNT &amp; SAVE</button>
             </div>
           </div>
-
           <div class="gtag-panel-box auth-card-col" style="border-color:#ffaa00;">
             <div class="auth-card-title" style="color:#ffaa00;">[★ VIP] ELEMENT / MATRIX</div>
             <div style="font-size:6.5px; color:#ccc; line-height:1.5; margin-bottom:10px;">
@@ -340,6 +336,7 @@
           </div>
         </div>
       </div>
+
       <!-- APP 2: SOUNDBOARD -->
       <div id="tab-sounds" class="ios-app-view gtag-hidden">
         <div style="font-size:8px; margin-bottom:10px; color:#ffaa00;">MONKE SOUNDBOARD // ELEMENT VIP SOUNDS PLAY GLOBALLY!</div>
@@ -395,7 +392,6 @@
           <button class="gtag-btn" onclick="clearUnityCosmetics()">UNSTUCK HAT</button>
         </div>
       </div>
-
       <!-- APP 4: VIP VAULT -->
       <div id="tab-vip" class="ios-app-view gtag-hidden">
         <div id="vip-locked-view" class="gtag-vip-lock-card">
@@ -426,12 +422,11 @@
           </div>
         </div>
       </div>
-      <!-- APP 5: BANANA SHOP & PREMIUM DISPLAYNAMES -->
-      <div id="tab-shop" class="ios-app-view gtag-hidden">
-        <div id="banana-shop-container"></div>
-      </div>
 
-      <!-- APP 6: HUD STUDIO (DRAG-AND-DROP BLOCKS & VARIABLES BUILDER) -->
+      <!-- APP 5: BANANA SHOP & PREMIUM DISPLAYNAMES -->
+      <div id="tab-shop" class="ios-app-view gtag-hidden"><div id="banana-shop-container"></div></div>
+
+      <!-- APP 6: HUD STUDIO -->
       <div id="tab-hudstudio" class="ios-app-view gtag-hidden">
         <div class="hudstudio-topbar">
           <input id="hudstudio-menu-name" type="text" maxlength="22" value="MY CUSTOM HUD" placeholder="MENU TITLE" />
@@ -440,9 +435,7 @@
           <button class="gtag-btn" onclick="downloadHudStudioMenu()">DOWNLOAD</button>
           <button class="gtag-btn vip-tab-btn" onclick="shareHudStudioMenuToChat()">SHARE</button>
         </div>
-
         <div class="hudstudio-workspace">
-          <!-- LEFT: DRAGGABLE BLOCK PALETTE -->
           <div class="hudstudio-col">
             <div class="hudstudio-col-head">BLOCKS (DRAG)</div>
             <div class="hudstudio-palette">
@@ -453,7 +446,6 @@
               <div class="hs-palette-block" draggable="true" data-block-type="stat_bn" onclick="addHudStudioBlock('stat_bn')">+ BANANA COUNTER</div>
               <div class="hs-palette-block" draggable="true" data-block-type="stat_clock" onclick="addHudStudioBlock('stat_clock')">+ LIVE CLOCK</div>
             </div>
-
             <div class="hudstudio-col-head" style="margin-top:8px;">VARIABLES</div>
             <div class="hs-var-creator">
               <input id="hs-new-var-name" type="text" maxlength="12" placeholder="varName" />
@@ -462,55 +454,37 @@
             </div>
             <div id="hudstudio-var-list" class="hs-var-list"></div>
           </div>
-
-          <!-- CENTER: DROP CANVAS -->
           <div class="hudstudio-col">
-            <div class="hudstudio-col-head">
-              <span>MENU CANVAS</span>
-              <button class="gtag-btn modfeat-tab-btn" style="padding:2px 5px; font-size:6.5px;" onclick="clearHudStudioCanvas()">CLEAR</button>
-            </div>
+            <div class="hudstudio-col-head"><span>MENU CANVAS</span><button class="gtag-btn modfeat-tab-btn" style="padding:2px 5px; font-size:6.5px;" onclick="clearHudStudioCanvas()">CLEAR</button></div>
             <div id="hudstudio-drop-canvas" class="hudstudio-canvas"></div>
           </div>
-
-          <!-- RIGHT: SELECTED BLOCK INSPECTOR -->
           <div class="hudstudio-col">
             <div class="hudstudio-col-head">BLOCK PROPS</div>
-            <div id="hudstudio-prop-inspector" class="hs-inspector">
-              <div style="font-size:6.5px; color:#88a8b8; line-height:1.5;">
-                DRAG OR CLICK A BLOCK ON THE LEFT, THEN CLICK IT IN THE CANVAS TO EDIT ITS VARIABLE &amp; ACTION.
-              </div>
-            </div>
+            <div id="hudstudio-prop-inspector" class="hs-inspector"><div style="font-size:6.5px; color:#88a8b8; line-height:1.5;">DRAG OR CLICK A BLOCK ON THE LEFT, THEN CLICK IT IN THE CANVAS TO EDIT ITS VARIABLE &amp; ACTION.</div></div>
           </div>
         </div>
       </div>
 
-      <!-- APP 7: MONKE INJECTOR (.ZIP MOD PACKAGES + .JS/.JSON) -->
+      <!-- APP 7: MONKE INJECTOR -->
       <div id="tab-injector" class="ios-app-view gtag-hidden">
         <div style="display:flex; justify-content:space-between; align-items:center; font-size:8px; color:#00ff88; margin-bottom:8px;">
           <span>MONKE INJECTOR // .ZIP MOD PACKAGES</span>
           <span id="injector-status-pill" style="font-size:7px; color:#00ff88;">0 ACTIVE / 0 LOADED</span>
         </div>
-
         <input id="injector-file-input" type="file" accept=".zip,.js,.json" multiple class="gtag-hidden" />
-
         <div id="injector-dropzone" class="injector-dropzone" onclick="document.getElementById('injector-file-input').click()">
           <div style="font-size:8px; color:#00ff88; margin-bottom:5px;">[ + UPLOAD .ZIP MOD PACKAGE (index.html + ASSETS) ]</div>
           <div style="font-size:6.5px; color:#9cffc9;">DRAG &amp; DROP OR CLICK TO SELECT A .ZIP WITH index.html + OPTIONAL FILES</div>
         </div>
-
         <div style="display:flex; gap:6px; margin-bottom:8px;">
           <button class="gtag-btn" style="flex:1; border-color:#00ff88; color:#00ff88; font-size:7px;" onclick="document.getElementById('injector-file-input').click()">BROWSE .ZIP</button>
           <button class="gtag-btn" style="font-size:7px;" onclick="downloadSampleModTemplate()">.ZIP TEMPLATE</button>
           <button class="gtag-btn modfeat-tab-btn" style="font-size:7px;" onclick="ejectAllCustomMods()">EJECT ALL</button>
         </div>
-
         <div id="injector-mod-list" class="injector-mod-list"></div>
-
-        <div id="injector-console-log" class="injector-console">
-          <div>&gt; MONKE INJECTOR v2.5 READY — UPLOAD A .ZIP CONTAINING index.html + OPTIONAL FILES</div>
-        </div>
+        <div id="injector-console-log" class="injector-console"><div>&gt; MONKE INJECTOR v2.5 READY — UPLOAD A .ZIP CONTAINING index.html + OPTIONAL FILES</div></div>
       </div>
-      <!-- APP 8: MOD FEATURES (TEMP BAN WITH UNIT SELECTOR, MOD FLARE & BANANA OVERRIDE) -->
+      <!-- APP 8: MOD FEATURES -->
       <div id="tab-modfeatures" class="ios-app-view gtag-hidden">
         <div id="modfeatures-locked-view" class="gtag-panel-box" style="border-color:#ff4444; text-align:center; padding:16px;">
           <div style="font-size:9px; color:#ff4444; margin-bottom:10px;">MODERATOR FEATURES // ACCESS REQUIRED</div>
@@ -521,7 +495,6 @@
             <button type="button" class="gtag-btn modfeat-tab-btn" onclick="unlockModFeatures()">UNLOCK</button>
           </div>
         </div>
-
         <div id="modfeatures-unlocked-view" class="gtag-hidden">
           <div style="display:flex; justify-content:space-between; align-items:center; font-size:8px; color:#ff4444; margin-bottom:8px;">
             <span id="modfeatures-selected-label">TARGET: ALL</span>
@@ -543,12 +516,9 @@
               <div class="gtag-panel-box" style="border-color:#551a1a; margin-bottom:0; padding:9px;">
                 <div style="font-size:7.5px; color:#ff6666; margin-bottom:6px;">MODERATION // CUSTOM TEMP BAN</div>
                 <div style="display:flex; gap:5px; align-items:center; margin-bottom:6px; flex-wrap:wrap;">
-                  <input id="mod-ban-amount" type="number" min="1" value="10" style="width:58px; background:#0a0202; border:1px solid #ff4444; color:#ff6666; font-family:'Press Start 2P', monospace; font-size:8px; padding:5px;" title="Duration" />
+                  <input id="mod-ban-amount" type="number" min="1" value="10" style="width:58px; background:#0a0202; border:1px solid #ff4444; color:#ff6666; font-family:'Press Start 2P', monospace; font-size:8px; padding:5px;" />
                   <select id="mod-ban-unit" style="background:#0a0202; border:1px solid #ff4444; color:#ff6666; font-family:'Press Start 2P', monospace; font-size:7px; padding:5px;">
-                    <option value="sec">SECS</option>
-                    <option value="min" selected>MINS</option>
-                    <option value="hr">HOURS</option>
-                    <option value="day">DAYS</option>
+                    <option value="sec">SECS</option><option value="min" selected>MINS</option><option value="hr">HOURS</option><option value="day">DAYS</option>
                   </select>
                   <input id="mod-ban-reason" type="text" maxlength="80" placeholder="BAN REASON..." style="flex:1; min-width:110px; background:#0a0202; border:1px solid #ff4444; color:#ffbbbb; font-family:'Press Start 2P', monospace; font-size:7.5px; padding:5px;" />
                 </div>
@@ -570,27 +540,27 @@
         </div>
       </div>
 
-      <!-- APP 9: SETTINGS -->
+      <!-- APP 9: SETTINGS & FRIENDS -->
       <div id="tab-settings" class="ios-app-view gtag-hidden">
-        <div style="font-size:8px; margin-bottom:10px; color:#ffaa00;">ACCOUNT, KEYBINDS &amp; HUD LAYOUT</div>
+        <div style="font-size:8px; margin-bottom:8px; color:#ffaa00;">ACCOUNT, FRIENDS, SHIFT LOCK &amp; UI SCALE</div>
         <div class="gtag-panel-box">
-          <div class="gtag-setting-row">
-            <span>SIGNED IN AS: <span id="settings-account-label" style="color:#ffaa00;">SIGNED OUT</span></span>
-            <button type="button" class="gtag-btn modfeat-tab-btn" onclick="logoutMatrixSession()">SIGN OUT</button>
-          </div>
+          <div class="gtag-setting-row"><span>SIGNED IN AS: <span id="settings-account-label" style="color:#ffaa00;">SIGNED OUT</span></span><button type="button" class="gtag-btn modfeat-tab-btn" onclick="logoutMatrixSession()">SIGN OUT</button></div>
+          <div class="gtag-setting-row"><span>SHIFT LOCK (PRESS SHIFT IN-GAME)</span><button type="button" id="btn-shift-lock" class="gtag-btn" onclick="toggleShiftLockSetting()">OFF</button></div>
+          <div class="gtag-setting-row"><span>HUD ELEMENT SCALE: <span id="val-hudscale" style="color:#ffaa00;">100%</span></span><input id="slider-hudscale" type="range" min="65" max="150" step="5" value="100" oninput="updateHudScaleSetting(this.value)" /></div>
           <div class="gtag-setting-row"><span>TOGGLE GORILLA OS</span><button type="button" id="bind-btn-toggle" class="gtag-btn" onclick="startRebind('toggle')">[TAB]</button></div>
           <div class="gtag-setting-row"><span>QUICK OPEN CHAT</span><button type="button" id="bind-btn-chat" class="gtag-btn" onclick="startRebind('chat')">[T]</button></div>
           <div class="gtag-setting-row"><span>QUICK SOUNDBOARD</span><button type="button" id="bind-btn-sounds" class="gtag-btn" onclick="startRebind('sounds')">[B]</button></div>
-          <div class="gtag-setting-row">
-            <span>ON-SCREEN HUD MODULES</span>
-            <div style="display:flex; gap:6px;">
-              <button type="button" id="btn-edit-hud" class="gtag-btn" onclick="toggleHudEditMode()">MOVE HUD MODULES</button>
-              <button type="button" class="gtag-btn" onclick="resetHudPositions()">RESET POS</button>
-            </div>
-          </div>
+          <div class="gtag-setting-row"><span>ON-SCREEN HUD MODULES</span><div style="display:flex; gap:6px;"><button type="button" id="btn-edit-hud" class="gtag-btn" onclick="toggleHudEditMode()">MOVE HUD</button><button type="button" class="gtag-btn" onclick="resetHudPositions()">RESET</button></div></div>
+        </div>
+        <div class="gtag-panel-box" style="border-color:#00e5ff;">
+          <div style="font-size:7.5px; color:#00e5ff; margin-bottom:6px;">FRIENDS LIST &amp; REQUESTS</div>
+          <div class="gtag-input-row" style="margin-bottom:8px;"><input id="friend-add-input" type="text" maxlength="18" placeholder="ENTER MONKE USERNAME..." /><button type="button" class="gtag-btn" style="border-color:#00e5ff; color:#00e5ff;" onclick="sendFriendRequest()">ADD</button></div>
+          <div id="friends-request-list" style="display:flex; flex-direction:column; gap:5px; margin-bottom:6px;"></div>
+          <div id="friends-list-container" style="display:flex; flex-direction:column; gap:5px; max-height:95px; overflow-y:auto;"></div>
         </div>
         <button type="button" class="gtag-btn" style="font-size:7px;" onclick="resetKeybinds()">RESET DEFAULT KEYBINDS</button>
       </div>
+
       <!-- APP 10: ABOUT -->
       <div id="tab-about" class="ios-app-view gtag-hidden">
         <div style="font-size:8px; margin-bottom:10px; color:#ffaa00;">SYSTEM INFORMATION // GORILLA OS 2.5</div>
@@ -598,21 +568,12 @@
           <div class="gtag-about-line"><span class="gtag-about-highlight">OS VERSION:</span> GORILLA OS 2.5 (CRT iOS EDITION)</div>
           <div class="gtag-about-line"><span class="gtag-about-highlight">ACCOUNT STATUS:</span> <span id="about-account-status">SIGNED OUT</span></div>
           <div class="gtag-about-line"><span class="gtag-about-highlight">SERVER SYNC:</span> #STUMP-NETWORK-DATA ROOM STATE + DEVICE CLEANUP</div>
-          <div style="font-size:8px; color:#ffaa00; margin-top:8px;">CHANGELOG</div>
-          <div class="gtag-changelog-box">
-            <div class="gtag-log-entry"><span class="gtag-log-ver">[v2.5]</span> ADDED DRAG-AND-DROP BLOCK &amp; VARIABLE HUD STUDIO (WITH DOWNLOAD &amp; CHAT SHARE), CUSTOM-CODED MOD UPLOADER IN MONKE INJECTOR, AND AUTOMATIC MATRIX DEVICE LOGOUT CLEANUP.</div>
-            <div class="gtag-log-entry"><span class="gtag-log-ver">[v2.0]</span> ADDED 4x3 iOS SPRINGBOARD GRID WITH CUSTOM VECTOR APP ICONS AND EXTERNAL TOKENS.JSON LOADER.</div>
-          </div>
         </div>
       </div>
 
-      <!-- iOS HOME INDICATOR BAR -->
-      <div class="ios-home-indicator-wrap" onclick="openGorillaApp('home')" title="Return to Home Screen">
-        <div class="ios-home-indicator"></div>
-      </div>
+      <div class="ios-home-indicator-wrap" onclick="openGorillaApp('home')" title="Return to Home Screen"><div class="ios-home-indicator"></div></div>
     </div>
   </div>
-
   <!-- iOS APP ROUTER & STATUS CLOCK BRIDGE -->
   <script>
     (function initGorillaOSRouter() {
@@ -625,7 +586,7 @@
         hudstudio: "HUD STUDIO // BLOCKS & VARS",
         injector: "MONKE INJECTOR // UPLOADER",
         modfeatures: "MOD FEATURES",
-        settings: "SETTINGS",
+        settings: "SETTINGS & FRIENDS",
         about: "ABOUT GORILLA OS"
       };
 
@@ -656,9 +617,9 @@
         navBar?.classList.remove("gtag-hidden");
         if (titleEl) titleEl.textContent = APP_TITLES[target] || target.toUpperCase();
 
-        const viewEl = document.getElementById(`tab-${target}`);
-        viewEl?.classList.remove("gtag-hidden");
+        document.getElementById(`tab-${target}`)?.classList.remove("gtag-hidden");
         window.playTerminalSfx?.("tab");
+
         if (target === "chat") {
           const chatBox = document.getElementById("matrix-chat-box");
           if (chatBox && !chatBox.classList.contains("gtag-hidden")) {
@@ -677,6 +638,9 @@
           window.renderHudStudioWorkspace?.();
         } else if (target === "injector") {
           window.renderInjectorModList?.();
+        } else if (target === "settings") {
+          window.renderFriendsList?.();
+          window.applyUiPrefs?.();
         }
       };
 
@@ -712,12 +676,11 @@
   </script>
 
   <script src="https://cloudflare.com"></script>
-  <script src="soundboard.js?v=31"></script>
-  <script src="ui-keybinds.js?v=31"></script>
-  <script src="storage.js?v=31"></script>
-  <script src="chat.js?v=31"></script>
-  <script src="banana-shop.js?v=31"></script>
-
+  <script src="soundboard.js?v=32"></script>
+  <script src="ui-keybinds.js?v=32"></script>
+  <script src="storage.js?v=32"></script>
+  <script src="chat.js?v=32"></script>
+  <script src="banana-shop.js?v=32"></script>
   <!-- PARALLEL & CACHED UNITY BOOT LOADER -->
   <script>
     (async function bootGorillaTagUnity() {
@@ -784,7 +747,6 @@
         s.onerror = () => reject(new Error("Failed to load Build/gtagwebR2.loader.js"));
         document.body.appendChild(s);
       });
-
       try {
         const cacheKey = `gtagwebR2_data_${DATA_VERSION}`;
         let mergedBlob = await getCachedBuildBlob(cacheKey);
