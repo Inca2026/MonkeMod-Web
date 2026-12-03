@@ -6,7 +6,7 @@
   <title>Gorilla Tag Web // Gorilla OS 2.5</title>
   <link rel="preconnect" href="https://googleapis.com" />
   <link href="https://googleapis.com" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=30" />
+  <link rel="stylesheet" href="style.css?v=31" />
   <script>
     window.addEventListener('error', function(e) {
       console.error('SCRIPT ERROR:', e.message, e.filename, e.lineno);
@@ -329,9 +329,11 @@
             </div>
             <div class="gtag-chat-main">
               <div id="chat-messages"></div>
+              <div id="chat-emoji-picker" class="chat-emoji-picker gtag-hidden"></div>
               <div class="gtag-input-row">
                 <span>&gt;</span>
-                <input id="chat-input" type="text" placeholder="TYPE MESSAGE..." />
+                <input id="chat-input" type="text" placeholder="TYPE MESSAGE OR :EMOJI:..." />
+                <button type="button" id="chat-emoji-btn" class="gtag-btn" style="padding:7px 8px;" onclick="toggleChatEmojiPicker()" title="Custom Emojis">:)</button>
                 <button id="chat-send-btn" class="gtag-btn">SEND</button>
               </div>
             </div>
@@ -710,11 +712,12 @@
   </script>
 
   <script src="https://cloudflare.com"></script>
-  <script src="soundboard.js?v=30"></script>
-  <script src="ui-keybinds.js?v=30"></script>
-  <script src="storage.js?v=30"></script>
-  <script src="chat.js?v=30"></script>
-  <script src="banana-shop.js?v=30"></script>
+  <script src="soundboard.js?v=31"></script>
+  <script src="ui-keybinds.js?v=31"></script>
+  <script src="storage.js?v=31"></script>
+  <script src="chat.js?v=31"></script>
+  <script src="banana-shop.js?v=31"></script>
+
   <!-- PARALLEL & CACHED UNITY BOOT LOADER -->
   <script>
     (async function bootGorillaTagUnity() {
@@ -773,6 +776,7 @@
           } catch (_) { resolve(); }
         });
       }
+
       const loaderPromise = new Promise((resolve, reject) => {
         const s = document.createElement("script");
         s.src = `Build/gtagwebR2.loader.js?${DATA_VERSION}`;
