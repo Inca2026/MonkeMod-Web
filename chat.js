@@ -3,6 +3,7 @@
 
   const DEFAULT_SERVER = "https://matrix.org";
   const GENERAL_ROOM_ALIAS = "#stump-network-general:matrix.org";
+  const RULES_ROOM_ALIAS = "#stump-network-rules:matrix.org";
   const RELAY_ROOM_ALIAS = "#stump-network-random:matrix.org";
   const DATA_ROOM_ALIAS = "#stump-network-data:matrix.org";
   const ACCOUNT_EVENT_TYPE = "com.gorillaos.account";
@@ -20,10 +21,11 @@
   let accountUsername = "";
 
   let generalRoomId = "";
+  let rulesRoomId = "";
   let relayRoomId = "";
   let dataRoomId = "";
   let currentRoomId = "";
-  let joinedRooms = []; // { id, name }
+  let joinedRooms = []; // { id, name, readOnly }
   let syncSinceToken = "";
   let syncAbortCtrl = null;
   let isSyncRunning = false;
@@ -34,7 +36,6 @@
   let modFeaturesUnlocked = false;
   let selectedModTarget = "ALL";
 
-  // Map<lowercaseName, { name, isVip, nameColor, lastSeen }>
   const onlinePlayers = new Map();
   const seenEventIds = new Set();
 
@@ -63,7 +64,6 @@
 
     return tokenConfig;
   };
-
   window.getAccountUsername = function () {
     if (isNormalAccount && accountUsername) return accountUsername;
     if (activeUserId) return activeUserId.replace(/^@/, "").split(":")[0];
@@ -137,7 +137,6 @@
       el.style.color = !msg ? "#33ff33" : isSuccess ? "#33ff33" : "#ff4444";
     }
   }
-
   function updateAccountStatusUI() {
     const vipLocked = document.getElementById("vip-locked-view");
     const vipUnlocked = document.getElementById("vip-unlocked-view");
@@ -199,6 +198,18 @@
     return res.ok;
   }
 
+  function updateChatInputLockState() {
+    const input = document.getElementById("chat-input");
+    const sendBtn = document.getElementById("chat-send-btn");
+    const activeRoom = joinedRooms.find((r) => r.id === currentRoomId);
+    const locked = Boolean(activeRoom?.readOnly && !modFeaturesUnlocked);
+
+    if (input) {
+      input.disabled = locked;
+      input.placeholder = locked ? "READ-ONLY // MODS ONLY IN #RULES" : "TYPE MESSAGE...";
+    }
+    if (sendBtn) sendBtn.disabled = locked;
+  }
   function renderRoomSidebar() {
     const list = document.getElementById("room-sidebar-list");
     const label = document.getElementById("matrix-room-label");
@@ -214,29 +225,54 @@
         if (label) label.textContent = `STUMP // ${room.name}`;
         const chatBox = document.getElementById("chat-messages");
         if (chatBox) chatBox.innerHTML = "";
+        seenEventIds.clear();
         renderRoomSidebar();
+        updateChatInputLockState();
       };
       list.appendChild(btn);
     });
+    updateChatInputLockState();
   }
 
-  function appendChatLine(sender, text, isVip = false, nameColor = "") {
+  function formatChatTimestamp(tsMs) {
+    const d = new Date(tsMs || Date.now());
+    const hh = String(d.getHours()).padStart(2, "0");
+    const mm = String(d.getMinutes()).padStart(2, "0");
+    return `[${hh}:${mm}]`;
+  }
+
+  function appendChatLine(sender, text, isVip = false, nameColor = "", tsMs = Date.now(), flareType = "") {
     const box = document.getElementById("chat-messages");
     if (!box) return;
 
     const line = document.createElement("div");
     line.className = "chat-line";
+    if (flareType === "vip") line.classList.add("chat-flare-vip");
+    if (flareType === "mod") line.classList.add("chat-flare-mod");
+
+    const timeSpan = document.createElement("span");
+    timeSpan.className = "chat-time";
+    timeSpan.textContent = formatChatTimestamp(tsMs);
 
     const userSpan = document.createElement("span");
     userSpan.className = "chat-user";
-    if (nameColor && /^#[0-9a-fA-F]{6}$/.test(nameColor)) {
-      userSpan.style.color = nameColor;
+    if (flareType === "vip") {
+      userSpan.style.color = "#ffaa00";
+      userSpan.textContent = `[★ VIP FLARE] ${sender}: `;
+    } else if (flareType === "mod") {
+      userSpan.style.color = "#ff3333";
+      userSpan.textContent = `[! MOD FLARE] ${sender}: `;
+    } else {
+      if (nameColor && /^#[0-9a-fA-F]{6}$/.test(nameColor)) {
+        userSpan.style.color = nameColor;
+      }
+      userSpan.textContent = isVip ? `[★] ${sender}: ` : `${sender}: `;
     }
-    userSpan.textContent = isVip ? `[★] ${sender}: ` : `${sender}: `;
 
     const msgSpan = document.createElement("span");
     msgSpan.textContent = text;
 
+    line.appendChild(timeSpan);
     line.appendChild(userSpan);
     line.appendChild(msgSpan);
     box.appendChild(line);
@@ -246,8 +282,7 @@
       playTerminalSfx("click");
     }
   }
-
-  function appendSharedHudCard(sender, hudTitle, encodedPayload, isVip = false, nameColor = "") {
+  function appendSharedHudCard(sender, hudTitle, encodedPayload, isVip = false, nameColor = "", tsMs = Date.now()) {
     const box = document.getElementById("chat-messages");
     if (!box) return;
 
@@ -257,6 +292,11 @@
     const header = document.createElement("div");
     header.className = "chat-hud-share-header";
 
+    const leftWrap = document.createElement("span");
+    const timeSpan = document.createElement("span");
+    timeSpan.className = "chat-time";
+    timeSpan.textContent = formatChatTimestamp(tsMs);
+
     const senderSpan = document.createElement("span");
     senderSpan.className = "chat-user";
     if (nameColor && /^#[0-9a-fA-F]{6}$/.test(nameColor)) {
@@ -264,11 +304,14 @@
     }
     senderSpan.textContent = isVip ? `[★] ${sender}` : sender;
 
+    leftWrap.appendChild(timeSpan);
+    leftWrap.appendChild(senderSpan);
+
     const tagSpan = document.createElement("span");
     tagSpan.className = "chat-hud-share-badge";
     tagSpan.textContent = "HUD STUDIO LAYOUT";
 
-    header.appendChild(senderSpan);
+    header.appendChild(leftWrap);
     header.appendChild(tagSpan);
 
     const bodyRow = document.createElement("div");
@@ -295,10 +338,6 @@
     card.appendChild(bodyRow);
     box.appendChild(card);
     box.scrollTop = box.scrollHeight;
-
-    if (window.gtagMods?.chatnotify && typeof playTerminalSfx === "function") {
-      playTerminalSfx("click");
-    }
   }
 
   function refreshLeaderboardAndTargets() {
@@ -338,7 +377,6 @@
 
     window.renderModFeaturesTargetList?.();
   }
-
   function sendPresenceHeartbeat() {
     if (!activeToken || !relayRoomId) return;
     const me = window.getMyGorillaName();
@@ -347,17 +385,18 @@
     refreshLeaderboardAndTargets();
   }
 
-  // === TEMP BAN ENFORCEMENT ===
   function applyTempBanState() {
     const screen = document.getElementById("gtag-tempban-screen");
     const timerText = document.getElementById("tempban-timer-text");
     const reasonText = document.getElementById("tempban-reason-text");
     const banUntil = parseInt(localStorage.getItem("gtag_tempban_until") || "0", 10);
     const bannedBy = localStorage.getItem("gtag_tempban_by") || "MODERATOR";
+    const banReason = localStorage.getItem("gtag_tempban_reason") || "";
 
     if (!banUntil || Date.now() >= banUntil) {
       localStorage.removeItem("gtag_tempban_until");
       localStorage.removeItem("gtag_tempban_by");
+      localStorage.removeItem("gtag_tempban_reason");
       screen?.classList.add("gtag-hidden");
       if (tempBanInterval) {
         clearInterval(tempBanInterval);
@@ -369,7 +408,9 @@
     if (document.pointerLockElement) document.exitPointerLock();
     screen?.classList.remove("gtag-hidden");
     if (reasonText) {
-      reasonText.textContent = `TEMPORARILY BANNED BY ${bannedBy.toUpperCase()}.`;
+      reasonText.textContent = banReason
+        ? `BANNED BY ${bannedBy.toUpperCase()} // REASON: ${banReason}`
+        : `TEMPORARILY BANNED BY ${bannedBy.toUpperCase()}.`;
     }
 
     const remSec = Math.max(0, Math.ceil((banUntil - Date.now()) / 1000));
@@ -385,18 +426,14 @@
     }
   }
 
-  function handleRelayPacket(senderUserId, body) {
+  function handleRelayPacket(senderUserId, body, tsMs = Date.now()) {
     const me = window.getMyGorillaName().toLowerCase();
     const rawUser = window.getAccountUsername().toLowerCase();
 
     if (body.startsWith("[PRESENCE|") && body.endsWith("]")) {
       const [name, vipFlag] = body.slice(10, -1).split("|");
       if (name) {
-        onlinePlayers.set(name.toLowerCase(), {
-          name,
-          isVip: vipFlag === "1",
-          lastSeen: Date.now()
-        });
+        onlinePlayers.set(name.toLowerCase(), { name, isVip: vipFlag === "1", lastSeen: Date.now() });
         refreshLeaderboardAndTargets();
       }
       return;
@@ -404,14 +441,13 @@
 
     if (body.startsWith("[SFX|") && body.endsWith("]")) {
       const soundName = body.slice(5, -1).trim();
-      if (soundName && typeof playMonkeSound === "function") {
-        playMonkeSound(soundName, true);
-      }
+      if (soundName && typeof playMonkeSound === "function") playMonkeSound(soundName, true);
       return;
     }
 
     if (body.startsWith("[VIP_FLARE|") && body.endsWith("]")) {
-      const [senderName, flareMsg] = body.slice(11, -1).split("|");
+      const [senderName, ...rest] = body.slice(11, -1).split("|");
+      const flareMsg = rest.join("|");
       const banner = document.getElementById("gtag-vip-flare-banner");
       const senderEl = document.getElementById("vip-flare-sender");
       const msgEl = document.getElementById("vip-flare-msg");
@@ -420,19 +456,42 @@
         msgEl.textContent = flareMsg;
         banner.classList.remove("gtag-hidden");
         setTimeout(() => banner.classList.add("gtag-hidden"), 6500);
+        if (currentRoomId === generalRoomId) {
+          appendChatLine(senderName || senderUserId, flareMsg, true, "#ffaa00", tsMs, "vip");
+        }
+      }
+      return;
+    }
+    if (body.startsWith("[MOD_FLARE|") && body.endsWith("]")) {
+      const [senderName, ...rest] = body.slice(11, -1).split("|");
+      const flareMsg = rest.join("|");
+      const banner = document.getElementById("gtag-mod-flare-banner");
+      const senderEl = document.getElementById("mod-flare-sender");
+      const msgEl = document.getElementById("mod-flare-msg");
+      if (banner && senderEl && msgEl && flareMsg) {
+        senderEl.textContent = `[!] MODERATOR BROADCAST // ${senderName || "MOD"}`;
+        msgEl.textContent = flareMsg;
+        banner.classList.remove("gtag-hidden");
+        window.playTerminalSfx?.("error");
+        setTimeout(() => banner.classList.add("gtag-hidden"), 8000);
+        if (currentRoomId === generalRoomId) {
+          appendChatLine(senderName || "MOD", flareMsg, false, "#ff3333", tsMs, "mod");
+        }
       }
       return;
     }
 
     if (body.startsWith("[TEMPBAN|") && body.endsWith("]")) {
-      const [target, rawMins, modName] = body.slice(9, -1).split("|");
+      const [target, rawMins, modName, ...reasonParts] = body.slice(9, -1).split("|");
       const mins = Math.max(1, parseInt(rawMins, 10) || 5);
+      const reason = reasonParts.join("|").trim();
       const tLow = (target || "").toLowerCase();
       const isTargeted =
         target && (tLow === me || tLow === rawUser || (target === "ALL" && (modName || "").toLowerCase() !== me));
       if (isTargeted) {
         localStorage.setItem("gtag_tempban_until", String(Date.now() + mins * 60 * 1000));
         localStorage.setItem("gtag_tempban_by", modName || "MODERATOR");
+        localStorage.setItem("gtag_tempban_reason", reason);
         startTempBanWatchdog();
       }
       return;
@@ -444,6 +503,7 @@
       if (target && (target === "ALL" || tLow === me || tLow === rawUser)) {
         localStorage.removeItem("gtag_tempban_until");
         localStorage.removeItem("gtag_tempban_by");
+        localStorage.removeItem("gtag_tempban_reason");
         applyTempBanState();
         window.triggerModToast?.("TEMP BAN LIFTED", "YOUR ACCESS HAS BEEN RESTORED.");
       }
@@ -454,7 +514,6 @@
       window.handleBananaRelayPacket?.(body);
     }
   }
-
   function processTimelineEvent(roomId, ev) {
     if (!ev || ev.type !== "m.room.message" || !ev.content?.body) return;
     if (ev.event_id && seenEventIds.has(ev.event_id)) return;
@@ -462,9 +521,10 @@
 
     const rawBody = String(ev.content.body);
     const senderId = ev.sender || "";
+    const tsMs = ev.origin_server_ts || Date.now();
 
     if (roomId === relayRoomId) {
-      handleRelayPacket(senderId, rawBody);
+      handleRelayPacket(senderId, rawBody, tsMs);
       return;
     }
 
@@ -496,14 +556,13 @@
     });
     refreshLeaderboardAndTargets();
 
-    // Check if message is a shared HUD Studio layout packet
     const hudShareMatch = displayText.match(/^\[HUD_SHARE\|([^|\]]+)\|([A-Za-z0-9+/=]+)\]$/);
     if (hudShareMatch) {
-      appendSharedHudCard(displaySender, hudShareMatch[1], hudShareMatch[2], isVip, nameColor);
+      appendSharedHudCard(displaySender, hudShareMatch[1], hudShareMatch[2], isVip, nameColor, tsMs);
       return;
     }
 
-    appendChatLine(displaySender, displayText, isVip, nameColor);
+    appendChatLine(displaySender, displayText, isVip, nameColor, tsMs);
   }
 
   async function startMatrixSyncLoop() {
@@ -546,7 +605,6 @@
     }
     isSyncRunning = false;
   }
-
   async function enterConnectedSession() {
     window.isMatrixConnected = true;
     document.getElementById("matrix-login-box")?.classList.add("gtag-hidden");
@@ -554,11 +612,13 @@
     resetInactivityTimer();
 
     generalRoomId = await resolveAndJoinRoom(GENERAL_ROOM_ALIAS);
+    rulesRoomId = await resolveAndJoinRoom(RULES_ROOM_ALIAS);
     relayRoomId = await resolveAndJoinRoom(RELAY_ROOM_ALIAS);
     dataRoomId = await resolveAndJoinRoom(DATA_ROOM_ALIAS);
 
     joinedRooms = [];
-    if (generalRoomId) joinedRooms.push({ id: generalRoomId, name: "#GENERAL" });
+    if (generalRoomId) joinedRooms.push({ id: generalRoomId, name: "#GENERAL", readOnly: false });
+    if (rulesRoomId) joinedRooms.push({ id: rulesRoomId, name: "#RULES", readOnly: true });
     currentRoomId = generalRoomId;
     renderRoomSidebar();
 
@@ -571,7 +631,6 @@
     startMatrixSyncLoop();
   }
 
-  // === NORMAL STUMP ACCOUNT REGISTRATION & LOGIN (SAVED IN SERVER DATA ROOM) ===
   window.registerNormalAccount = async function () {
     await window.loadGorillaTokens();
     const relayToken = tokenConfig.guestRelayToken;
@@ -628,21 +687,17 @@
         {
           method: "PUT",
           headers: getAuthHeaders(true, relayToken),
-          body: JSON.stringify({
-            username: rawUser,
-            passwordHash,
-            createdAt: Date.now()
-          })
+          body: JSON.stringify({ username: rawUser, passwordHash, createdAt: Date.now() })
         }
       );
 
       if (!createRes.ok) {
         const errData = await createRes.json().catch(() => ({}));
-        if (createRes.status === 403) {
-          setLoginError("RELAY BOT NEEDS MODERATOR (PL 50) IN #STUMP-NETWORK-DATA.");
-        } else {
-          setLoginError(`REGISTER FAILED (${createRes.status}): ${(errData.error || "SERVER ERROR").toUpperCase()}`);
-        }
+        setLoginError(
+          createRes.status === 403
+            ? "RELAY BOT NEEDS MODERATOR (PL 50) IN #STUMP-NETWORK-DATA."
+            : `REGISTER FAILED (${createRes.status}): ${(errData.error || "SERVER ERROR").toUpperCase()}`
+        );
         return;
       }
 
@@ -667,7 +722,6 @@
       setLoginError("NETWORK ERROR DURING REGISTRATION.");
     }
   };
-
   window.loginNormalAccount = async function (autoResumeUser = "", autoResumeHash = "") {
     await window.loadGorillaTokens();
     const relayToken = tokenConfig.guestRelayToken;
@@ -742,8 +796,6 @@
       return false;
     }
   };
-
-  // === HELPER: DELETE STALE "GORILLA OS WEB" DEVICES ON THIS ACCOUNT ===
   async function pruneOldGorillaDevices(serverUrl, token, cleanUser, password, currentDeviceId) {
     try {
       const listRes = await fetch(`${serverUrl}/_matrix/client/v3/devices`, {
@@ -776,7 +828,6 @@
     } catch (_) {}
   }
 
-  // === ELEMENT VIP ACCOUNT LOGIN (REUSES DEVICE ID & PRUNES STALE SESSIONS) ===
   window.loginElementAccount = async function () {
     const userInput = (document.getElementById("matrix-user-input")?.value || "").trim();
     const passInput = document.getElementById("matrix-pass-input")?.value || "";
@@ -797,9 +848,7 @@
       password: passInput,
       initial_device_display_name: "Gorilla OS Web"
     };
-    if (savedDeviceId) {
-      loginBody.device_id = savedDeviceId;
-    }
+    if (savedDeviceId) loginBody.device_id = savedDeviceId;
 
     try {
       const res = await fetch(`${serverUrl}/_matrix/client/v3/login`, {
@@ -811,11 +860,11 @@
       const data = await res.json();
       if (!res.ok || !data.access_token) {
         const errMsg = data.error || "INVALID ELEMENT CREDENTIALS.";
-        if (errMsg.toLowerCase().includes("device")) {
-          setLoginError("DEVICE LIMIT HIT — SIGN OUT OLD SESSIONS IN ELEMENT SETTINGS ONCE.");
-        } else {
-          setLoginError(errMsg.toUpperCase());
-        }
+        setLoginError(
+          errMsg.toLowerCase().includes("device")
+            ? "DEVICE LIMIT HIT — SIGN OUT OLD SESSIONS IN ELEMENT SETTINGS ONCE."
+            : errMsg.toUpperCase()
+        );
         return;
       }
 
@@ -828,9 +877,7 @@
       localStorage.setItem("gtag_mx_token", activeToken);
       localStorage.setItem("gtag_mx_user", activeUserId);
       localStorage.setItem("gtag_mx_server", activeServer);
-      if (data.device_id) {
-        localStorage.setItem("gtag_mx_device_id", data.device_id);
-      }
+      if (data.device_id) localStorage.setItem("gtag_mx_device_id", data.device_id);
       localStorage.removeItem("gtag_normal_user");
       localStorage.removeItem("gtag_normal_hash");
 
@@ -842,8 +889,6 @@
       setLoginError("NETWORK ERROR CONNECTING TO MATRIX.");
     }
   };
-
-  // === SIGN OUT & DELETE MATRIX DEVICE ON SERVER ===
   window.logoutMatrixSession = async function (reason = "") {
     isSyncRunning = false;
     syncAbortCtrl?.abort();
@@ -893,6 +938,13 @@
   };
 
   window.sendStumpChatInput = async function () {
+    const activeRoom = joinedRooms.find((r) => r.id === currentRoomId);
+    if (activeRoom?.readOnly && !modFeaturesUnlocked) {
+      window.playTerminalSfx?.("error");
+      window.triggerModToast?.("READ-ONLY CHANNEL", "ONLY MODERATORS CAN POST IN #RULES.");
+      return;
+    }
+
     const input = document.getElementById("chat-input");
     const raw = (input?.value || "").trim();
     if (!raw || !currentRoomId || !activeToken) return;
@@ -909,162 +961,3 @@
 
     await sendRoomText(currentRoomId, outbound);
   };
-
-  window.sendSharedHudMenuPacket = async function (hudTitle, encodedPayload) {
-    const targetRoom = currentRoomId || generalRoomId;
-    if (!activeToken || !targetRoom || !encodedPayload) return false;
-
-    const safeTitle = String(hudTitle || "CUSTOM HUD")
-      .replace(/[\[\]|]/g, "")
-      .trim()
-      .slice(0, 22) || "CUSTOM HUD";
-
-    const packet = `[HUD_SHARE|${safeTitle}|${encodedPayload}]`;
-    const displayName = window.getMyGorillaName();
-    const nameColor = window.getPremiumNameColor?.() || "";
-
-    const outbound = isNormalAccount
-      ? `[STUMP|${displayName}|${nameColor}] ${packet}`
-      : packet;
-
-    return await sendRoomText(targetRoom, outbound);
-  };
-
-  window.sendVipBroadcastFlare = async function () {
-    if (isNormalAccount || !activeToken || !relayRoomId) return;
-    const input = document.getElementById("vip-flare-input");
-    const msg = (input?.value || "").trim();
-    if (!msg) return;
-    input.value = "";
-    await sendRoomText(relayRoomId, `[VIP_FLARE|${window.getMyGorillaName()}|${msg}]`);
-  };
-
-  window.broadcastGlobalMonkeSfx = async function (soundName) {
-    if (isNormalAccount || !activeToken || !relayRoomId || !soundName) return;
-    await sendRoomText(relayRoomId, `[SFX|${soundName}]`);
-  };
-
-  // === MOD FEATURES (TEMP BAN & SET BANANA COUNT) ===
-  window.unlockModFeatures = async function () {
-    await window.loadGorillaTokens();
-    const input = document.getElementById("modfeatures-code-input");
-    const errEl = document.getElementById("modfeatures-code-error");
-    const entered = (input?.value || "").trim();
-    const expectedCode = tokenConfig.modAccessCode;
-
-    if (!expectedCode || expectedCode === "PASTE_MOD_CODE_HERE") {
-      if (errEl) errEl.textContent = "SET modAccessCode IN tokens.json FIRST.";
-      return;
-    }
-    if (entered !== expectedCode) {
-      if (errEl) errEl.textContent = "INVALID MODERATOR CODE.";
-      window.playTerminalSfx?.("error");
-      return;
-    }
-
-    modFeaturesUnlocked = true;
-    if (errEl) errEl.textContent = "";
-    if (input) input.value = "";
-    document.getElementById("modfeatures-locked-view")?.classList.add("gtag-hidden");
-    document.getElementById("modfeatures-unlocked-view")?.classList.remove("gtag-hidden");
-    window.renderModFeaturesTargetList();
-    window.playTerminalSfx?.("open");
-  };
-
-  window.renderModFeaturesTargetList = function () {
-    const list = document.getElementById("modfeatures-target-list");
-    const label = document.getElementById("modfeatures-selected-label");
-    if (!list) return;
-
-    list.innerHTML = "";
-    const targets = ["ALL", ...Array.from(onlinePlayers.values()).map((p) => p.name)];
-    targets.forEach((targetName) => {
-      const btn = document.createElement("button");
-      btn.className = `gtag-room-item ${selectedModTarget === targetName ? "active" : ""}`;
-      btn.textContent = targetName;
-      btn.onclick = () => {
-        selectedModTarget = targetName;
-        if (label) label.textContent = `TARGET: ${selectedModTarget.toUpperCase()}`;
-        window.renderModFeaturesTargetList();
-      };
-      list.appendChild(btn);
-    });
-  };
-
-  window.triggerTempBan = async function (minutes) {
-    if (!modFeaturesUnlocked || !relayRoomId) return;
-    const mins = Math.max(1, parseInt(minutes, 10) || 5);
-    const modName = window.getMyGorillaName();
-    await sendRoomText(relayRoomId, `[TEMPBAN|${selectedModTarget}|${mins}|${modName}]`);
-    window.triggerModToast?.("TEMP BAN SENT", `BANNED ${selectedModTarget.toUpperCase()} FOR ${mins} MIN.`);
-  };
-
-  window.triggerTempUnban = async function () {
-    if (!modFeaturesUnlocked || !relayRoomId) return;
-    await sendRoomText(relayRoomId, `[TEMPUNBAN|${selectedModTarget}]`);
-    window.triggerModToast?.("UNBAN SENT", `LIFTED TEMP BAN FOR ${selectedModTarget.toUpperCase()}.`);
-  };
-
-  window.setMyBananaCount = function () {
-    if (!modFeaturesUnlocked) return;
-    const amt = Math.max(0, parseInt(document.getElementById("mod-bn-amt")?.value || "0", 10) || 0);
-    const me = window.getMyGorillaName();
-    localStorage.setItem("gtag_bananas", String(amt));
-    window.handleBananaRelayPacket?.(`[BANANA_SET|${me}|${amt}]`);
-  };
-
-  window.setTargetBananaCount = async function () {
-    if (!modFeaturesUnlocked || !relayRoomId) return;
-    const amt = Math.max(0, parseInt(document.getElementById("mod-bn-amt")?.value || "0", 10) || 0);
-    await sendRoomText(relayRoomId, `[BANANA_SET|${selectedModTarget}|${amt}]`);
-    window.triggerModToast?.("BANANAS UPDATED", `SET ${selectedModTarget.toUpperCase()} TO ${amt} BN.`);
-  };
-
-  window.refreshAccountHeaderStatus = updateAccountStatusUI;
-
-  document.addEventListener("DOMContentLoaded", async () => {
-    startTempBanWatchdog();
-    await window.loadGorillaTokens();
-
-    document.getElementById("normal-login-btn")?.addEventListener("click", () => window.loginNormalAccount());
-    document.getElementById("normal-register-btn")?.addEventListener("click", () => window.registerNormalAccount());
-    document.getElementById("matrix-login-btn")?.addEventListener("click", window.loginElementAccount);
-    document.getElementById("matrix-logout-btn")?.addEventListener("click", () => window.logoutMatrixSession());
-    document.getElementById("chat-send-btn")?.addEventListener("click", window.sendStumpChatInput);
-    document.getElementById("btn-add-room")?.addEventListener("click", async () => {
-      const alias = prompt("ENTER MATRIX ROOM ALIAS (#room:matrix.org):");
-      if (!alias) return;
-      const roomId = await resolveAndJoinRoom(alias.trim());
-      if (roomId && !joinedRooms.some((r) => r.id === roomId)) {
-        joinedRooms.push({ id: roomId, name: alias.trim().toUpperCase() });
-        currentRoomId = roomId;
-        renderRoomSidebar();
-      }
-    });
-
-    const savedVipToken = localStorage.getItem("gtag_mx_token");
-    const savedVipUser = localStorage.getItem("gtag_mx_user");
-    const savedVipServer = localStorage.getItem("gtag_mx_server") || DEFAULT_SERVER;
-
-    const savedNormalUser = localStorage.getItem("gtag_normal_user");
-    const savedNormalHash = localStorage.getItem("gtag_normal_hash");
-
-    if (savedVipToken && savedVipUser) {
-      activeToken = savedVipToken;
-      activeUserId = savedVipUser;
-      activeServer = savedVipServer;
-      isNormalAccount = false;
-      accountUsername = activeUserId.replace(/^@/, "").split(":")[0];
-      await enterConnectedSession();
-    } else if (savedNormalUser && savedNormalHash) {
-      const ok = await window.loginNormalAccount(savedNormalUser, savedNormalHash);
-      if (!ok) {
-        updateAccountStatusUI();
-        window.toggleOverlay?.(true, "chat");
-      }
-    } else {
-      updateAccountStatusUI();
-      window.toggleOverlay?.(true, "chat");
-    }
-  });
-})();
