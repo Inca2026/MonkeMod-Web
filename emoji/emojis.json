@@ -1,6 +1,6 @@
 [
-  { "name": "monke", "file": "monke.png" },
-  { "name": "lava-monke", "file": "lavamonke.png" },  
-  { "name": "blue-monke-reaching", "file": "blue-monke-reaching.png" },  
-  { "name": "banana", "file": "banana.png" }
+  { "name": "monke", "file": "monke.png", "category": "General", "shop": "no" },
+  { "name": "lava-monke", "file": "lavamonke.png", "category": "General", "shop": "no" },
+  { "name": "blue-monke-reaching", "file": "blue-monke-reaching.png", "category": "General", "shop": "no" },
+  { "name": "banana", "file": "banana.png", "category": "General", "shop": "no" }
 ]
