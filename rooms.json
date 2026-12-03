@@ -1,0 +1,4 @@
+[
+  { "id": "general", "name": "#GENERAL", "roomId": "", "modOnly": false },
+  { "id": "updates", "name": "#UPDATES", "roomId": "", "modOnly": true }
+]
