@@ -1,5 +1,6 @@
 [
   { "name": "monke", "file": "monke.png", "category": "General", "shop": "no" },
+  { "name": "festive-gorilla", "file": "festive-gorilla.png", "category": "Christmas", "shop": "10" },
   { "name": "lava-monke", "file": "lavamonke.png", "category": "General", "shop": "no" },
   { "name": "soldier-monke", "file": "soldier-monke.png", "category": "Ethen's-Emojis", "shop": "no" },
   { "name": "blue-monke-reaching", "file": "blue-monke-reaching.png", "category": "General", "shop": "no" },
