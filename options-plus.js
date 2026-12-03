@@ -306,13 +306,20 @@
     startY = e.clientY;
     origLeft = rect.left;
     origTop = rect.top;
+    panel.style.right = "auto";
+    panel.style.bottom = "auto";
+    panel.style.transform = "none";
+    panel.style.left = `${origLeft}px`;
+    panel.style.top = `${origTop}px`;
     e.preventDefault();
   });
 
   const onMouseMove = (e) => {
     if (!dragging || !panel) return;
-    panel.style.left = `${Math.max(0, Math.min(window.innerWidth - 100, origLeft + (e.clientX - startX)))}px`;
-    panel.style.top = `${Math.max(0, Math.min(window.innerHeight - 50, origTop + (e.clientY - startY)))}px`;
+    const maxLeft = Math.max(0, window.innerWidth - panel.offsetWidth);
+    const maxTop = Math.max(0, window.innerHeight - panel.offsetHeight);
+    panel.style.left = `${Math.max(0, Math.min(maxLeft, origLeft + (e.clientX - startX)))}px`;
+    panel.style.top = `${Math.max(0, Math.min(maxTop, origTop + (e.clientY - startY)))}px`;
   };
 
   const onMouseUp = () => { dragging = false; };
