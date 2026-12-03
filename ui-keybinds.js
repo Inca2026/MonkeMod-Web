@@ -165,6 +165,7 @@
     }
     return blockEls.length;
   }
+
   function executeCustomBlockAction(block, overrideValue = null) {
     if (!block) return;
 
@@ -347,7 +348,6 @@
 
     card.appendChild(body);
   }
-
   function renderStudioVariables() {
     const listEl = document.getElementById("hudstudio-var-list");
     if (!listEl) return;
@@ -376,6 +376,7 @@
       listEl.appendChild(chip);
     });
   }
+
   function renderStudioCanvas() {
     const canvasEl = document.getElementById("hudstudio-drop-canvas");
     if (!canvasEl) return;
@@ -644,6 +645,7 @@
     window.playTerminalSfx?.("open");
     window.triggerModToast?.("HUD DOWNLOADED", `SAVED ${slug}.hud.json!`);
   };
+
   window.shareHudStudioMenuToChat = async function () {
     const compact = {
       title: studioProject.title,
@@ -691,44 +693,23 @@
       return false;
     }
   };
-
-  window.applyHudStudioSettings = function () {
-    studioProject = loadStudioProject();
-    renderLiveCustomHud();
-  };
-
-  window.syncHudStudioUI = function () {
-    window.renderHudStudioWorkspace();
-  };
+  window.applyHudStudioSettings = function () { studioProject = loadStudioProject(); renderLiveCustomHud(); };
+  window.syncHudStudioUI = function () { window.renderHudStudioWorkspace(); };
 
   function bindHudStudioDragAndInputs() {
-    const studioRoot = document.getElementById("tab-hudstudio");
-    studioRoot?.addEventListener("dragstart", (e) => {
-      e.preventDefault();
-    });
-
+    document.getElementById("tab-hudstudio")?.addEventListener("dragstart", (e) => e.preventDefault());
     document.querySelectorAll(".hs-palette-block").forEach((el) => {
       el.removeAttribute("draggable");
       el.addEventListener("mousedown", (e) => {
         if (e.button !== 0) return;
         e.preventDefault();
-        pendingDrag = {
-          source: "palette",
-          blockType: el.dataset.blockType || "toggle",
-          label: el.textContent.trim(),
-          startX: e.clientX,
-          startY: e.clientY,
-          active: false,
-          ghostEl: null
-        };
+        pendingDrag = { source: "palette", blockType: el.dataset.blockType || "toggle", label: el.textContent.trim(), startX: e.clientX, startY: e.clientY, active: false, ghostEl: null };
       });
     });
 
     window.addEventListener("mousemove", (e) => {
       if (!pendingDrag) return;
-      const dist = Math.hypot(e.clientX - pendingDrag.startX, e.clientY - pendingDrag.startY);
-
-      if (!pendingDrag.active && dist > 5) {
+      if (!pendingDrag.active && Math.hypot(e.clientX - pendingDrag.startX, e.clientY - pendingDrag.startY) > 5) {
         pendingDrag.active = true;
         const ghost = document.createElement("div");
         ghost.className = "hs-drag-ghost";
@@ -736,357 +717,184 @@
         document.body.appendChild(ghost);
         pendingDrag.ghostEl = ghost;
       }
-
       if (!pendingDrag.active) return;
-
-      if (pendingDrag.ghostEl) {
-        pendingDrag.ghostEl.style.left = `${e.clientX + 12}px`;
-        pendingDrag.ghostEl.style.top = `${e.clientY + 12}px`;
-      }
-
+      if (pendingDrag.ghostEl) { pendingDrag.ghostEl.style.left = `${e.clientX + 12}px`; pendingDrag.ghostEl.style.top = `${e.clientY + 12}px`; }
       const dropCanvas = document.getElementById("hudstudio-drop-canvas");
       if (dropCanvas) {
         const overCanvas = isPointInsideRect(e.clientX, e.clientY, dropCanvas.getBoundingClientRect(), 10);
         dropCanvas.classList.toggle("drag-over", overCanvas);
-
         const blocks = Array.from(dropCanvas.querySelectorAll(".hs-canvas-block"));
         blocks.forEach((b) => b.classList.remove("drop-target-hover"));
-        if (overCanvas && blocks.length > 0) {
-          const hoverIdx = getCanvasDropIndexAtPoint(e.clientX, e.clientY);
-          if (blocks[hoverIdx]) blocks[hoverIdx].classList.add("drop-target-hover");
-        }
+        if (overCanvas && blocks.length > 0) { const idx = getCanvasDropIndexAtPoint(e.clientX, e.clientY); if (blocks[idx]) blocks[idx].classList.add("drop-target-hover"); }
       }
     });
+
     window.addEventListener("mouseup", (e) => {
       if (!pendingDrag) return;
-      const drag = pendingDrag;
-      pendingDrag = null;
-
-      drag.ghostEl?.remove();
+      const drag = pendingDrag; pendingDrag = null; drag.ghostEl?.remove();
       const dropCanvas = document.getElementById("hudstudio-drop-canvas");
       dropCanvas?.classList.remove("drag-over");
       dropCanvas?.querySelectorAll(".hs-canvas-block").forEach((b) => b.classList.remove("drop-target-hover"));
-
-      if (drag.source === "palette") {
-        if (drag.active) {
-          suppressNextPaletteClick = true;
-          setTimeout(() => {
-            suppressNextPaletteClick = false;
-          }, 80);
-
-          if (dropCanvas && isPointInsideRect(e.clientX, e.clientY, dropCanvas.getBoundingClientRect(), 12)) {
-            const insertIdx = getCanvasDropIndexAtPoint(e.clientX, e.clientY);
-            suppressNextPaletteClick = false;
-            window.addHudStudioBlock(drag.blockType, insertIdx);
-          }
-        }
-        return;
-      }
-
-      if (drag.source === "canvas") {
-        if (!drag.active) {
-          selectedBlockId = drag.blockId;
-          renderStudioCanvas();
-          renderStudioInspector();
-          return;
-        }
-
+      if (drag.source === "palette" && drag.active) {
+        suppressNextPaletteClick = true; setTimeout(() => { suppressNextPaletteClick = false; }, 80);
         if (dropCanvas && isPointInsideRect(e.clientX, e.clientY, dropCanvas.getBoundingClientRect(), 12)) {
-          let toIdx = getCanvasDropIndexAtPoint(e.clientX, e.clientY);
-          if (toIdx > drag.fromIndex) toIdx -= 1;
+          suppressNextPaletteClick = false; window.addHudStudioBlock(drag.blockType, getCanvasDropIndexAtPoint(e.clientX, e.clientY));
+        }
+      } else if (drag.source === "canvas") {
+        if (!drag.active) { selectedBlockId = drag.blockId; renderStudioCanvas(); renderStudioInspector(); return; }
+        if (dropCanvas && isPointInsideRect(e.clientX, e.clientY, dropCanvas.getBoundingClientRect(), 12)) {
+          let toIdx = getCanvasDropIndexAtPoint(e.clientX, e.clientY); if (toIdx > drag.fromIndex) toIdx -= 1;
           if (toIdx !== drag.fromIndex && toIdx >= 0 && toIdx < studioProject.blocks.length) {
-            const [moved] = studioProject.blocks.splice(drag.fromIndex, 1);
-            studioProject.blocks.splice(toIdx, 0, moved);
-            saveStudioProject();
-            renderStudioCanvas();
+            const [moved] = studioProject.blocks.splice(drag.fromIndex, 1); studioProject.blocks.splice(toIdx, 0, moved); saveStudioProject(); renderStudioCanvas();
           }
         }
       }
     });
 
-    document.getElementById("hudstudio-menu-name")?.addEventListener("input", (e) => {
-      studioProject.title = (e.target.value || "MY CUSTOM HUD").slice(0, 22);
-      saveStudioProject();
-    });
-
-    document.getElementById("hudstudio-accent-color")?.addEventListener("input", (e) => {
-      studioProject.accent = e.target.value || "#4cc9f0";
-      saveStudioProject();
-    });
+    document.getElementById("hudstudio-menu-name")?.addEventListener("input", (e) => { studioProject.title = (e.target.value || "MY CUSTOM HUD").slice(0, 22); saveStudioProject(); });
+    document.getElementById("hudstudio-accent-color")?.addEventListener("input", (e) => { studioProject.accent = e.target.value || "#4cc9f0"; saveStudioProject(); });
   }
 
-  setInterval(() => {
-    if (studioProject.liveEnabled && studioProject.blocks.some((b) => b.type === "stat_clock" || b.type === "stat_bn")) {
-      renderLiveCustomHud();
-    }
-  }, 1000);
+  setInterval(() => { if (studioProject.liveEnabled && studioProject.blocks.some((b) => b.type === "stat_clock" || b.type === "stat_bn")) renderLiveCustomHud(); }, 1000);
 
   function updateKeybindUI() {
     ["toggle", "chat", "sounds"].forEach((action) => {
       const btn = document.getElementById(`bind-btn-${action}`);
-      if (btn) {
-        btn.textContent = listeningForBind === action ? "PRESS ANY KEY..." : `[${keybinds[action].toUpperCase()}]`;
-        btn.classList.toggle("active", listeningForBind === action);
-      }
+      if (btn) { btn.textContent = listeningForBind === action ? "PRESS ANY KEY..." : `[${keybinds[action].toUpperCase()}]`; btn.classList.toggle("active", listeningForBind === action); }
     });
-
     const hintEl = document.getElementById("gtag-hud-hint");
-    if (hintEl) {
-      hintEl.textContent = `[${keybinds.toggle.toUpperCase()}] HOME | [${keybinds.chat.toUpperCase()}] CHAT | [${keybinds.sounds.toUpperCase()}] SFX`;
-    }
-
+    if (hintEl) hintEl.textContent = `[${keybinds.toggle.toUpperCase()}] HOME | [${keybinds.chat.toUpperCase()}] CHAT | [${keybinds.sounds.toUpperCase()}] SFX`;
     if (typeof syncModUI === "function") syncModUI();
   }
-  window.startRebind = function (action) {
-    listeningForBind = action;
-    if (typeof playTerminalSfx === "function") playTerminalSfx("click");
-    updateKeybindUI();
-  };
 
-  window.resetKeybinds = function () {
-    keybinds = { ...DEFAULT_KEYBINDS };
-    listeningForBind = null;
-    localStorage.removeItem("gtag_keybinds");
-    updateKeybindUI();
-    if (typeof triggerModToast === "function") {
-      triggerModToast("KEYBINDS RESET", "RESTORED [TAB], [T], AND [B].");
-    }
-  };
+  window.startRebind = function (action) { listeningForBind = action; window.playTerminalSfx?.("click"); updateKeybindUI(); };
+  window.resetKeybinds = function () { keybinds = { ...DEFAULT_KEYBINDS }; listeningForBind = null; localStorage.removeItem("gtag_keybinds"); updateKeybindUI(); window.triggerModToast?.("KEYBINDS RESET", "RESTORED [TAB], [T], AND [B]."); };
 
   const DRAGGABLE_IDS = ["gtag-keystrokes", "gtag-leaderboard", "gtag-hud-hint", "gtag-stats-hud"];
-
-  function loadSavedHudPositions() {
+  function initDraggableModules() {
     try {
       const saved = JSON.parse(localStorage.getItem("gtag_hud_positions") || "{}");
       DRAGGABLE_IDS.forEach((id) => {
-        const el = document.getElementById(id);
-        const pos = saved[id];
-        if (el && pos && pos.left && pos.top && pos.left !== "auto" && pos.top !== "auto") {
-          el.style.left = pos.left;
-          el.style.top = pos.top;
-          el.style.right = "auto";
-          el.style.bottom = "auto";
-        }
+        const el = document.getElementById(id), pos = saved[id];
+        if (el && pos && pos.left && pos.top && pos.left !== "auto" && pos.top !== "auto") { el.style.left = pos.left; el.style.top = pos.top; el.style.right = "auto"; el.style.bottom = "auto"; }
       });
     } catch (_) {}
-  }
-
-  function initDraggableModules() {
-    loadSavedHudPositions();
     DRAGGABLE_IDS.forEach((id) => {
-      const el = document.getElementById(id);
-      if (!el) return;
+      const el = document.getElementById(id); if (!el) return;
       let dragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
-
       el.addEventListener("mousedown", (e) => {
-        if (!isEditingHud) return;
-        dragging = true;
-        const rect = el.getBoundingClientRect();
-        startX = e.clientX;
-        startY = e.clientY;
-        origLeft = rect.left;
-        origTop = rect.top;
-        el.style.left = `${origLeft}px`;
-        el.style.top = `${origTop}px`;
-        el.style.right = "auto";
-        el.style.bottom = "auto";
-        e.preventDefault();
+        if (!isEditingHud) return; dragging = true; const rect = el.getBoundingClientRect(); startX = e.clientX; startY = e.clientY; origLeft = rect.left; origTop = rect.top;
+        el.style.left = `${origLeft}px`; el.style.top = `${origTop}px`; el.style.right = "auto"; el.style.bottom = "auto"; e.preventDefault();
       });
-
-      window.addEventListener("mousemove", (e) => {
-        if (!dragging) return;
-        el.style.left = `${Math.max(0, Math.min(window.innerWidth - 60, origLeft + (e.clientX - startX)))}px`;
-        el.style.top = `${Math.max(0, Math.min(window.innerHeight - 30, origTop + (e.clientY - startY)))}px`;
-      });
-
-      window.addEventListener("mouseup", () => {
-        if (!dragging) return;
-        dragging = false;
-        const saved = JSON.parse(localStorage.getItem("gtag_hud_positions") || "{}");
-        saved[id] = { left: el.style.left, top: el.style.top };
-        localStorage.setItem("gtag_hud_positions", JSON.stringify(saved));
-      });
+      window.addEventListener("mousemove", (e) => { if (dragging) { el.style.left = `${Math.max(0, Math.min(window.innerWidth - 60, origLeft + (e.clientX - startX)))}px`; el.style.top = `${Math.max(0, Math.min(window.innerHeight - 30, origTop + (e.clientY - startY)))}px`; } });
+      window.addEventListener("mouseup", () => { if (dragging) { dragging = false; const saved = JSON.parse(localStorage.getItem("gtag_hud_positions") || "{}"); saved[id] = { left: el.style.left, top: el.style.top }; localStorage.setItem("gtag_hud_positions", JSON.stringify(saved)); } });
     });
   }
-
   window.toggleHudEditMode = function (forceState = null) {
     const overlay = document.getElementById("gtag-overlay");
     isEditingHud = forceState !== null ? forceState : !isEditingHud;
-    const editBanner = document.getElementById("gtag-hud-edit-banner");
-    const toggleBtn = document.getElementById("btn-edit-hud");
-
+    document.getElementById("gtag-hud-edit-banner")?.classList.toggle("gtag-hidden", !isEditingHud);
     if (isEditingHud) {
-      overlay?.classList.add("gtag-hidden");
-      editBanner?.classList.remove("gtag-hidden");
-      if (document.pointerLockElement) document.exitPointerLock();
-      DRAGGABLE_IDS.forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) {
-          el.dataset.wasHidden = el.classList.contains("gtag-hidden") ? "1" : "0";
-          el.classList.remove("gtag-hidden");
-          el.classList.add("hud-draggable-active");
-        }
-      });
+      overlay?.classList.add("gtag-hidden"); if (document.pointerLockElement) document.exitPointerLock();
+      DRAGGABLE_IDS.forEach((id) => { const el = document.getElementById(id); if (el) { el.dataset.wasHidden = el.classList.contains("gtag-hidden") ? "1" : "0"; el.classList.remove("gtag-hidden"); el.classList.add("hud-draggable-active"); } });
     } else {
-      editBanner?.classList.add("gtag-hidden");
-      DRAGGABLE_IDS.forEach((id) => {
-        const el = document.getElementById(id);
-        if (el) {
-          el.classList.remove("hud-draggable-active");
-          if (el.dataset.wasHidden === "1") el.classList.add("gtag-hidden");
-        }
-      });
+      DRAGGABLE_IDS.forEach((id) => { const el = document.getElementById(id); if (el) { el.classList.remove("hud-draggable-active"); if (el.dataset.wasHidden === "1") el.classList.add("gtag-hidden"); } });
       overlay?.classList.remove("gtag-hidden");
     }
-    if (toggleBtn) toggleBtn.textContent = isEditingHud ? "DONE MOVING HUD" : "MOVE HUD MODULES";
+    const toggleBtn = document.getElementById("btn-edit-hud");
+    if (toggleBtn) toggleBtn.textContent = isEditingHud ? "DONE MOVING HUD" : "MOVE HUD";
   };
+
   window.resetHudPositions = function () {
     localStorage.removeItem("gtag_hud_positions");
-    DRAGGABLE_IDS.forEach((id) => {
-      const el = document.getElementById(id);
-      if (el) {
-        el.style.left = "";
-        el.style.top = "";
-        el.style.right = "";
-        el.style.bottom = "";
-      }
-    });
-    if (typeof triggerModToast === "function") {
-      triggerModToast("HUD RESET", "ALL HUD MODULES RETURNED TO DEFAULT CORNERS.");
-    }
+    DRAGGABLE_IDS.forEach((id) => { const el = document.getElementById(id); if (el) { el.style.left = ""; el.style.top = ""; el.style.right = ""; el.style.bottom = ""; } });
+    window.triggerModToast?.("HUD RESET", "ALL HUD MODULES RETURNED TO DEFAULT CORNERS.");
   };
 
-  function isTerminalOpen() {
-    const overlay = document.getElementById("gtag-overlay");
-    return Boolean(overlay && !overlay.classList.contains("gtag-hidden"));
-  }
-
-  window.switchTab = function (tabName) {
-    updateKeybindUI();
-    if (typeof window.openGorillaApp === "function") {
-      window.openGorillaApp(tabName || "home");
-    }
-  };
+  function isTerminalOpen() { const overlay = document.getElementById("gtag-overlay"); return Boolean(overlay && !overlay.classList.contains("gtag-hidden")); }
+  window.switchTab = function (tabName) { updateKeybindUI(); window.openGorillaApp?.(tabName || "home"); };
 
   window.toggleOverlay = function (forceOpen = null, tab = null) {
-    const overlay = document.getElementById("gtag-overlay");
-    const unityCanvas = document.getElementById("unity-canvas");
-    if (!overlay) return;
-    if (isEditingHud) window.toggleHudEditMode(false);
-
+    const overlay = document.getElementById("gtag-overlay"), unityCanvas = document.getElementById("unity-canvas");
+    if (!overlay) return; if (isEditingHud) window.toggleHudEditMode(false);
     const shouldOpen = forceOpen !== null ? forceOpen : !isTerminalOpen();
-
     if (shouldOpen) {
-      overlay.classList.remove("gtag-hidden");
-      updateKeybindUI();
-      if (typeof playTerminalSfx === "function") playTerminalSfx("open");
+      overlay.classList.remove("gtag-hidden"); updateKeybindUI(); window.playTerminalSfx?.("open");
       if (document.pointerLockElement) document.exitPointerLock();
-
-      if (!isUserSignedIn()) {
-        window.openGorillaApp?.("chat");
-      } else if (tab) {
-        window.openGorillaApp?.(tab);
-      } else {
-        window.openGorillaApp?.("home");
-      }
+      if (!isUserSignedIn()) window.openGorillaApp?.("chat"); else window.openGorillaApp?.(tab || "home");
     } else {
-      if (!isUserSignedIn()) {
-        if (typeof triggerModToast === "function") {
-          triggerModToast("SIGN IN REQUIRED", "SIGN IN OR REGISTER A STUMP ACCOUNT TO PLAY!");
-        }
-        return;
-      }
-
-      listeningForBind = null;
-      overlay.classList.add("gtag-hidden");
-      if (typeof playTerminalSfx === "function") playTerminalSfx("close");
-      document.activeElement?.blur();
-      unityCanvas?.focus();
-      if (unityCanvas?.requestPointerLock) unityCanvas.requestPointerLock();
+      if (!isUserSignedIn()) { window.triggerModToast?.("SIGN IN REQUIRED", "SIGN IN OR REGISTER A STUMP ACCOUNT TO PLAY!"); return; }
+      listeningForBind = null; overlay.classList.add("gtag-hidden"); window.playTerminalSfx?.("close");
+      document.activeElement?.blur(); unityCanvas?.focus(); if (unityCanvas?.requestPointerLock) unityCanvas.requestPointerLock();
     }
+  };
+
+  let uiPrefs = { shiftLock: false, hudScale: 100 };
+  try { const savedPrefs = JSON.parse(localStorage.getItem("gtag_ui_prefs") || "null"); if (savedPrefs) uiPrefs = { ...uiPrefs, ...savedPrefs }; } catch (_) {}
+
+  window.applyUiPrefs = function () {
+    document.documentElement.style.setProperty("--hud-scale", String((uiPrefs.hudScale || 100) / 100));
+    const slBtn = document.getElementById("btn-shift-lock");
+    if (slBtn) { slBtn.textContent = uiPrefs.shiftLock ? "ON" : "OFF"; slBtn.classList.toggle("active", Boolean(uiPrefs.shiftLock)); }
+    const scVal = document.getElementById("val-hudscale"), scSlider = document.getElementById("slider-hudscale");
+    if (scVal) scVal.textContent = `${uiPrefs.hudScale}%`; if (scSlider) scSlider.value = uiPrefs.hudScale;
+  };
+
+  window.toggleShiftLockSetting = function () {
+    uiPrefs.shiftLock = !uiPrefs.shiftLock; localStorage.setItem("gtag_ui_prefs", JSON.stringify(uiPrefs)); window.applyUiPrefs();
+    window.playTerminalSfx?.("click"); window.triggerModToast?.("SHIFT LOCK", uiPrefs.shiftLock ? "ENABLED — PRESS SHIFT IN-GAME." : "DISABLED.");
+  };
+
+  window.updateHudScaleSetting = function (val) {
+    uiPrefs.hudScale = Math.max(65, Math.min(150, Number(val) || 100)); localStorage.setItem("gtag_ui_prefs", JSON.stringify(uiPrefs)); window.applyUiPrefs();
   };
 
   window.addEventListener("keydown", (e) => {
     if (listeningForBind) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      if (e.key !== "Escape") {
-        keybinds[listeningForBind] = e.key;
-        localStorage.setItem("gtag_keybinds", JSON.stringify(keybinds));
-      }
-      listeningForBind = null;
-      updateKeybindUI();
-      return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (e.key !== "Escape") { keybinds[listeningForBind] = e.key; localStorage.setItem("gtag_keybinds", JSON.stringify(keybinds)); }
+      listeningForBind = null; updateKeybindUI(); return;
     }
-
     if (!e.key) return;
-    if (e.key.toLowerCase() === keybinds.toggle.toLowerCase()) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      window.toggleOverlay();
+    if (uiPrefs.shiftLock && e.key === "Shift" && !e.repeat && !isTerminalOpen() && !isEditingHud) {
+      const canvas = document.getElementById("unity-canvas");
+      if (document.pointerLockElement) document.exitPointerLock(); else if (canvas?.requestPointerLock) canvas.requestPointerLock();
       return;
     }
-
+    if (e.key.toLowerCase() === keybinds.toggle.toLowerCase()) { e.preventDefault(); e.stopImmediatePropagation(); window.toggleOverlay(); return; }
     if (isTerminalOpen()) {
       if (e.key === "Escape") {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        const homeHidden = document.getElementById("tab-home")?.classList.contains("gtag-hidden");
-        if (homeHidden && isUserSignedIn()) {
-          window.openGorillaApp?.("home");
-        } else {
-          window.toggleOverlay(false);
-        }
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (document.getElementById("tab-home")?.classList.contains("gtag-hidden") && isUserSignedIn()) window.openGorillaApp?.("home"); else window.toggleOverlay(false);
         return;
       }
-
       if (e.key === "Enter" || e.code === "Enter" || e.code === "NumpadEnter") {
-        const activeId = document.activeElement?.id;
-        if (activeId === "chat-input") { e.preventDefault(); e.stopImmediatePropagation(); window.sendStumpChatInput?.(); return; }
-        if (activeId === "vip-flare-input") { e.preventDefault(); e.stopImmediatePropagation(); window.sendVipBroadcastFlare?.(); return; }
-        if (activeId === "mod-flare-input") { e.preventDefault(); e.stopImmediatePropagation(); window.sendModBroadcastFlare?.(); return; }
-        if (activeId === "mod-ban-reason" || activeId === "mod-ban-amount") { e.preventDefault(); e.stopImmediatePropagation(); window.triggerTempBan?.(); return; }
-        if (activeId === "modfeatures-code-input") { e.preventDefault(); e.stopImmediatePropagation(); window.unlockModFeatures?.(); return; }
-        if (activeId === "matrix-pass-input" || activeId === "matrix-user-input") { e.preventDefault(); e.stopImmediatePropagation(); window.loginElementAccount?.(); return; }
-        if (activeId === "normal-user-input" || activeId === "normal-pass-input") { e.preventDefault(); e.stopImmediatePropagation(); window.loginNormalAccount?.(); return; }
-        if (activeId === "normal-reg-user" || activeId === "normal-reg-pass" || activeId === "normal-reg-confirm") { e.preventDefault(); e.stopImmediatePropagation(); window.registerNormalAccount?.(); return; }
-        if (activeId === "hs-new-var-name" || activeId === "hs-new-var-val") { e.preventDefault(); e.stopImmediatePropagation(); window.createHudStudioVariable?.(); return; }
+        const id = document.activeElement?.id;
+        if (id === "chat-input") { e.preventDefault(); e.stopImmediatePropagation(); window.sendStumpChatInput?.(); return; }
+        if (id === "friend-add-input") { e.preventDefault(); e.stopImmediatePropagation(); window.sendFriendRequest?.(); return; }
+        if (id === "vip-flare-input") { e.preventDefault(); e.stopImmediatePropagation(); window.sendVipBroadcastFlare?.(); return; }
+        if (id === "mod-flare-input") { e.preventDefault(); e.stopImmediatePropagation(); window.sendModBroadcastFlare?.(); return; }
+        if (id === "mod-ban-reason" || id === "mod-ban-amount") { e.preventDefault(); e.stopImmediatePropagation(); window.triggerTempBan?.(); return; }
+        if (id === "modfeatures-code-input") { e.preventDefault(); e.stopImmediatePropagation(); window.unlockModFeatures?.(); return; }
+        if (id === "matrix-pass-input" || id === "matrix-user-input") { e.preventDefault(); e.stopImmediatePropagation(); window.loginElementAccount?.(); return; }
+        if (id === "normal-user-input" || id === "normal-pass-input") { e.preventDefault(); e.stopImmediatePropagation(); window.loginNormalAccount?.(); return; }
+        if (["normal-reg-user", "normal-reg-pass", "normal-reg-confirm"].includes(id)) { e.preventDefault(); e.stopImmediatePropagation(); window.registerNormalAccount?.(); return; }
+        if (id === "hs-new-var-name" || id === "hs-new-var-val") { e.preventDefault(); e.stopImmediatePropagation(); window.createHudStudioVariable?.(); return; }
       }
-
       e.stopImmediatePropagation();
       if (!document.getElementById("tab-sounds")?.classList.contains("gtag-hidden")) {
-        const soundMap = {
-          "1": "tag", "2": "roundstart", "3": "monke", "4": "lava",
-          "5": "computer", "6": "win", "7": "banshee", "8": "airhorn", "9": "shinyrock"
-        };
-        if (soundMap[e.key] && typeof playMonkeSound === "function") {
-          e.preventDefault();
-          playMonkeSound(soundMap[e.key]);
-        }
+        const soundMap = { "1": "tag", "2": "roundstart", "3": "monke", "4": "lava", "5": "computer", "6": "win", "7": "banshee", "8": "airhorn", "9": "shinyrock" };
+        if (soundMap[e.key] && typeof playMonkeSound === "function") { e.preventDefault(); playMonkeSound(soundMap[e.key]); }
       }
     } else if (!isEditingHud) {
-      if (e.key.toLowerCase() === keybinds.chat.toLowerCase()) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        window.toggleOverlay(true, "chat");
-      } else if (e.key.toLowerCase() === keybinds.sounds.toLowerCase()) {
-        e.preventDefault();
-        e.stopImmediatePropagation();
-        window.toggleOverlay(true, "sounds");
-      }
+      if (e.key.toLowerCase() === keybinds.chat.toLowerCase()) { e.preventDefault(); e.stopImmediatePropagation(); window.toggleOverlay(true, "chat"); }
+      else if (e.key.toLowerCase() === keybinds.sounds.toLowerCase()) { e.preventDefault(); e.stopImmediatePropagation(); window.toggleOverlay(true, "sounds"); }
     }
   }, true);
 
-  ["keyup", "keypress"].forEach((evtName) => {
-    window.addEventListener(evtName, (e) => {
-      if (isTerminalOpen()) e.stopImmediatePropagation();
-    }, true);
-  });
+  ["keyup", "keypress"].forEach((evtName) => window.addEventListener(evtName, (e) => { if (isTerminalOpen()) e.stopImmediatePropagation(); }, true));
 
   document.addEventListener("DOMContentLoaded", () => {
-    initDraggableModules();
-    bindHudStudioDragAndInputs();
-    updateKeybindUI();
-    window.renderHudStudioWorkspace();
+    initDraggableModules(); bindHudStudioDragAndInputs(); updateKeybindUI(); window.applyUiPrefs(); window.renderHudStudioWorkspace(); window.renderFriendsList?.();
   });
 })();
