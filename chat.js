@@ -961,3 +961,172 @@
 
     await sendRoomText(currentRoomId, outbound);
   };
+  window.sendSharedHudMenuPacket = async function (hudTitle, encodedPayload) {
+    const targetRoom = currentRoomId || generalRoomId;
+    if (!activeToken || !targetRoom || !encodedPayload) return false;
+
+    const safeTitle = String(hudTitle || "CUSTOM HUD")
+      .replace(/[\[\]|]/g, "")
+      .trim()
+      .slice(0, 22) || "CUSTOM HUD";
+
+    const packet = `[HUD_SHARE|${safeTitle}|${encodedPayload}]`;
+    const displayName = window.getMyGorillaName();
+    const nameColor = window.getPremiumNameColor?.() || "";
+
+    const outbound = isNormalAccount
+      ? `[STUMP|${displayName}|${nameColor}] ${packet}`
+      : packet;
+
+    return await sendRoomText(targetRoom, outbound);
+  };
+
+  window.sendVipBroadcastFlare = async function () {
+    if (isNormalAccount || !activeToken || !relayRoomId) return;
+    const input = document.getElementById("vip-flare-input");
+    const msg = (input?.value || "").trim();
+    if (!msg) return;
+    input.value = "";
+    await sendRoomText(relayRoomId, `[VIP_FLARE|${window.getMyGorillaName()}|${msg}]`);
+  };
+
+  window.sendModBroadcastFlare = async function () {
+    if (!modFeaturesUnlocked || !relayRoomId) return;
+    const input = document.getElementById("mod-flare-input");
+    const msg = (input?.value || "").trim();
+    if (!msg) return;
+    input.value = "";
+    await sendRoomText(relayRoomId, `[MOD_FLARE|${window.getMyGorillaName()}|${msg}]`);
+  };
+
+  window.unlockModFeatures = async function () {
+    await window.loadGorillaTokens();
+    const input = document.getElementById("modfeatures-code-input");
+    const errEl = document.getElementById("modfeatures-code-error");
+    const entered = (input?.value || "").trim();
+    const expectedCode = tokenConfig.modAccessCode;
+
+    if (!expectedCode || expectedCode === "PASTE_MOD_CODE_HERE") {
+      if (errEl) errEl.textContent = "SET modAccessCode IN tokens.json FIRST.";
+      return;
+    }
+    if (entered !== expectedCode) {
+      if (errEl) errEl.textContent = "INVALID MODERATOR CODE.";
+      window.playTerminalSfx?.("error");
+      return;
+    }
+
+    modFeaturesUnlocked = true;
+    if (errEl) errEl.textContent = "";
+    if (input) input.value = "";
+    document.getElementById("modfeatures-locked-view")?.classList.add("gtag-hidden");
+    document.getElementById("modfeatures-unlocked-view")?.classList.remove("gtag-hidden");
+    updateChatInputLockState();
+    window.renderModFeaturesTargetList();
+    window.playTerminalSfx?.("open");
+  };
+
+  window.renderModFeaturesTargetList = function () {
+    const list = document.getElementById("modfeatures-target-list");
+    const label = document.getElementById("modfeatures-selected-label");
+    if (!list) return;
+
+    list.innerHTML = "";
+    const targets = ["ALL", ...Array.from(onlinePlayers.values()).map((p) => p.name)];
+    targets.forEach((targetName) => {
+      const btn = document.createElement("button");
+      btn.className = `gtag-room-item ${selectedModTarget === targetName ? "active" : ""}`;
+      btn.textContent = targetName;
+      btn.onclick = () => {
+        selectedModTarget = targetName;
+        if (label) label.textContent = `TARGET: ${selectedModTarget.toUpperCase()}`;
+        window.renderModFeaturesTargetList();
+      };
+      list.appendChild(btn);
+    });
+  };
+  window.triggerTempBan = async function (overrideMinutes = null) {
+    if (!modFeaturesUnlocked || !relayRoomId) return;
+    const rawMins = overrideMinutes ?? document.getElementById("mod-ban-mins")?.value ?? "10";
+    const mins = Math.max(1, parseInt(rawMins, 10) || 10);
+    const reason = (document.getElementById("mod-ban-reason")?.value || "")
+      .replace(/[\[\]|]/g, "")
+      .trim()
+      .slice(0, 80);
+    const modName = window.getMyGorillaName();
+
+    await sendRoomText(relayRoomId, `[TEMPBAN|${selectedModTarget}|${mins}|${modName}|${reason}]`);
+    window.triggerModToast?.(
+      "TEMP BAN SENT",
+      `BANNED ${selectedModTarget.toUpperCase()} FOR ${mins} MIN${reason ? ` (${reason})` : ""}.`
+    );
+  };
+
+  window.triggerTempUnban = async function () {
+    if (!modFeaturesUnlocked || !relayRoomId) return;
+    await sendRoomText(relayRoomId, `[TEMPUNBAN|${selectedModTarget}]`);
+    window.triggerModToast?.("UNBAN SENT", `LIFTED TEMP BAN FOR ${selectedModTarget.toUpperCase()}.`);
+  };
+
+  window.setMyBananaCount = function () {
+    if (!modFeaturesUnlocked) return;
+    const amt = Math.max(0, parseInt(document.getElementById("mod-bn-amt")?.value || "0", 10) || 0);
+    const me = window.getMyGorillaName();
+    localStorage.setItem("gtag_bananas", String(amt));
+    window.handleBananaRelayPacket?.(`[BANANA_SET|${me}|${amt}]`);
+  };
+
+  window.setTargetBananaCount = async function () {
+    if (!modFeaturesUnlocked || !relayRoomId) return;
+    const amt = Math.max(0, parseInt(document.getElementById("mod-bn-amt")?.value || "0", 10) || 0);
+    await sendRoomText(relayRoomId, `[BANANA_SET|${selectedModTarget}|${amt}]`);
+    window.triggerModToast?.("BANANAS UPDATED", `SET ${selectedModTarget.toUpperCase()} TO ${amt} BN.`);
+  };
+
+  window.refreshAccountHeaderStatus = updateAccountStatusUI;
+
+  document.addEventListener("DOMContentLoaded", async () => {
+    startTempBanWatchdog();
+    await window.loadGorillaTokens();
+
+    document.getElementById("normal-login-btn")?.addEventListener("click", () => window.loginNormalAccount());
+    document.getElementById("normal-register-btn")?.addEventListener("click", () => window.registerNormalAccount());
+    document.getElementById("matrix-login-btn")?.addEventListener("click", window.loginElementAccount);
+    document.getElementById("matrix-logout-btn")?.addEventListener("click", () => window.logoutMatrixSession());
+    document.getElementById("chat-send-btn")?.addEventListener("click", window.sendStumpChatInput);
+    document.getElementById("btn-add-room")?.addEventListener("click", async () => {
+      const alias = prompt("ENTER MATRIX ROOM ALIAS (#room:matrix.org):");
+      if (!alias) return;
+      const roomId = await resolveAndJoinRoom(alias.trim());
+      if (roomId && !joinedRooms.some((r) => r.id === roomId)) {
+        joinedRooms.push({ id: roomId, name: alias.trim().toUpperCase(), readOnly: false });
+        currentRoomId = roomId;
+        renderRoomSidebar();
+      }
+    });
+
+    const savedVipToken = localStorage.getItem("gtag_mx_token");
+    const savedVipUser = localStorage.getItem("gtag_mx_user");
+    const savedVipServer = localStorage.getItem("gtag_mx_server") || DEFAULT_SERVER;
+    const savedNormalUser = localStorage.getItem("gtag_normal_user");
+    const savedNormalHash = localStorage.getItem("gtag_normal_hash");
+
+    if (savedVipToken && savedVipUser) {
+      activeToken = savedVipToken;
+      activeUserId = savedVipUser;
+      activeServer = savedVipServer;
+      isNormalAccount = false;
+      accountUsername = activeUserId.replace(/^@/, "").split(":")[0];
+      await enterConnectedSession();
+    } else if (savedNormalUser && savedNormalHash) {
+      const ok = await window.loginNormalAccount(savedNormalUser, savedNormalHash);
+      if (!ok) {
+        updateAccountStatusUI();
+        window.toggleOverlay?.(true, "chat");
+      }
+    } else {
+      updateAccountStatusUI();
+      window.toggleOverlay?.(true, "chat");
+    }
+  });
+})();
