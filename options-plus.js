@@ -157,7 +157,7 @@
     shiftBtn.textContent = `SHIFT LOCK (HOLD SHIFT): ${shiftLocked ? "ON" : "OFF"}`;
     shiftBtn.classList.toggle("active", shiftLocked);
 
-    document.getElementById("shift-lock-pill")?.classList.toggle("hidden", !shiftLocked);
+    document.getElementById("shift-lock-pill")?.classList.toggle("op-hidden", !shiftLocked);
 
     const scanBtn = document.getElementById("toggle-scanlines");
     scanBtn.textContent = `OS SCANLINES: ${state.scanlines ? "ON" : "OFF"}`;
@@ -171,9 +171,9 @@
   document.querySelectorAll("#options-plus-panel .tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => {
       document.querySelectorAll("#options-plus-panel .tab-btn").forEach((b) => b.classList.remove("active"));
-      document.querySelectorAll("#options-plus-panel .tab-content").forEach((c) => c.classList.add("hidden"));
+      document.querySelectorAll("#options-plus-panel .tab-content").forEach((c) => c.classList.add("op-hidden"));
       btn.classList.add("active");
-      document.getElementById(`tab-${btn.dataset.tab}`)?.classList.remove("hidden");
+      document.getElementById(`tab-${btn.dataset.tab}`)?.classList.remove("op-hidden");
       api.playSound("computer");
     });
   });
@@ -262,8 +262,14 @@
   });
 
   const panel = document.getElementById("options-plus-panel");
+
+  ["mousedown", "mouseup", "click", "pointerdown", "pointerup"].forEach((evtName) => {
+    panel?.addEventListener(evtName, (e) => {
+      e.stopPropagation();
+    });
+  });
+
   const onKeyDown = (e) => {
-    if (!e.isTrusted) return;
     if (listeningForKey) {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -277,14 +283,18 @@
       return;
     }
 
-    if (e.key && e.key.toLowerCase() === state.menuKey.toLowerCase() && !e.repeat) {
+    const pressed = (e.key || "").toLowerCase();
+    const bound = (state.menuKey || "Control").toLowerCase();
+    const isMatch = pressed === bound || (bound === "control" && (e.code === "ControlLeft" || e.code === "ControlRight"));
+
+    if (isMatch && !e.repeat) {
       e.preventDefault();
-      panel?.classList.toggle("hidden");
+      panel?.classList.toggle("op-hidden");
       api.playSound("computer");
     }
   };
 
-  window.addEventListener("keydown", onKeyDown, true);
+  document.addEventListener("keydown", onKeyDown, true);
 
   const header = document.getElementById("options-header");
   let dragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
@@ -313,7 +323,7 @@
   api.onUnload(() => {
     clearInterval(shiftMaintainTimer);
     if (shiftLocked) setShiftLock(false);
-    window.removeEventListener("keydown", onKeyDown, true);
+    document.removeEventListener("keydown", onKeyDown, true);
     window.removeEventListener("mousemove", onMouseMove);
     window.removeEventListener("mouseup", onMouseUp);
     styleEl?.remove();
