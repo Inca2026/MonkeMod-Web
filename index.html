@@ -6,7 +6,7 @@
   <title>Gorilla Tag Web // Gorilla OS 2.5</title>
   <link rel="preconnect" href="https://googleapis.com" />
   <link href="https://googleapis.com" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=28" />
+  <link rel="stylesheet" href="style.css?v=29" />
   <script>
     window.addEventListener('error', function(e) {
       console.error('SCRIPT ERROR:', e.message, e.filename, e.lineno);
@@ -35,7 +35,7 @@
   <div id="gtag-speedlines" class="gtag-hidden"></div>
   <div id="gtag-cinematic" class="gtag-hidden"><div class="gtag-bar-top"></div><div class="gtag-bar-bottom"></div></div>
 
-  <!-- LIVE CUSTOM HUD MENUS CONTAINER (RENDERED FROM HUD STUDIO & INJECTOR) -->
+  <!-- LIVE CUSTOM HUD MENUS CONTAINER -->
   <div id="gtag-custom-hud-layer"></div>
   <div id="gtag-zip-mod-layer"></div>
 
@@ -77,7 +77,6 @@
     <div id="gtag-toast-title">GORILLA OS</div>
     <div id="gtag-toast-body"></div>
   </div>
-
   <!-- GORILLA OS 2.5 iOS-STYLE CRT TERMINAL -->
   <div id="gtag-overlay" class="gtag-hidden">
     <div class="gtag-terminal ios-device-shell">
@@ -106,7 +105,6 @@
       <!-- 4x3 (12-SLOT) iOS HOME SCREEN WITH CUSTOM SVG APP LOGOS -->
       <div id="tab-home" class="ios-homescreen">
         <div class="ios-app-grid">
-          <!-- 1. STUMP CHAT -->
           <button class="ios-app-tile" onclick="openGorillaApp('chat')">
             <div class="ios-app-icon icon-chat">
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#33ff33" stroke-width="2.2" stroke-linecap="square">
@@ -118,7 +116,6 @@
             <span class="ios-app-label">CHAT</span>
           </button>
 
-          <!-- 2. SOUNDBOARD -->
           <button class="ios-app-tile" onclick="openGorillaApp('sounds')">
             <div class="ios-app-icon icon-sounds">
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#00e5ff" stroke-width="2.2" stroke-linecap="square">
@@ -130,7 +127,6 @@
             <span class="ios-app-label">SOUNDS</span>
           </button>
 
-          <!-- 3. VISUAL & AUDIO MODS -->
           <button class="ios-app-tile" onclick="openGorillaApp('mods')">
             <div class="ios-app-icon icon-mods">
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#70e000" stroke-width="2.2" stroke-linecap="square">
@@ -145,7 +141,6 @@
             <span class="ios-app-label">MODS</span>
           </button>
 
-          <!-- 4. VIP VAULT -->
           <button class="ios-app-tile" onclick="openGorillaApp('vip')">
             <div class="ios-app-icon icon-vip">
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffaa00" stroke-width="2.2" stroke-linejoin="miter">
@@ -154,8 +149,6 @@
             </div>
             <span class="ios-app-label">VIP VAULT</span>
           </button>
-
-          <!-- 5. BANANA SHOP & DISPLAYNAMES -->
           <button class="ios-app-tile" onclick="openGorillaApp('shop')">
             <div class="ios-app-icon icon-shop">
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffe135" stroke-width="2.2" stroke-linecap="square">
@@ -166,7 +159,6 @@
             <span class="ios-app-label">BN SHOP</span>
           </button>
 
-          <!-- 6. HUD STUDIO (DRAG & DROP BLOCK/VARIABLE BUILDER) -->
           <button class="ios-app-tile" onclick="openGorillaApp('hudstudio')">
             <div class="ios-app-icon icon-hud">
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#4cc9f0" stroke-width="2.2" stroke-linecap="square">
@@ -178,7 +170,7 @@
             </div>
             <span class="ios-app-label">HUD STUDIO</span>
           </button>
-          <!-- 7. MONKE INJECTOR (CUSTOM CODED MOD UPLOADER) -->
+
           <button class="ios-app-tile" onclick="openGorillaApp('injector')">
             <div class="ios-app-icon icon-injector">
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#00ff88" stroke-width="2.2" stroke-linecap="square">
@@ -191,7 +183,6 @@
             <span class="ios-app-label">INJECTOR</span>
           </button>
 
-          <!-- 8. MOD FEATURES -->
           <button class="ios-app-tile" onclick="openGorillaApp('modfeatures')">
             <div class="ios-app-icon icon-modfeat">
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ff4444" stroke-width="2.2" stroke-linecap="square">
@@ -203,7 +194,6 @@
             <span class="ios-app-label">MOD FEAT</span>
           </button>
 
-          <!-- 9. CLOUD SYNC -->
           <button class="ios-app-tile" onclick="triggerManualCloudSync()">
             <div class="ios-app-icon icon-sync">
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#90e0ef" stroke-width="2.2" stroke-linecap="square">
@@ -215,7 +205,6 @@
             <span class="ios-app-label">SYNC SAVE</span>
           </button>
 
-          <!-- 10. SETTINGS -->
           <button class="ios-app-tile" onclick="openGorillaApp('settings')">
             <div class="ios-app-icon icon-settings">
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ced4da" stroke-width="2.2" stroke-linecap="square">
@@ -226,7 +215,6 @@
             <span class="ios-app-label">SETTINGS</span>
           </button>
 
-          <!-- 11. ABOUT GORILLA OS -->
           <button class="ios-app-tile" onclick="openGorillaApp('about')">
             <div class="ios-app-icon icon-about">
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#c77dff" stroke-width="2.2" stroke-linecap="square">
@@ -240,7 +228,6 @@
             <span class="ios-app-label">ABOUT OS</span>
           </button>
 
-          <!-- 12. SIGN OUT -->
           <button class="ios-app-tile" onclick="logoutMatrixSession()">
             <div class="ios-app-icon icon-signout">
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ff9e00" stroke-width="2.2" stroke-linecap="square">
@@ -256,28 +243,16 @@
         <!-- iOS QUICK DOCK -->
         <div class="ios-dock">
           <button class="ios-dock-btn" onclick="openGorillaApp('chat')" title="Stump Chat">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#33ff33" stroke-width="2.2" stroke-linecap="square">
-              <path d="M4 5h16v11H9l-5 4V5z" />
-            </svg>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#33ff33" stroke-width="2.2" stroke-linecap="square"><path d="M4 5h16v11H9l-5 4V5z" /></svg>
           </button>
           <button class="ios-dock-btn" onclick="openGorillaApp('hudstudio')" title="HUD Studio">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4cc9f0" stroke-width="2.2" stroke-linecap="square">
-              <rect x="3" y="4" width="7" height="6" />
-              <rect x="14" y="4" width="7" height="6" />
-              <rect x="3" y="14" width="18" height="6" />
-            </svg>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#4cc9f0" stroke-width="2.2" stroke-linecap="square"><rect x="3" y="4" width="7" height="6" /><rect x="14" y="4" width="7" height="6" /><rect x="3" y="14" width="18" height="6" /></svg>
           </button>
           <button class="ios-dock-btn" onclick="openGorillaApp('injector')" title="Monke Injector">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#00ff88" stroke-width="2.2" stroke-linecap="square">
-              <line x1="18" y1="3" x2="21" y2="6" />
-              <rect x="8.5" y="7" width="8" height="5" transform="rotate(45 12.5 9.5)" />
-              <line x1="8" y1="16" x2="4" y2="20" />
-            </svg>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#00ff88" stroke-width="2.2" stroke-linecap="square"><line x1="18" y1="3" x2="21" y2="6" /><rect x="8.5" y="7" width="8" height="5" transform="rotate(45 12.5 9.5)" /><line x1="8" y1="16" x2="4" y2="20" /></svg>
           </button>
           <button class="ios-dock-btn" onclick="toggleOverlay(false)" title="Resume Game">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="#33ff33" stroke="#33ff33" stroke-width="1.5" stroke-linejoin="miter">
-              <polygon points="7,5 19,12 7,19" />
-            </svg>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="#33ff33" stroke="#33ff33" stroke-width="1.5" stroke-linejoin="miter"><polygon points="7,5 19,12 7,19" /></svg>
           </button>
         </div>
       </div>
@@ -286,7 +261,6 @@
         <div id="matrix-login-box" class="auth-dual-grid">
           <div id="matrix-login-error" class="auth-error-banner"></div>
 
-          <!-- LEFT PANEL: NORMAL STUMP ACCOUNT (SIGN IN OR REGISTER WITH PASSWORD) -->
           <div class="gtag-panel-box auth-card-col">
             <div class="auth-card-title">STUMP ACCOUNT // CLOUD SAVE</div>
             <div class="auth-subtabs">
@@ -323,7 +297,6 @@
             </div>
           </div>
 
-          <!-- RIGHT PANEL: ELEMENT VIP SIGN-IN -->
           <div class="gtag-panel-box auth-card-col" style="border-color:#ffaa00;">
             <div class="auth-card-title" style="color:#ffaa00;">[★ VIP] ELEMENT / MATRIX</div>
             <div style="font-size:6.5px; color:#ccc; line-height:1.5; margin-bottom:10px;">
@@ -365,7 +338,6 @@
           </div>
         </div>
       </div>
-
       <!-- APP 2: SOUNDBOARD -->
       <div id="tab-sounds" class="ios-app-view gtag-hidden">
         <div style="font-size:8px; margin-bottom:10px; color:#ffaa00;">MONKE SOUNDBOARD // ELEMENT VIP SOUNDS PLAY GLOBALLY!</div>
@@ -381,6 +353,7 @@
           <button class="gtag-btn" onclick="playMonkeSound('shinyrock')">[★] SHINY ROCK CHIME</button>
         </div>
       </div>
+
       <!-- APP 3: STANDARD MODS -->
       <div id="tab-mods" class="ios-app-view gtag-hidden">
         <div style="display:flex; justify-content:space-between; align-items:center; font-size:8px; margin-bottom:8px;">
@@ -451,15 +424,106 @@
           </div>
         </div>
       </div>
-
       <!-- APP 5: BANANA SHOP & PREMIUM DISPLAYNAMES -->
       <div id="tab-shop" class="ios-app-view gtag-hidden">
         <div id="banana-shop-container"></div>
       </div>
+
+      <!-- APP 6: HUD STUDIO (DRAG-AND-DROP BLOCKS & VARIABLES BUILDER) -->
+      <div id="tab-hudstudio" class="ios-app-view gtag-hidden">
+        <div class="hudstudio-topbar">
+          <input id="hudstudio-menu-name" type="text" maxlength="22" value="MY CUSTOM HUD" placeholder="MENU TITLE" />
+          <input id="hudstudio-accent-color" type="color" value="#4cc9f0" title="Menu Accent Color" />
+          <button id="hudstudio-live-toggle" class="gtag-btn active" onclick="toggleHudStudioLiveMenu()">HUD: ON</button>
+          <button class="gtag-btn" onclick="downloadHudStudioMenu()">DOWNLOAD</button>
+          <button class="gtag-btn vip-tab-btn" onclick="shareHudStudioMenuToChat()">SHARE</button>
+        </div>
+
+        <div class="hudstudio-workspace">
+          <!-- LEFT: DRAGGABLE BLOCK PALETTE -->
+          <div class="hudstudio-col">
+            <div class="hudstudio-col-head">BLOCKS (DRAG)</div>
+            <div class="hudstudio-palette">
+              <div class="hs-palette-block" draggable="true" data-block-type="toggle" onclick="addHudStudioBlock('toggle')">+ TOGGLE SWITCH</div>
+              <div class="hs-palette-block" draggable="true" data-block-type="button" onclick="addHudStudioBlock('button')">+ ACTION BUTTON</div>
+              <div class="hs-palette-block" draggable="true" data-block-type="slider" onclick="addHudStudioBlock('slider')">+ VALUE SLIDER</div>
+              <div class="hs-palette-block" draggable="true" data-block-type="var_text" onclick="addHudStudioBlock('var_text')">+ VAR READOUT</div>
+              <div class="hs-palette-block" draggable="true" data-block-type="stat_bn" onclick="addHudStudioBlock('stat_bn')">+ BANANA COUNTER</div>
+              <div class="hs-palette-block" draggable="true" data-block-type="stat_clock" onclick="addHudStudioBlock('stat_clock')">+ LIVE CLOCK</div>
+            </div>
+
+            <div class="hudstudio-col-head" style="margin-top:8px;">VARIABLES</div>
+            <div class="hs-var-creator">
+              <input id="hs-new-var-name" type="text" maxlength="12" placeholder="varName" />
+              <input id="hs-new-var-val" type="text" maxlength="16" placeholder="0" />
+              <button class="gtag-btn" style="padding:4px 6px; font-size:7px;" onclick="createHudStudioVariable()">+</button>
+            </div>
+            <div id="hudstudio-var-list" class="hs-var-list"></div>
+          </div>
+
+          <!-- CENTER: DROP CANVAS -->
+          <div class="hudstudio-col">
+            <div class="hudstudio-col-head">
+              <span>MENU CANVAS</span>
+              <button class="gtag-btn modfeat-tab-btn" style="padding:2px 5px; font-size:6.5px;" onclick="clearHudStudioCanvas()">CLEAR</button>
+            </div>
+            <div id="hudstudio-drop-canvas" class="hudstudio-canvas"></div>
+          </div>
+
+          <!-- RIGHT: SELECTED BLOCK INSPECTOR -->
+          <div class="hudstudio-col">
+            <div class="hudstudio-col-head">BLOCK PROPS</div>
+            <div id="hudstudio-prop-inspector" class="hs-inspector">
+              <div style="font-size:6.5px; color:#88a8b8; line-height:1.5;">
+                DRAG OR CLICK A BLOCK ON THE LEFT, THEN CLICK IT IN THE CANVAS TO EDIT ITS VARIABLE &amp; ACTION.
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- APP 7: MONKE INJECTOR (.ZIP MOD PACKAGES + .JS/.JSON) -->
+      <div id="tab-injector" class="ios-app-view gtag-hidden">
+        <div style="display:flex; justify-content:space-between; align-items:center; font-size:8px; color:#00ff88; margin-bottom:8px;">
+          <span>MONKE INJECTOR // .ZIP MOD PACKAGES</span>
+          <span id="injector-status-pill" style="font-size:7px; color:#00ff88;">0 ACTIVE / 0 LOADED</span>
+        </div>
+
+        <input id="injector-file-input" type="file" accept=".zip,.js,.json" multiple class="gtag-hidden" />
+
+        <div id="injector-dropzone" class="injector-dropzone" onclick="document.getElementById('injector-file-input').click()">
+          <div style="font-size:8px; color:#00ff88; margin-bottom:5px;">[ + UPLOAD .ZIP MOD PACKAGE (index.html + ASSETS) ]</div>
+          <div style="font-size:6.5px; color:#9cffc9;">DRAG &amp; DROP OR CLICK TO SELECT A .ZIP WITH index.html + OPTIONAL FILES</div>
+        </div>
+
+        <div style="display:flex; gap:6px; margin-bottom:8px;">
+          <button class="gtag-btn" style="flex:1; border-color:#00ff88; color:#00ff88; font-size:7px;" onclick="document.getElementById('injector-file-input').click()">BROWSE .ZIP</button>
+          <button class="gtag-btn" style="font-size:7px;" onclick="downloadSampleModTemplate()">.ZIP TEMPLATE</button>
+          <button class="gtag-btn modfeat-tab-btn" style="font-size:7px;" onclick="ejectAllCustomMods()">EJECT ALL</button>
+        </div>
+
+        <div id="injector-mod-list" class="injector-mod-list"></div>
+
+        <div id="injector-console-log" class="injector-console">
+          <div>&gt; MONKE INJECTOR v2.5 READY — UPLOAD A .ZIP CONTAINING index.html + OPTIONAL FILES</div>
+        </div>
+      </div>
+      <!-- APP 8: MOD FEATURES (TEMP BAN, MOD FLARE & BANANA OVERRIDE) -->
+      <div id="tab-modfeatures" class="ios-app-view gtag-hidden">
+        <div id="modfeatures-locked-view" class="gtag-panel-box" style="border-color:#ff4444; text-align:center; padding:16px;">
+          <div style="font-size:9px; color:#ff4444; margin-bottom:10px;">MODERATOR FEATURES // ACCESS REQUIRED</div>
+          <div id="modfeatures-code-error" style="font-size:7px; color:#ff4444; margin-bottom:8px;"></div>
+          <div class="gtag-input-row" style="margin-bottom:10px;">
+            <span style="color:#ff4444; font-size:8px;">CODE:</span>
+            <input id="modfeatures-code-input" type="password" placeholder="ENTER MODERATOR CODE..." />
+            <button type="button" class="gtag-btn modfeat-tab-btn" onclick="unlockModFeatures()">UNLOCK</button>
+          </div>
+        </div>
+
         <div id="modfeatures-unlocked-view" class="gtag-hidden">
           <div style="display:flex; justify-content:space-between; align-items:center; font-size:8px; color:#ff4444; margin-bottom:8px;">
             <span id="modfeatures-selected-label">TARGET: ALL</span>
-            <button class="gtag-btn modfeat-tab-btn" style="font-size:7px;" onclick="triggerTempUnban()">LIFT TEMP BAN</button>
+            <button type="button" class="gtag-btn modfeat-tab-btn" style="font-size:7px;" onclick="triggerTempUnban()">LIFT TEMP BAN</button>
           </div>
           <div class="gtag-chat-layout" style="height:225px;">
             <div class="gtag-room-sidebar" style="border-color:#551a1a;">
@@ -504,22 +568,21 @@
         <div class="gtag-panel-box">
           <div class="gtag-setting-row">
             <span>SIGNED IN AS: <span id="settings-account-label" style="color:#ffaa00;">SIGNED OUT</span></span>
-            <button class="gtag-btn modfeat-tab-btn" onclick="logoutMatrixSession()">SIGN OUT</button>
+            <button type="button" class="gtag-btn modfeat-tab-btn" onclick="logoutMatrixSession()">SIGN OUT</button>
           </div>
-          <div class="gtag-setting-row"><span>TOGGLE GORILLA OS</span><button id="bind-btn-toggle" class="gtag-btn" onclick="startRebind('toggle')">[TAB]</button></div>
-          <div class="gtag-setting-row"><span>QUICK OPEN CHAT</span><button id="bind-btn-chat" class="gtag-btn" onclick="startRebind('chat')">[T]</button></div>
-          <div class="gtag-setting-row"><span>QUICK SOUNDBOARD</span><button id="bind-btn-sounds" class="gtag-btn" onclick="startRebind('sounds')">[B]</button></div>
+          <div class="gtag-setting-row"><span>TOGGLE GORILLA OS</span><button type="button" id="bind-btn-toggle" class="gtag-btn" onclick="startRebind('toggle')">[TAB]</button></div>
+          <div class="gtag-setting-row"><span>QUICK OPEN CHAT</span><button type="button" id="bind-btn-chat" class="gtag-btn" onclick="startRebind('chat')">[T]</button></div>
+          <div class="gtag-setting-row"><span>QUICK SOUNDBOARD</span><button type="button" id="bind-btn-sounds" class="gtag-btn" onclick="startRebind('sounds')">[B]</button></div>
           <div class="gtag-setting-row">
             <span>ON-SCREEN HUD MODULES</span>
             <div style="display:flex; gap:6px;">
-              <button id="btn-edit-hud" class="gtag-btn" onclick="toggleHudEditMode()">MOVE HUD MODULES</button>
-              <button class="gtag-btn" onclick="resetHudPositions()">RESET POS</button>
+              <button type="button" id="btn-edit-hud" class="gtag-btn" onclick="toggleHudEditMode()">MOVE HUD MODULES</button>
+              <button type="button" class="gtag-btn" onclick="resetHudPositions()">RESET POS</button>
             </div>
           </div>
         </div>
-        <button class="gtag-btn" style="font-size:7px;" onclick="resetKeybinds()">RESET DEFAULT KEYBINDS</button>
+        <button type="button" class="gtag-btn" style="font-size:7px;" onclick="resetKeybinds()">RESET DEFAULT KEYBINDS</button>
       </div>
-
       <!-- APP 10: ABOUT -->
       <div id="tab-about" class="ios-app-view gtag-hidden">
         <div style="font-size:8px; margin-bottom:10px; color:#ffaa00;">SYSTEM INFORMATION // GORILLA OS 2.5</div>
@@ -535,11 +598,13 @@
         </div>
       </div>
 
+      <!-- iOS HOME INDICATOR BAR -->
       <div class="ios-home-indicator-wrap" onclick="openGorillaApp('home')" title="Return to Home Screen">
         <div class="ios-home-indicator"></div>
       </div>
     </div>
   </div>
+
   <!-- iOS APP ROUTER & STATUS CLOCK BRIDGE -->
   <script>
     (function initGorillaOSRouter() {
@@ -607,7 +672,6 @@
           window.renderInjectorModList?.();
         }
       };
-
       window.triggerManualCloudSync = async function () {
         window.playTerminalSfx?.("click");
         if (window.GorillaStorage?.syncNow) {
@@ -640,11 +704,12 @@
   </script>
 
   <script src="https://cloudflare.com"></script>
-  <script src="soundboard.js?v=28"></script>
-  <script src="ui-keybinds.js?v=28"></script>
-  <script src="storage.js?v=28"></script>
-  <script src="chat.js?v=28"></script>
-  <script src="banana-shop.js?v=28"></script>
+  <script src="soundboard.js?v=29"></script>
+  <script src="ui-keybinds.js?v=29"></script>
+  <script src="storage.js?v=29"></script>
+  <script src="chat.js?v=29"></script>
+  <script src="banana-shop.js?v=29"></script>
+
   <!-- PARALLEL & CACHED UNITY BOOT LOADER -->
   <script>
     (async function bootGorillaTagUnity() {
