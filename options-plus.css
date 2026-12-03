@@ -1,4 +1,5 @@
 #options-plus-panel {
+  display: block;
   position: fixed;
   top: 110px;
   left: 14px;
@@ -13,9 +14,9 @@
   z-index: 9998;
 }
 
-#options-plus-panel.hidden,
-#options-plus-panel .tab-content.hidden,
-#shift-lock-pill.hidden {
+#options-plus-panel.op-hidden,
+#options-plus-panel .tab-content.op-hidden,
+#shift-lock-pill.op-hidden {
   display: none !important;
 }
 
