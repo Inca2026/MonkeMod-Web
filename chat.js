@@ -38,6 +38,7 @@
 
   const onlinePlayers = new Map();
   const roomSeenEventIds = new Map();
+  const customEmojiMap = new Map(); // name -> "emoji/file.png"
 
   window.isMatrixConnected = false;
 
@@ -71,6 +72,78 @@
 
     return tokenConfig;
   };
+  window.loadGorillaEmojis = async function () {
+    try {
+      const res = await fetch(`./emoji/emojis.json?t=${Date.now()}`, { cache: "no-store" });
+      if (!res.ok) return;
+      const list = await res.json();
+      if (!Array.isArray(list)) return;
+
+      customEmojiMap.clear();
+      list.forEach((item) => {
+        const cleanName = String(item?.name || "").toLowerCase().replace(/[^a-z0-9_-]/g, "");
+        const cleanFile = String(item?.file || "").replace(/[^a-zA-Z0-9._-]/g, "");
+        if (cleanName && cleanFile) {
+          customEmojiMap.set(cleanName, `emoji/${cleanFile}`);
+        }
+      });
+      renderChatEmojiPicker();
+    } catch (_) {}
+  };
+
+  function renderChatEmojiPicker() {
+    const picker = document.getElementById("chat-emoji-picker");
+    if (!picker) return;
+    picker.innerHTML = "";
+
+    if (customEmojiMap.size === 0) {
+      picker.innerHTML = `<span style="font-size:6.5px; color:#6b8e6b;">NO EMOJIS IN emoji/emojis.json</span>`;
+      return;
+    }
+
+    customEmojiMap.forEach((src, name) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "chat-emoji-pick-btn";
+      btn.title = `:${name}:`;
+      btn.innerHTML = `<img src="${src}" class="chat-custom-emoji" alt=":${name}:" /><span>:${name}:</span>`;
+      btn.onclick = () => {
+        const input = document.getElementById("chat-input");
+        if (input && !input.disabled) {
+          input.value = `${input.value}${input.value && !input.value.endsWith(" ") ? " " : ""}:${name}: `;
+          input.focus();
+        }
+      };
+      picker.appendChild(btn);
+    });
+  }
+
+  window.toggleChatEmojiPicker = function () {
+    const picker = document.getElementById("chat-emoji-picker");
+    if (!picker) return;
+    picker.classList.toggle("gtag-hidden");
+    window.playTerminalSfx?.("click");
+  };
+
+  function buildMessageFragmentWithEmojis(text) {
+    const frag = document.createDocumentFragment();
+    const parts = String(text || "").split(/(:[a-zA-Z0-9_-]+:)/g);
+    parts.forEach((part) => {
+      const match = part.match(/^:([a-zA-Z0-9_-]+):$/);
+      const src = match ? customEmojiMap.get(match[1].toLowerCase()) : null;
+      if (src) {
+        const img = document.createElement("img");
+        img.src = src;
+        img.alt = part;
+        img.title = part;
+        img.className = "chat-custom-emoji";
+        frag.appendChild(img);
+      } else if (part) {
+        frag.appendChild(document.createTextNode(part));
+      }
+    });
+    return frag;
+  }
   window.getAccountUsername = function () {
     if (isNormalAccount && accountUsername) return accountUsername;
     if (activeUserId) return activeUserId.replace(/^@/, "").split(":")[0];
@@ -208,14 +281,17 @@
   function updateChatInputLockState() {
     const input = document.getElementById("chat-input");
     const sendBtn = document.getElementById("chat-send-btn");
+    const emojiBtn = document.getElementById("chat-emoji-btn");
     const activeRoom = joinedRooms.find((r) => r.id === currentRoomId);
     const locked = Boolean(activeRoom?.readOnly && !modFeaturesUnlocked);
 
     if (input) {
       input.disabled = locked;
-      input.placeholder = locked ? "READ-ONLY // MODS ONLY IN #RULES" : "TYPE MESSAGE...";
+      input.placeholder = locked ? "READ-ONLY // MODS ONLY IN #RULES" : "TYPE MESSAGE OR :EMOJI:...";
     }
     if (sendBtn) sendBtn.disabled = locked;
+    if (emojiBtn) emojiBtn.disabled = locked;
+    if (locked) document.getElementById("chat-emoji-picker")?.classList.add("gtag-hidden");
   }
   async function loadRoomHistory(roomId, limit = 100) {
     if (!activeToken || !roomId) return;
@@ -303,7 +379,7 @@
     }
 
     const msgSpan = document.createElement("span");
-    msgSpan.textContent = text;
+    msgSpan.appendChild(buildMessageFragmentWithEmojis(text));
 
     line.appendChild(timeSpan);
     line.appendChild(userSpan);
@@ -933,7 +1009,6 @@
       setLoginError("NETWORK ERROR CONNECTING TO MATRIX.");
     }
   };
-
   window.logoutMatrixSession = async function (reason = "") {
     isSyncRunning = false;
     syncAbortCtrl?.abort();
@@ -982,6 +1057,7 @@
     window.toggleOverlay?.(true, "chat");
     window.triggerModToast?.("SIGNED OUT", reason || "DEVICE REMOVED & SIGNED OUT.");
   };
+
   window.sendStumpChatInput = async function () {
     const activeRoom = joinedRooms.find((r) => r.id === currentRoomId);
     if (activeRoom?.readOnly && !modFeaturesUnlocked) {
@@ -994,6 +1070,7 @@
     const raw = (input?.value || "").trim();
     if (!raw || !currentRoomId || !activeToken) return;
     input.value = "";
+    document.getElementById("chat-emoji-picker")?.classList.add("gtag-hidden");
 
     const prefixTag = window.getBananaChatTags?.() || "";
     const formattedMsg = prefixTag ? `${prefixTag} ${raw}` : raw;
@@ -1006,7 +1083,6 @@
 
     await sendRoomText(currentRoomId, outbound);
   };
-
   window.sendSharedHudMenuPacket = async function (hudTitle, encodedPayload) {
     const targetRoom = currentRoomId || generalRoomId;
     if (!activeToken || !targetRoom || !encodedPayload) return false;
@@ -1071,6 +1147,7 @@
     window.renderModFeaturesTargetList();
     window.playTerminalSfx?.("open");
   };
+
   window.renderModFeaturesTargetList = function () {
     const list = document.getElementById("modfeatures-target-list");
     const label = document.getElementById("modfeatures-selected-label");
@@ -1090,7 +1167,6 @@
       list.appendChild(btn);
     });
   };
-
   window.triggerTempBan = async function () {
     if (!modFeaturesUnlocked || !relayRoomId) return;
     const rawAmt = document.getElementById("mod-ban-amount")?.value ?? "10";
@@ -1145,6 +1221,7 @@
   document.addEventListener("DOMContentLoaded", async () => {
     startTempBanWatchdog();
     await window.loadGorillaTokens();
+    await window.loadGorillaEmojis();
 
     document.getElementById("normal-login-btn")?.addEventListener("click", () => window.loginNormalAccount());
     document.getElementById("normal-register-btn")?.addEventListener("click", () => window.registerNormalAccount());
