@@ -1,4 +1,5 @@
 [
   { "id": "general", "name": "#GENERAL", "alias": "#stump-network-general:matrix.org", "modOnly": false },
-  { "id": "updates", "name": "#UPDATES", "alias": "#stump-network-rules:matrix.org", "modOnly": true }
+  { "id": "rules", "name": "#RULES", "alias": "#stump-network-rules:matrix.org", "modOnly": true }
+  { "id": "updates", "name": "#UPDATES", "alias": "#stump-network-updates:matrix.org", "modOnly": true }
 ]
