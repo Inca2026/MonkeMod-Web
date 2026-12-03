@@ -87,7 +87,6 @@
     } catch (_) {}
     return JSON.parse(JSON.stringify(DEFAULT_STUDIO_PROJECT));
   }
-
   function saveStudioProject() {
     localStorage.setItem("gtag_hud_studio", JSON.stringify(studioProject));
     renderLiveCustomHud();
@@ -137,31 +136,13 @@
           actionTarget: "fov"
         };
       case "var_text":
-        return {
-          id,
-          type: "var_text",
-          label: "VAR VALUE",
-          varName: firstVar
-        };
+        return { id, type: "var_text", label: "VAR VALUE", varName: firstVar };
       case "stat_bn":
-        return {
-          id,
-          type: "stat_bn",
-          label: "BANANA BALANCE"
-        };
+        return { id, type: "stat_bn", label: "BANANA BALANCE" };
       case "stat_clock":
-        return {
-          id,
-          type: "stat_clock",
-          label: "LOCAL TIME"
-        };
+        return { id, type: "stat_clock", label: "LOCAL TIME" };
       default:
-        return {
-          id,
-          type: "var_text",
-          label: "BLOCK",
-          varName: firstVar
-        };
+        return { id, type: "var_text", label: "BLOCK", varName: firstVar };
     }
   }
 
@@ -184,7 +165,6 @@
     }
     return blockEls.length;
   }
-
   function executeCustomBlockAction(block, overrideValue = null) {
     if (!block) return;
 
@@ -239,7 +219,6 @@
       }
     }
   }
-
   // === LIVE FLOATING CUSTOM HUD RENDERER ===
   function renderLiveCustomHud() {
     const layer = document.getElementById("gtag-custom-hud-layer");
@@ -369,7 +348,6 @@
     card.appendChild(body);
   }
 
-  // === HUD STUDIO WORKSPACE UI RENDERERS ===
   function renderStudioVariables() {
     const listEl = document.getElementById("hudstudio-var-list");
     if (!listEl) return;
@@ -398,7 +376,6 @@
       listEl.appendChild(chip);
     });
   }
-
   function renderStudioCanvas() {
     const canvasEl = document.getElementById("hudstudio-drop-canvas");
     if (!canvasEl) return;
@@ -469,7 +446,6 @@
       canvasEl.appendChild(item);
     });
   }
-
   function renderStudioInspector() {
     const panel = document.getElementById("hudstudio-prop-inspector");
     if (!panel) return;
@@ -573,7 +549,6 @@
       saveStudioProject();
     });
   }
-
   window.renderHudStudioWorkspace = function () {
     studioProject = loadStudioProject();
     if (!studioProject.blocks.some((b) => b.id === selectedBlockId)) {
@@ -669,7 +644,6 @@
     window.playTerminalSfx?.("open");
     window.triggerModToast?.("HUD DOWNLOADED", `SAVED ${slug}.hud.json!`);
   };
-
   window.shareHudStudioMenuToChat = async function () {
     const compact = {
       title: studioProject.title,
@@ -729,7 +703,6 @@
 
   function bindHudStudioDragAndInputs() {
     const studioRoot = document.getElementById("tab-hudstudio");
-    // Block native OS drag-and-drop so the browser never shows the "No" (no-drop) badge
     studioRoot?.addEventListener("dragstart", (e) => {
       e.preventDefault();
     });
@@ -784,7 +757,6 @@
         }
       }
     });
-
     window.addEventListener("mouseup", (e) => {
       if (!pendingDrag) return;
       const drag = pendingDrag;
@@ -867,7 +839,6 @@
 
     if (typeof syncModUI === "function") syncModUI();
   }
-
   window.startRebind = function (action) {
     listeningForBind = action;
     if (typeof playTerminalSfx === "function") playTerminalSfx("click");
@@ -1035,7 +1006,6 @@
       if (unityCanvas?.requestPointerLock) unityCanvas.requestPointerLock();
     }
   };
-
   window.addEventListener("keydown", (e) => {
     if (listeningForBind) {
       e.preventDefault();
@@ -1084,6 +1054,18 @@
           window.sendVipBroadcastFlare?.();
           return;
         }
+        if (activeId === "mod-flare-input") {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          window.sendModBroadcastFlare?.();
+          return;
+        }
+        if (activeId === "mod-ban-reason" || activeId === "mod-ban-mins") {
+          e.preventDefault();
+          e.stopImmediatePropagation();
+          window.triggerTempBan?.();
+          return;
+        }
         if (activeId === "modfeatures-code-input") {
           e.preventDefault();
           e.stopImmediatePropagation();
@@ -1102,11 +1084,7 @@
           window.loginNormalAccount?.();
           return;
         }
-        if (
-          activeId === "normal-reg-user" ||
-          activeId === "normal-reg-pass" ||
-          activeId === "normal-reg-confirm"
-        ) {
+        if (activeId === "normal-reg-user" || activeId === "normal-reg-pass" || activeId === "normal-reg-confirm") {
           e.preventDefault();
           e.stopImmediatePropagation();
           window.registerNormalAccount?.();
@@ -1123,15 +1101,8 @@
       e.stopImmediatePropagation();
       if (!document.getElementById("tab-sounds")?.classList.contains("gtag-hidden")) {
         const soundMap = {
-          "1": "tag",
-          "2": "roundstart",
-          "3": "monke",
-          "4": "lava",
-          "5": "computer",
-          "6": "win",
-          "7": "banshee",
-          "8": "airhorn",
-          "9": "shinyrock"
+          "1": "tag", "2": "roundstart", "3": "monke", "4": "lava",
+          "5": "computer", "6": "win", "7": "banshee", "8": "airhorn", "9": "shinyrock"
         };
         if (soundMap[e.key] && typeof playMonkeSound === "function") {
           e.preventDefault();
