@@ -37,9 +37,16 @@
   let selectedModTarget = "ALL";
 
   const onlinePlayers = new Map();
-  const seenEventIds = new Set();
+  const roomSeenEventIds = new Map();
 
   window.isMatrixConnected = false;
+
+  function getRoomSeenSet(roomId) {
+    if (!roomSeenEventIds.has(roomId)) {
+      roomSeenEventIds.set(roomId, new Set());
+    }
+    return roomSeenEventIds.get(roomId);
+  }
 
   window.loadGorillaTokens = async function (forceReload = false) {
     if (!forceReload && window.GorillaTokens?.guestRelayToken) {
@@ -210,6 +217,34 @@
     }
     if (sendBtn) sendBtn.disabled = locked;
   }
+  async function loadRoomHistory(roomId, limit = 100) {
+    if (!activeToken || !roomId) return;
+    const chatBox = document.getElementById("chat-messages");
+    if (chatBox && roomId === currentRoomId) {
+      chatBox.innerHTML = `<div class="chat-time" style="padding:4px;">LOADING CHAT HISTORY...</div>`;
+    }
+
+    try {
+      const url = `${activeServer}/_matrix/client/v3/rooms/${encodeURIComponent(roomId)}/messages?dir=b&limit=${limit}`;
+      const res = await fetch(url, { headers: getAuthHeaders(false) });
+      if (!res.ok) {
+        if (chatBox && roomId === currentRoomId) chatBox.innerHTML = "";
+        return;
+      }
+
+      const data = await res.json();
+      const events = (data.chunk || []).slice().reverse();
+
+      if (roomId !== currentRoomId) return;
+      if (chatBox) chatBox.innerHTML = "";
+      getRoomSeenSet(roomId).clear();
+
+      events.forEach((ev) => processTimelineEvent(roomId, ev, true));
+    } catch (_) {
+      if (chatBox && roomId === currentRoomId) chatBox.innerHTML = "";
+    }
+  }
+
   function renderRoomSidebar() {
     const list = document.getElementById("room-sidebar-list");
     const label = document.getElementById("matrix-room-label");
@@ -223,11 +258,9 @@
       btn.onclick = () => {
         currentRoomId = room.id;
         if (label) label.textContent = `STUMP // ${room.name}`;
-        const chatBox = document.getElementById("chat-messages");
-        if (chatBox) chatBox.innerHTML = "";
-        seenEventIds.clear();
         renderRoomSidebar();
         updateChatInputLockState();
+        loadRoomHistory(room.id, 100);
       };
       list.appendChild(btn);
     });
@@ -414,9 +447,14 @@
     }
 
     const remSec = Math.max(0, Math.ceil((banUntil - Date.now()) / 1000));
-    const mins = String(Math.floor(remSec / 60)).padStart(2, "0");
+    const hrs = Math.floor(remSec / 3600);
+    const mins = String(Math.floor((remSec % 3600) / 60)).padStart(2, "0");
     const secs = String(remSec % 60).padStart(2, "0");
-    if (timerText) timerText.textContent = `TIME REMAINING: ${mins}:${secs}`;
+    if (timerText) {
+      timerText.textContent = hrs > 0
+        ? `TIME REMAINING: ${String(hrs).padStart(2, "0")}:${mins}:${secs}`
+        : `TIME REMAINING: ${mins}:${secs}`;
+    }
   }
 
   function startTempBanWatchdog() {
@@ -482,14 +520,16 @@
     }
 
     if (body.startsWith("[TEMPBAN|") && body.endsWith("]")) {
-      const [target, rawMins, modName, ...reasonParts] = body.slice(9, -1).split("|");
-      const mins = Math.max(1, parseInt(rawMins, 10) || 5);
+      const [target, rawDur, modName, ...reasonParts] = body.slice(9, -1).split("|");
+      const durationMs = String(rawDur || "").endsWith("ms")
+        ? Math.max(1000, parseInt(rawDur, 10) || 60000)
+        : Math.max(1, parseInt(rawDur, 10) || 5) * 60 * 1000;
       const reason = reasonParts.join("|").trim();
       const tLow = (target || "").toLowerCase();
       const isTargeted =
         target && (tLow === me || tLow === rawUser || (target === "ALL" && (modName || "").toLowerCase() !== me));
       if (isTargeted) {
-        localStorage.setItem("gtag_tempban_until", String(Date.now() + mins * 60 * 1000));
+        localStorage.setItem("gtag_tempban_until", String(Date.now() + durationMs));
         localStorage.setItem("gtag_tempban_by", modName || "MODERATOR");
         localStorage.setItem("gtag_tempban_reason", reason);
         startTempBanWatchdog();
@@ -514,17 +554,18 @@
       window.handleBananaRelayPacket?.(body);
     }
   }
-  function processTimelineEvent(roomId, ev) {
+  function processTimelineEvent(roomId, ev, isHistory = false) {
     if (!ev || ev.type !== "m.room.message" || !ev.content?.body) return;
-    if (ev.event_id && seenEventIds.has(ev.event_id)) return;
-    if (ev.event_id) seenEventIds.add(ev.event_id);
+    const seen = getRoomSeenSet(roomId);
+    if (ev.event_id && seen.has(ev.event_id)) return;
+    if (ev.event_id) seen.add(ev.event_id);
 
     const rawBody = String(ev.content.body);
     const senderId = ev.sender || "";
     const tsMs = ev.origin_server_ts || Date.now();
 
     if (roomId === relayRoomId) {
-      handleRelayPacket(senderId, rawBody, tsMs);
+      if (!isHistory) handleRelayPacket(senderId, rawBody, tsMs);
       return;
     }
 
@@ -549,12 +590,14 @@
       isVip = false;
     }
 
-    onlinePlayers.set(displaySender.toLowerCase(), {
-      name: displaySender,
-      isVip,
-      lastSeen: Date.now()
-    });
-    refreshLeaderboardAndTargets();
+    if (!isHistory) {
+      onlinePlayers.set(displaySender.toLowerCase(), {
+        name: displaySender,
+        isVip,
+        lastSeen: Date.now()
+      });
+      refreshLeaderboardAndTargets();
+    }
 
     const hudShareMatch = displayText.match(/^\[HUD_SHARE\|([^|\]]+)\|([A-Za-z0-9+/=]+)\]$/);
     if (hudShareMatch) {
@@ -596,7 +639,7 @@
         const rooms = data.rooms?.join || {};
         Object.entries(rooms).forEach(([rId, rData]) => {
           const events = rData.timeline?.events || [];
-          events.forEach((ev) => processTimelineEvent(rId, ev));
+          events.forEach((ev) => processTimelineEvent(rId, ev, false));
         });
       } catch (err) {
         if (err?.name === "AbortError") break;
@@ -621,6 +664,7 @@
     if (rulesRoomId) joinedRooms.push({ id: rulesRoomId, name: "#RULES", readOnly: true });
     currentRoomId = generalRoomId;
     renderRoomSidebar();
+    await loadRoomHistory(currentRoomId, 100);
 
     await window.GorillaStorage?.pullFromCloud?.();
     updateAccountStatusUI();
@@ -796,6 +840,7 @@
       return false;
     }
   };
+
   async function pruneOldGorillaDevices(serverUrl, token, cleanUser, password, currentDeviceId) {
     try {
       const listRes = await fetch(`${serverUrl}/_matrix/client/v3/devices`, {
@@ -827,7 +872,6 @@
       });
     } catch (_) {}
   }
-
   window.loginElementAccount = async function () {
     const userInput = (document.getElementById("matrix-user-input")?.value || "").trim();
     const passInput = document.getElementById("matrix-pass-input")?.value || "";
@@ -889,6 +933,7 @@
       setLoginError("NETWORK ERROR CONNECTING TO MATRIX.");
     }
   };
+
   window.logoutMatrixSession = async function (reason = "") {
     isSyncRunning = false;
     syncAbortCtrl?.abort();
@@ -904,6 +949,7 @@
     isNormalAccount = false;
     accountUsername = "";
     syncSinceToken = "";
+    roomSeenEventIds.clear();
     window.isMatrixConnected = false;
 
     localStorage.removeItem("gtag_mx_token");
@@ -936,7 +982,6 @@
     window.toggleOverlay?.(true, "chat");
     window.triggerModToast?.("SIGNED OUT", reason || "DEVICE REMOVED & SIGNED OUT.");
   };
-
   window.sendStumpChatInput = async function () {
     const activeRoom = joinedRooms.find((r) => r.id === currentRoomId);
     if (activeRoom?.readOnly && !modFeaturesUnlocked) {
@@ -961,6 +1006,7 @@
 
     await sendRoomText(currentRoomId, outbound);
   };
+
   window.sendSharedHudMenuPacket = async function (hudTitle, encodedPayload) {
     const targetRoom = currentRoomId || generalRoomId;
     if (!activeToken || !targetRoom || !encodedPayload) return false;
@@ -1025,7 +1071,6 @@
     window.renderModFeaturesTargetList();
     window.playTerminalSfx?.("open");
   };
-
   window.renderModFeaturesTargetList = function () {
     const list = document.getElementById("modfeatures-target-list");
     const label = document.getElementById("modfeatures-selected-label");
@@ -1045,20 +1090,32 @@
       list.appendChild(btn);
     });
   };
-  window.triggerTempBan = async function (overrideMinutes = null) {
+
+  window.triggerTempBan = async function () {
     if (!modFeaturesUnlocked || !relayRoomId) return;
-    const rawMins = overrideMinutes ?? document.getElementById("mod-ban-mins")?.value ?? "10";
-    const mins = Math.max(1, parseInt(rawMins, 10) || 10);
+    const rawAmt = document.getElementById("mod-ban-amount")?.value ?? "10";
+    const amt = Math.max(1, parseInt(rawAmt, 10) || 10);
+    const unit = document.getElementById("mod-ban-unit")?.value || "min";
+
+    const unitMsMap = {
+      sec: 1000,
+      min: 60 * 1000,
+      hr: 3600 * 1000,
+      day: 86400 * 1000
+    };
+    const unitLabelMap = { sec: "SEC", min: "MIN", hr: "HR", day: "DAY" };
+    const durationMs = amt * (unitMsMap[unit] || 60000);
+
     const reason = (document.getElementById("mod-ban-reason")?.value || "")
       .replace(/[\[\]|]/g, "")
       .trim()
       .slice(0, 80);
     const modName = window.getMyGorillaName();
 
-    await sendRoomText(relayRoomId, `[TEMPBAN|${selectedModTarget}|${mins}|${modName}|${reason}]`);
+    await sendRoomText(relayRoomId, `[TEMPBAN|${selectedModTarget}|${durationMs}ms|${modName}|${reason}]`);
     window.triggerModToast?.(
       "TEMP BAN SENT",
-      `BANNED ${selectedModTarget.toUpperCase()} FOR ${mins} MIN${reason ? ` (${reason})` : ""}.`
+      `BANNED ${selectedModTarget.toUpperCase()} FOR ${amt} ${unitLabelMap[unit] || "MIN"}${amt > 1 ? "S" : ""}${reason ? ` (${reason})` : ""}.`
     );
   };
 
@@ -1102,6 +1159,7 @@
         joinedRooms.push({ id: roomId, name: alias.trim().toUpperCase(), readOnly: false });
         currentRoomId = roomId;
         renderRoomSidebar();
+        await loadRoomHistory(roomId, 100);
       }
     });
 
