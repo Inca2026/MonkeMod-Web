@@ -3,17 +3,19 @@
   
   { "name": "festive-gorilla", "file": "festive-gorilla.png", "category": "Christmas", "shop": "10" },
 
+  { "name": "catgod", "file": "catgod.png", "category": "Suggested-Emojis", "shop": "10" },
+  
   { "name": "ferb-christmas", "file": "ferb-christmas.png", "category": "Christmas", "shop": "20" },
   
   { "name": "lava-monke", "file": "lavamonke.png", "category": "General", "shop": "no" },
   
-  { "name": "soldier-monke", "file": "soldier-monke.png", "category": "Ethen's-Emojis", "shop": "15" },
+  { "name": "soldier-monke", "file": "soldier-monke.png", "category": "Suggested-Emojis", "shop": "15" },
   
   { "name": "blue-monke-reaching", "file": "blue-monke-reaching.png", "category": "General", "shop": "no" },
   
   { "name": "wide-smile-monke", "file": "smiling-monke-looking-up.png", "category": "General", "shop": "no" },
   
-  { "name": "monke-with-gun", "file": "monke-with-gun.png", "category": "Tyler's-Emojis", "shop": "15" },
+  { "name": "monke-with-gun", "file": "monke-with-gun.png", "category": "Suggested-Emojis", "shop": "15" },
   
   { "name": "banana", "file": "banana.png", "category": "General", "shop": "no" }
 ]
