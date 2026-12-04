@@ -15,7 +15,6 @@
 
   // Isolated audio element & Web Audio static generator (unaffected by Unity gameVol mute)
   const streamAudio = new Audio();
-  streamAudio.crossOrigin = "anonymous";
   streamAudio.preload = "none";
 
   let staticCtx = null;
@@ -65,38 +64,50 @@
     const fmMatch = combined.match(/\b(8[89]\.\d|9\d\.\d|10[0-7]\.\d)\b/);
     if (fmMatch) return { band: "FM", freq: Number(parseFloat(fmMatch[1]).toFixed(1)) };
 
-    const amMatch = combined.match(/\b(5[4-9]0|[6-9]\d0|1[0-5]\d0|1600)\s*(?:am|khz|w[a-z]{2,3}|k[a-z]{2,3})\b/i);
-    if (amMatch) return { band: "AM", freq: Math.round(parseInt(amMatch[1], 10) / 10) * 10 };
-
+    const amMatch = combined.match(/\b(5[4-9]0|[6-9]\d0|1[0-5]\d0|1600)\b/);
+    if (amMatch && /\b(am|khz|news|talk|sports|wwva|wtam|wlw|kdka|wtvn|wkkx|wstv)\b/i.test(combined)) {
+      return { band: "AM", freq: Math.round(parseInt(amMatch[1], 10) / 10) * 10 };
+    }
     return null;
   }
 
   window.scanOhioAirwaves = async function () {
     const statusEl = document.getElementById("gr-api-status");
-    if (statusEl) statusEl.textContent = "SCANNING OHIO / US-EAST AIRWAVES...";
+    if (statusEl) statusEl.textContent = "SCANNING OH / WV / PA AIRWAVES...";
 
-    const endpoints = [
+    const mirrors = [
+      "https://radio-browser.info",
       "https://radio-browser.info",
       "https://radio-browser.info"
     ];
+    const queries = [
+      "/json/stations/search?countrycode=US&state=Ohio&hidebroken=true&order=votes&reverse=true&limit=50",
+      "/json/stations/search?countrycode=US&state=West%20Virginia&hidebroken=true&order=votes&reverse=true&limit=25",
+      "/json/stations/search?countrycode=US&state=Pennsylvania&hidebroken=true&order=votes&reverse=true&limit=35"
+    ];
 
     let rawList = [];
-    for (const url of endpoints) {
+    for (const host of mirrors) {
       try {
-        const res = await fetch(url, { headers: { Accept: "application/json" } });
-        if (res.ok) {
-          const data = await res.json();
-          if (Array.isArray(data) && data.length > 0) {
-            rawList = data;
-            break;
-          }
-        }
+        const results = await Promise.all(
+          queries.map((q) =>
+            fetch(`${host}${q}`, { headers: { Accept: "application/json" } })
+              .then((r) => (r.ok ? r.json() : []))
+              .catch(() => [])
+          )
+        );
+        rawList = results.flat();
+        if (rawList.length > 0) break;
       } catch (_) {}
     }
 
-    const valid = rawList.filter(
-      (s) => s?.url_resolved && /^https:\/\//i.test(s.url_resolved) && (!s.codec || /mp3|aac/i.test(s.codec))
-    );
+    const seenUrls = new Set();
+    const valid = rawList.filter((s) => {
+      const u = s?.url_resolved || "";
+      if (!/^https:\/\//i.test(u) || seenUrls.has(u)) return false;
+      seenUrls.add(u);
+      return !s.codec || /mp3|aac|ogg/i.test(s.codec);
+    });
 
     const fmStations = [];
     const amStations = [];
@@ -105,8 +116,9 @@
     const unmapped = [];
 
     valid.forEach((st) => {
-      const cleanName = String(st.name || "OHIO RADIO").replace(/\s+/g, " ").trim().slice(0, 30).toUpperCase();
-      const parsed = extractDialFrequency(cleanName, String(st.tags || ""));
+      const cleanName = String(st.name || "LOCAL RADIO").replace(/\s+/g, " ").trim().slice(0, 30).toUpperCase();
+      const tags = String(st.tags || "");
+      const parsed = extractDialFrequency(cleanName, tags);
       if (parsed?.band === "FM" && !usedFm.has(parsed.freq)) {
         usedFm.add(parsed.freq);
         fmStations.push({ freq: parsed.freq, name: cleanName, url: st.url_resolved });
@@ -114,20 +126,21 @@
         usedAm.add(parsed.freq);
         amStations.push({ freq: parsed.freq, name: cleanName, url: st.url_resolved });
       } else {
-        unmapped.push({ name: cleanName, url: st.url_resolved, isAm: /\b(am|news|talk|sports)\b/i.test(`${cleanName} ${st.tags || ""}`) });
+        const isAmStyle = /\b(am|news|talk|sports|public|country|classic|oldies)\b/i.test(`${cleanName} ${tags}`);
+        unmapped.push({ name: cleanName, url: st.url_resolved, isAm: isAmStyle });
       }
     });
 
-    let nextFm = 88.1;
-    let nextAm = 550;
+    let nextFm = 88.3;
+    let nextAm = 560;
     unmapped.forEach((item) => {
-      if (item.isAm && amStations.length < 14) {
-        while (usedAm.has(nextAm) && nextAm <= 1600) nextAm += 70;
+      if ((item.isAm || amStations.length < 8) && amStations.length < 16) {
+        while (usedAm.has(nextAm) && nextAm <= 1600) nextAm += 60;
         if (nextAm <= 1600) {
           usedAm.add(nextAm);
           amStations.push({ freq: nextAm, name: `${nextAm} AM ${item.name}`, url: item.url });
         }
-      } else if (fmStations.length < 22) {
+      } else if (fmStations.length < 24) {
         while (usedFm.has(Number(nextFm.toFixed(1))) && nextFm <= 107.9) nextFm += 0.8;
         if (nextFm <= 107.9) {
           const f = Number(nextFm.toFixed(1));
@@ -144,7 +157,7 @@
 
     if (statusEl) {
       statusEl.textContent = (fmStations.length + amStations.length) > 0
-        ? `OHIO / US-EAST LOCKED (${fmStations.length} FM / ${amStations.length} AM)`
+        ? `OH/WV/PA AIRWAVES (${fmStations.length} FM / ${amStations.length} AM)`
         : "NO SIGNAL — CLICK RESCAN";
     }
 
