@@ -172,6 +172,20 @@
             <span class="ios-app-label">SOUNDS</span>
           </button>
 
+          <button class="ios-app-tile" onclick="openGorillaApp('radio')">
+            <div class="ios-app-icon icon-radio">
+              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ff9f1c" stroke-width="2.2" stroke-linecap="square">
+                <rect x="3" y="7" width="18" height="13" rx="2" fill="rgba(255,159,28,0.18)" />
+                <line x1="6" y1="7" x2="17" y2="2" />
+                <circle cx="8.5" cy="14" r="2.5" />
+                <line x1="14" y1="12" x2="18" y2="12" />
+                <line x1="14" y1="15.5" x2="18" y2="15.5" />
+              </svg>
+            </div>
+            <span class="ios-app-label">RADIO</span>
+          </button>
+
+          
           <button class="ios-app-tile" onclick="openGorillaApp('mods')">
             <div class="ios-app-icon icon-mods">
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#70e000" stroke-width="2.2" stroke-linecap="square"><line x1="6" y1="4" x2="6" y2="20" /><line x1="12" y1="4" x2="12" y2="20" /><line x1="18" y1="4" x2="18" y2="20" /><rect x="4" y="7" width="4" height="3" fill="#70e000" /><rect x="10" y="13" width="4" height="3" fill="#70e000" /><rect x="16" y="9" width="4" height="3" fill="#70e000" /></svg>
@@ -614,7 +628,7 @@
   <!-- iOS APP ROUTER & BOOT MODE CONTROLLER -->
   <script>
     (function initGorillaOSRouter() {
-      const APP_TITLES = { chat: "MONKECORD", sounds: "SOUNDBOARD", mods: "VISUAL MODS", vip: "[★] VIP VAULT", shop: "BN SHOP & DISPLAYNAMES", hudstudio: "HUD STUDIO // BLOCKS & VARS", injector: "MONKE INJECTOR // UPLOADER", modfeatures: "MONKE MOD PORTAL", settings: "SETTINGS & FRIENDS", about: "ABOUT GORILLA OS" };
+      const APP_TITLES = { radio: "GORILLA RADIO // AM-FM", chat: "MONKECORD", sounds: "SOUNDBOARD", mods: "VISUAL MODS", vip: "[★] VIP VAULT", shop: "BN SHOP & DISPLAYNAMES", hudstudio: "HUD STUDIO // BLOCKS & VARS", injector: "MONKE INJECTOR // UPLOADER", modfeatures: "MONKE MOD PORTAL", settings: "SETTINGS & FRIENDS", about: "ABOUT GORILLA OS" };
       window.switchNormalAuthMode = function (mode) { const isReg = mode === "register"; document.getElementById("normal-signin-panel")?.classList.toggle("gtag-hidden", isReg); document.getElementById("normal-register-panel")?.classList.toggle("gtag-hidden", !isReg); document.getElementById("btn-auth-normal-login")?.classList.toggle("active", !isReg); document.getElementById("btn-auth-normal-register")?.classList.toggle("active", isReg); };
       window.switchModPortalSubtab = function (sub) { ["flares", "actions", "ban", "cctv"].forEach((name) => { const active = name === sub; document.getElementById(`mp-sub-${name}`)?.classList.toggle("gtag-hidden", !active); document.getElementById(`mp-tab-${name}`)?.classList.toggle("active", active); }); window.playTerminalSfx?.("tab"); };
       window.openGorillaApp = function (appName) {
@@ -631,6 +645,7 @@
         else if (target === "hudstudio") window.renderHudStudioWorkspace?.();
         else if (target === "injector") window.renderInjectorModList?.();
         else if (target === "settings") { window.renderFriendsList?.(); window.applyUiPrefs?.(); }
+        else if (target === "radio") window.initGorillaRadioUI?.();
       };
       window.triggerManualCloudSync = async function () { window.playTerminalSfx?.("click"); if (window.GorillaStorage?.syncNow) { const ok = await window.GorillaStorage.syncNow(); window.triggerModToast?.("CLOUD SYNC", ok ? "SAVE SYNCED TO SERVER." : "SIGN IN TO SYNC CLOUD SAVE."); } };
       function updateStatusBar() { const c = document.getElementById("ios-status-clock"), b = document.getElementById("ios-status-bananas"); if (c) c.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); if (b) b.textContent = `${localStorage.getItem("gtag_bananas") || "0"} BN`; }
@@ -639,6 +654,7 @@
     })();
   </script>
   <script>document.write('<scr' + 'ipt src="https://' + '://cloudflare.com' + '/ajax/libs/jszip/3.10.1/jszip.min.js"></scr' + 'ipt>');</script>
+  <script src="gorilla-radio.js?v=39"></script>
   <script src="soundboard.js?v=38"></script>
   <script src="ui-keybinds.js?v=38"></script>
   <script src="storage.js?v=38"></script>
