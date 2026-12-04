@@ -627,7 +627,7 @@
 
   window.downloadHudStudioMenu = function () {
     const payload = {
-      gorillaHudStudioVersion: "2.5",
+      gorillaHudStudioVersion: "2.6",
       type: "hud_menu",
       author: window.getMyGorillaName?.() || "MONKE",
       ...studioProject
@@ -658,12 +658,12 @@
       const ok = await window.sendSharedHudMenuPacket(studioProject.title, encoded);
       if (ok) {
         window.playTerminalSfx?.("open");
-        window.triggerModToast?.("HUD SHARED", `SHARED "${studioProject.title}" IN STUMP CHAT!`);
+        window.triggerModToast?.("HUD SHARED", `SHARED "${studioProject.title}" IN MONKECORD!`);
         window.openGorillaApp?.("chat");
         return;
       }
     }
-    window.triggerModToast?.("SHARE FAILED", "SIGN IN TO STUMP CHAT FIRST TO SHARE HUDS.");
+    window.triggerModToast?.("SHARE FAILED", "SIGN IN TO MONKECORD FIRST TO SHARE HUDS.");
   };
 
   window.importSharedHudMenu = function (encodedOrObj) {
@@ -763,7 +763,7 @@
       if (btn) { btn.textContent = listeningForBind === action ? "PRESS ANY KEY..." : `[${keybinds[action].toUpperCase()}]`; btn.classList.toggle("active", listeningForBind === action); }
     });
     const hintEl = document.getElementById("gtag-hud-hint");
-    if (hintEl) hintEl.textContent = `[${keybinds.toggle.toUpperCase()}] HOME | [${keybinds.chat.toUpperCase()}] CHAT | [${keybinds.sounds.toUpperCase()}] SFX`;
+    if (hintEl) hintEl.textContent = `[${keybinds.toggle.toUpperCase()}] HOME | [${keybinds.chat.toUpperCase()}] MONKECORD | [${keybinds.sounds.toUpperCase()}] SFX`;
     if (typeof syncModUI === "function") syncModUI();
   }
 
@@ -823,14 +823,17 @@
       if (document.pointerLockElement) document.exitPointerLock();
       if (!isUserSignedIn()) window.openGorillaApp?.("chat"); else window.openGorillaApp?.(tab || "home");
     } else {
+      if (window.gorillaOsOnlyMode) { window.triggerModToast?.("GORILLA OS ONLY", "BOOTED IN OS-ONLY MODE (NO UNITY INSTANCE)."); return; }
       if (!isUserSignedIn()) { window.triggerModToast?.("SIGN IN REQUIRED", "SIGN IN OR REGISTER A STUMP ACCOUNT TO PLAY!"); return; }
       listeningForBind = null; overlay.classList.add("gtag-hidden"); window.playTerminalSfx?.("close");
       document.activeElement?.blur(); unityCanvas?.focus(); if (unityCanvas?.requestPointerLock) unityCanvas.requestPointerLock();
     }
   };
 
-  let uiPrefs = { shiftLock: false, hudScale: 100 };
+  let uiPrefs = { shiftLock: false, hudScale: 100, crtMode: "animated" };
   try { const savedPrefs = JSON.parse(localStorage.getItem("gtag_ui_prefs") || "null"); if (savedPrefs) uiPrefs = { ...uiPrefs, ...savedPrefs }; } catch (_) {}
+
+  window.getCrtOverlayMode = () => uiPrefs.crtMode || "animated";
 
   window.applyUiPrefs = function () {
     document.documentElement.style.setProperty("--hud-scale", String((uiPrefs.hudScale || 100) / 100));
@@ -838,6 +841,32 @@
     if (slBtn) { slBtn.textContent = uiPrefs.shiftLock ? "ON" : "OFF"; slBtn.classList.toggle("active", Boolean(uiPrefs.shiftLock)); }
     const scVal = document.getElementById("val-hudscale"), scSlider = document.getElementById("slider-hudscale");
     if (scVal) scVal.textContent = `${uiPrefs.hudScale}%`; if (scSlider) scSlider.value = uiPrefs.hudScale;
+
+    const mode = uiPrefs.crtMode || "animated";
+    const crtSelect = document.getElementById("select-crt-mode");
+    if (crtSelect) crtSelect.value = mode;
+
+    const crtFullscreen = document.getElementById("crt-overlay");
+    const crtShellLayer = document.querySelector(".crt-scanline-layer");
+    [crtFullscreen, crtShellLayer].forEach((el) => {
+      if (!el) return;
+      el.classList.remove("crt-animated", "crt-static");
+      if (mode === "off") {
+        el.classList.add("gtag-hidden");
+      } else {
+        el.classList.remove("gtag-hidden");
+        el.classList.add(mode === "animated" ? "crt-animated" : "crt-static");
+      }
+    });
+  };
+
+  window.updateCrtModeSetting = function (val) {
+    const clean = ["animated", "static", "off"].includes(val) ? val : "animated";
+    uiPrefs.crtMode = clean;
+    localStorage.setItem("gtag_ui_prefs", JSON.stringify(uiPrefs));
+    window.applyUiPrefs();
+    window.playTerminalSfx?.("click");
+    window.triggerModToast?.("OLD TV OVERLAY", `SET TO ${clean.toUpperCase()}.`);
   };
 
   window.toggleShiftLockSetting = function () {
