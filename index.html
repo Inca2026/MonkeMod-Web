@@ -353,6 +353,63 @@
           <button class="gtag-btn" onclick="playMonkeSound('shinyrock')">[★] SHINY ROCK CHIME</button>
         </div>
       </div>
+           
+          <!-- APP: GORILLA RADIO (VINTAGE AM/FM TUNER) -->
+      <div id="tab-radio" class="ios-app-view gtag-hidden">
+        <div id="gr-radio-chassis" class="gr-wood-chassis">
+          <div class="gr-top-plate">
+            <span class="gr-brand-badge">STUMP-TONE // OHIO AM-FM</span>
+            <span id="gr-api-status" class="gr-scan-status">READY TO SCAN</span>
+          </div>
+
+          <!-- GLOWING AMBER GLASS DIAL -->
+          <div class="gr-dial-window">
+            <div class="gr-dial-top-row">
+              <span id="gr-stereo-led" class="gr-stereo-led">● TUNED</span>
+              <span id="gr-freq-readout" class="gr-freq-digital">89.7 MHz</span>
+            </div>
+            <div class="gr-scale-track">
+              <div class="gr-tick-marks"></div>
+              <div id="gr-dial-needle" class="gr-dial-needle" style="left: 8%;"></div>
+            </div>
+            <div id="gr-scale-numbers" class="gr-scale-numbers"></div>
+            <div id="gr-station-name" class="gr-station-marquee">RADIO POWER OFF</div>
+          </div>
+
+          <!-- CONTROLS + ROTARY BRASS KNOB -->
+          <div class="gr-deck-row">
+            <div class="gr-controls-col">
+              <div class="gr-btn-row">
+                <button id="gr-power-btn" type="button" class="gr-brass-btn" onclick="toggleGorillaRadioPower()">PWR: OFF</button>
+                <button id="gr-band-fm" type="button" class="gr-brass-btn active" onclick="switchGorillaRadioBand('FM')">FM</button>
+                <button id="gr-band-am" type="button" class="gr-brass-btn" onclick="switchGorillaRadioBand('AM')">AM</button>
+                <button type="button" class="gr-brass-btn" onclick="scanOhioAirwaves()">RESCAN</button>
+              </div>
+              <div class="gr-btn-row">
+                <button type="button" class="gr-brass-btn" style="flex:1;" onclick="seekGorillaRadio(-1)">&lt;&lt; SEEK</button>
+                <button type="button" class="gr-brass-btn" style="flex:1;" onclick="seekGorillaRadio(1)">SEEK &gt;&gt;</button>
+              </div>
+              <div class="gr-vol-row">
+                <span>VOL <span id="gr-vol-val">75%</span></span>
+                <input type="range" min="0" max="100" value="75" oninput="updateGorillaRadioVolume(this.value)" />
+              </div>
+            </div>
+
+            <div class="gr-knob-col">
+              <div id="gr-tuner-knob" class="gr-rotary-knob" title="Drag circularly or scroll wheel to tune">
+                <div class="gr-knob-cap">
+                  <div class="gr-knob-pointer"></div>
+                </div>
+              </div>
+              <span class="gr-knob-label">SPIN TUNER</span>
+            </div>
+          </div>
+
+          <!-- SCANNED STATION FREQUENCIES -->
+          <div id="gr-preset-list" class="gr-preset-strip"></div>
+        </div>
+      </div>
+
       <!-- APP 3: STANDARD MODS -->
       <div id="tab-mods" class="ios-app-view gtag-hidden">
         <div style="display:flex; justify-content:space-between; align-items:center; font-size:8px; margin-bottom:8px;">
