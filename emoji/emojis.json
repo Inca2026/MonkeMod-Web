@@ -1,5 +1,7 @@
 [
   { "name": "monke", "file": "monke.png", "category": "General", "shop": "no" },
+
+  { "name": "monke-middle-finger", "file": "monke-middle-finger.png", "category": "General", "shop": "no" },
   
   { "name": "festive-gorilla", "file": "festive-gorilla.png", "category": "Christmas", "shop": "10" },
 
