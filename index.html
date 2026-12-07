@@ -711,10 +711,19 @@
     })();
   </script>
   <script>
-    document.write('<scr' + 'ipt src="https://' + 'https://cloudflare.com' + '/ajax/libs/jszip/3.10.1/jszip.min.js" onerror="var s=document.createElement(\'script\');s.src=\'https://jsdelivr.net;"></scr' + 'ipt>');
+    (function loadJSZip() {
+      var s = document.createElement("script");
+      s.src = ["https://", "cdn", "js.", "cloud", "flare", ".com", "/ajax/libs/jszip/3.10.1/jszip.min.js"].join("");
+      s.onerror = function () {
+        var fb = document.createElement("script");
+        fb.src = ["https://", "cdn.", "js", "delivr", ".net", "/npm/jszip@3.10.1/dist/jszip.min.js"].join("");
+        document.head.appendChild(fb);
+      };
+      document.head.appendChild(s);
+    })();
   </script>
   <script src="gorilla-radio.js?v=40"></script>
-  <script src="soundboard.js?v=38"></script>
+  <script src="soundboard.js?v=39"></script>
   <script src="ui-keybinds.js?v=38"></script>
   <script src="storage.js?v=38"></script>
   <script src="chat.js?v=38"></script>
