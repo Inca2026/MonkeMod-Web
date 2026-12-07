@@ -189,22 +189,36 @@
   }
   async function handleModFileUpload(fileList) {
     const files = Array.from(fileList || []);
+    if (files.length === 0) return;
+
     for (const file of files) {
       const ext = (file.name.split(".").pop() || "").toLowerCase();
-      if (ext === "zip" && window.JSZip) {
-        const zip = await window.JSZip.loadAsync(await file.arrayBuffer());
-        const fileMap = {};
-        for (const [relPath, zipObj] of Object.entries(zip.files)) {
-          if (!zipObj.dir) fileMap[relPath] = await zipObj.async("base64");
+      if (ext === "zip") {
+        if (!window.JSZip) {
+          logInjector("ERROR: JSZIP LIBRARY NOT LOADED — HARD REFRESH (CTRL+SHIFT+R) OR CHECK NETWORK.");
+          window.triggerModToast?.("INJECTOR ERROR", "JSZIP NOT LOADED.");
+          continue;
         }
-        const modObj = { id: `mod_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, name: file.name, ext: "zip", files: fileMap, enabled: true };
-        uploadedMods.push(modObj);
-        await executeUploadedMod(modObj);
+        try {
+          logInjector(`UNPACKING ${file.name}...`);
+          const zip = await window.JSZip.loadAsync(await file.arrayBuffer());
+          const fileMap = {};
+          for (const [relPath, zipObj] of Object.entries(zip.files)) {
+            if (!zipObj.dir) fileMap[relPath] = await zipObj.async("base64");
+          }
+          const modObj = { id: `mod_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, name: file.name, ext: "zip", files: fileMap, enabled: true };
+          uploadedMods.push(modObj);
+          await executeUploadedMod(modObj);
+        } catch (err) {
+          logInjector(`ZIP PARSE ERROR (${file.name}): ${err.message}`);
+        }
       } else if (ext === "js") {
         const code = await file.text();
         const modObj = { id: `mod_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, name: file.name, ext: "js", code, enabled: true };
         uploadedMods.push(modObj);
         await executeUploadedMod(modObj);
+      } else {
+        logInjector(`UNSUPPORTED FILE TYPE: ${file.name} (USE .ZIP OR .JS)`);
       }
     }
     saveUploadedMods();
