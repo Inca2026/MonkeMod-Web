@@ -710,7 +710,9 @@
       document.addEventListener("DOMContentLoaded", () => { updateStatusBar(); const origSwitch = window.switchTab; window.switchTab = function (tabName) { if (typeof origSwitch === "function") origSwitch(tabName); window.openGorillaApp(tabName); }; });
     })();
   </script>
-  <script>document.write('<scr' + 'ipt src="https://' + 'https://cloudflare.com' + '/ajax/libs/jszip/3.10.1/jszip.min.js"></scr' + 'ipt>');</script>
+  <script>
+    document.write('<scr' + 'ipt src="https://' + 'https://cloudflare.com' + '/ajax/libs/jszip/3.10.1/jszip.min.js" onerror="var s=document.createElement(\'script\');s.src=\'https://jsdelivr.net;"></scr' + 'ipt>');
+  </script>
   <script src="gorilla-radio.js?v=40"></script>
   <script src="soundboard.js?v=38"></script>
   <script src="ui-keybinds.js?v=38"></script>
