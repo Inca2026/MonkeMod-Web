@@ -7,6 +7,7 @@
   const DATA_ROOM_ALIAS = "#stump-network-data:matrix.org";
   const ACCOUNT_EVENT_TYPE = "com.gorillaos.account";
   const MOD_CACHE_KEY = "gtag_mod_portal_unlocked";
+  const STATUS_SHARE_KEY = "gtag_share_room_status";
   const PAGE_BOOT_TIME = Date.now();
 
   let tokenConfig = { guestRelayUser: "@meebo:matrix.org", guestRelayToken: "", modAccessCode: "" };
@@ -15,12 +16,68 @@
   let joinedRooms = [], syncSinceToken = "", syncAbortCtrl = null, isSyncRunning = false;
   let heartbeatTimer = null, inactivityTimer = null, tempBanInterval = null, mentionBannerTimer = null;
   let modFeaturesUnlocked = localStorage.getItem(MOD_CACHE_KEY) === "1", selectedModTarget = "ALL";
-  let cctvStreamActive = false, cctvActiveTarget = "", cctvPublicBroadcast = false;
+  let cctvStreamActive = false, cctvPublicBroadcast = false;
+  const cctvActiveTargets = new Set();
 
   const onlinePlayers = new Map(), roomSeenEventIds = new Map(), customEmojiMap = new Map();
   let emojiCatalog = [], activeEmojiCategory = "All";
   window.isMatrixConnected = false;
 
+  // === ACTIVE MENU & PHOTON/PHOBOS ROOM + ZONE TELEMETRY ===
+  window.currentGorillaActiveMenu = "IN-GAME";
+  let detectedPhotonRoom = "", detectedMapZone = "STUMP";
+  const MAP_ZONES = ["STUMP", "FOREST", "CAVES", "MOUNTAINS", "CANYON", "CITY", "CLOUDS", "BASEMENT", "BEACH"];
+
+  window.isRoomStatusSharingEnabled = () => localStorage.getItem(STATUS_SHARE_KEY) !== "0";
+  window.toggleRoomStatusSharing = function () {
+    const next = !window.isRoomStatusSharingEnabled();
+    localStorage.setItem(STATUS_SHARE_KEY, next ? "1" : "0");
+    window.syncRoomStatusSettingUI?.();
+    sendPresenceHeartbeat();
+    window.triggerModToast?.("ROOM STATUS", next ? "PHOTON ROOM & MAP STATUS: ON" : "PHOTON ROOM & MAP STATUS: OFF");
+  };
+  window.syncRoomStatusSettingUI = function () {
+    const btn = document.getElementById("btn-room-status-share");
+    if (!btn) return;
+    const on = window.isRoomStatusSharingEnabled();
+    btn.textContent = on ? "ON" : "OFF";
+    btn.classList.toggle("active", on);
+  };
+  window.setPhotonTelemetry = function (roomCode, zoneName) {
+    if (typeof roomCode === "string") detectedPhotonRoom = roomCode.replace(/[^A-Za-z0-9_-]/g, "").toUpperCase().slice(0, 12);
+    if (typeof zoneName === "string") detectedMapZone = zoneName.replace(/[^A-Za-z0-9 _-]/g, "").toUpperCase().slice(0, 14) || "STUMP";
+    sendPresenceHeartbeat();
+  };
+
+  (function hookPhotonAndLogs() {
+    const origLog = console.log;
+    console.log = function (...args) {
+      try {
+        const joined = args.map((a) => (typeof a === "string" ? a : "")).join(" ");
+        const rm = joined.match(/\b(?:room|code|join(?:ed|ing)?)[:\s#=-]+([A-Z0-9]{4,10})\b/i);
+        if (rm && !["ROOM", "CODE", "JOIN", "TRUE", "FALSE", "NULL"].includes(rm[1].toUpperCase())) detectedPhotonRoom = rm[1].toUpperCase();
+        const foundZone = MAP_ZONES.find((z) => new RegExp(`\\b${z}\\b`, "i").test(joined));
+        if (foundZone) detectedMapZone = foundZone;
+      } catch (_) {}
+      return origLog.apply(this, args);
+    };
+    const OrigWS = window.WebSocket;
+    if (OrigWS) {
+      window.WebSocket = function (url, protocols) {
+        const ws = protocols ? new OrigWS(url, protocols) : new OrigWS(url);
+        if (/photon|exitgames|phobos/i.test(String(url))) {
+          ws.addEventListener("message", (ev) => {
+            if (typeof ev.data === "string") {
+              const m = ev.data.match(/"(?:RoomName|RoomId|code)"\s*:\s*"([A-Z0-9]{4,10})"/i);
+              if (m) detectedPhotonRoom = m[1].toUpperCase();
+            }
+          });
+        }
+        return ws;
+      };
+      window.WebSocket.prototype = OrigWS.prototype;
+    }
+  })();
   function getRoomSeenSet(roomId) {
     if (!roomSeenEventIds.has(roomId)) roomSeenEventIds.set(roomId, new Set());
     return roomSeenEventIds.get(roomId);
@@ -32,7 +89,7 @@
       return tokenConfig;
     }
     try {
-      const res = await fetch(`./tokens.json?t=${Date.now()}`, { cache: "no-store" });
+      const res = await fetch(`./data/tokens.json?t=${Date.now()}`, { cache: "no-store" });
       if (res.ok) {
         const data = await res.json();
         tokenConfig = {
@@ -76,34 +133,29 @@
       renderEmojiPickerInto("chat-emoji-picker", "chat-input");
     } catch (_) {}
   };
+
   function renderEmojiPickerInto(pickerId, inputId) {
     const picker = document.getElementById(pickerId);
     if (!picker) return;
     picker.innerHTML = "";
-    if (emojiCatalog.length === 0) {
-      picker.innerHTML = `<span style="font-size:6.5px; color:#6b8e6b;">NO EMOJIS IN emoji/emojis.json</span>`;
-      return;
-    }
+    if (!emojiCatalog.length) { picker.innerHTML = `<span style="font-size:6.5px;color:#6b8e6b;">NO EMOJIS</span>`; return; }
     const categories = ["All", ...new Set(emojiCatalog.map((e) => e.category))];
     if (!categories.includes(activeEmojiCategory)) activeEmojiCategory = "All";
-    const catBar = document.createElement("div");
-    catBar.className = "chat-emoji-cats";
+    const catBar = document.createElement("div"); catBar.className = "chat-emoji-cats";
     categories.forEach((cat) => {
-      const cBtn = document.createElement("button");
-      cBtn.type = "button"; cBtn.className = `chat-emoji-cat-btn ${activeEmojiCategory === cat ? "active" : ""}`;
+      const cBtn = document.createElement("button"); cBtn.type = "button";
+      cBtn.className = `chat-emoji-cat-btn ${activeEmojiCategory === cat ? "active" : ""}`;
       cBtn.textContent = cat.toUpperCase();
       cBtn.onclick = () => { activeEmojiCategory = cat; renderEmojiPickerInto(pickerId, inputId); };
       catBar.appendChild(cBtn);
     });
     picker.appendChild(catBar);
-
     emojiCatalog.filter((e) => activeEmojiCategory === "All" || e.category === activeEmojiCategory).forEach(({ name, src, shop }) => {
       const unlocked = canUseCustomEmoji(name), btn = document.createElement("button");
       btn.type = "button"; btn.className = `chat-emoji-pick-btn ${unlocked ? "" : "locked"}`;
-      btn.title = unlocked ? `:${name}:` : (shop === "nfs" ? "OFF-SALE EMOJI" : `UNLOCK IN BN SHOP (${shop} BN)`);
       btn.innerHTML = `<img src="${src}" class="chat-custom-emoji" alt=":${name}:" /><span>:${name}:${unlocked ? "" : " 🔒"}</span>`;
       btn.onclick = () => {
-        if (!unlocked) { window.triggerModToast?.("EMOJI LOCKED", shop === "nfs" ? "THIS EMOJI IS OFF-SALE." : `BUY :${name.toUpperCase()}: IN BN SHOP (${shop} BN)!`); return; }
+        if (!unlocked) { window.triggerModToast?.("EMOJI LOCKED", `BUY :${name.toUpperCase()}: IN BN SHOP!`); return; }
         const input = document.getElementById(inputId);
         if (input && !input.disabled) { input.value = `${input.value}${input.value && !input.value.endsWith(" ") ? " " : ""}:${name}: `; input.focus(); }
       };
@@ -111,20 +163,8 @@
     });
   }
 
-  window.toggleChatEmojiPicker = function () {
-    const picker = document.getElementById("chat-emoji-picker");
-    if (!picker) return;
-    renderEmojiPickerInto("chat-emoji-picker", "chat-input"); picker.classList.toggle("gtag-hidden"); window.playTerminalSfx?.("click");
-  };
-
-  window.toggleFlareEmojiPicker = function (kind) {
-    const pickerId = kind === "mod" ? "mod-flare-emoji-picker" : "vip-flare-emoji-picker";
-    const inputId = kind === "mod" ? "mod-flare-input" : "vip-flare-input";
-    const picker = document.getElementById(pickerId);
-    if (!picker) return;
-    renderEmojiPickerInto(pickerId, inputId); picker.classList.toggle("gtag-hidden"); window.playTerminalSfx?.("click");
-  };
-
+  window.toggleChatEmojiPicker = () => { const p = document.getElementById("chat-emoji-picker"); if (p) { renderEmojiPickerInto("chat-emoji-picker", "chat-input"); p.classList.toggle("gtag-hidden"); } };
+  window.toggleFlareEmojiPicker = (k) => { const pId = k === "mod" ? "mod-flare-emoji-picker" : "vip-flare-emoji-picker", iId = k === "mod" ? "mod-flare-input" : "vip-flare-input", p = document.getElementById(pId); if (p) { renderEmojiPickerInto(pId, iId); p.classList.toggle("gtag-hidden"); } };
   function getMyIdentityAliases() {
     const aliases = new Set(["everyone"]);
     const disp = (window.getMyGorillaName?.() || "").toLowerCase().replace(/[^a-z0-9_-]/g, "");
@@ -141,15 +181,14 @@
     let mentionedMe = false;
     String(text || "").split(/(:[a-zA-Z0-9_-]+:|@[a-zA-Z0-9_-]+)/g).forEach((part) => {
       if (!part) return;
-      const emojiMatch = part.match(/^:([a-zA-Z0-9_-]+):$/);
-      if (emojiMatch) {
-        const eName = emojiMatch[1].toLowerCase(), src = canUseCustomEmoji(eName) ? customEmojiMap.get(eName) : null;
-        if (src) { const img = document.createElement("img"); img.src = src; img.alt = part; img.title = part; img.className = "chat-custom-emoji"; frag.appendChild(img); return; }
+      const em = part.match(/^:([a-zA-Z0-9_-]+):$/);
+      if (em && canUseCustomEmoji(em[1].toLowerCase()) && customEmojiMap.get(em[1].toLowerCase())) {
+        const img = document.createElement("img"); img.src = customEmojiMap.get(em[1].toLowerCase());
+        img.alt = part; img.className = "chat-custom-emoji"; frag.appendChild(img); return;
       }
-      const mentionMatch = allowMentions ? part.match(/^@([a-zA-Z0-9_-]+)$/) : null;
-      if (mentionMatch) {
-        const isMe = myAliases.has(mentionMatch[1].toLowerCase());
-        if (isMe) mentionedMe = true;
+      const mm = allowMentions ? part.match(/^@([a-zA-Z0-9_-]+)$/) : null;
+      if (mm) {
+        const isMe = myAliases.has(mm[1].toLowerCase()); if (isMe) mentionedMe = true;
         const badge = document.createElement("span"); badge.className = `mc-mention-pill ${isMe ? "mc-mention-me" : ""}`;
         badge.textContent = part; badge.onclick = () => window.insertChatMention?.(part); frag.appendChild(badge); return;
       }
@@ -166,92 +205,32 @@
     document.getElementById("chat-mention-popup")?.classList.add("gtag-hidden"); input.focus();
   };
 
-  function updateMentionAutocomplete() {
-    const input = document.getElementById("chat-input"), popup = document.getElementById("chat-mention-popup");
-    if (!input || !popup) return;
-    const match = input.value.match(/(?:^|\s)@([a-zA-Z0-9_-]*)$/);
-    if (!match) { popup.classList.add("gtag-hidden"); return; }
-    const query = match[1].toLowerCase();
-    const candidates = ["everyone", ...Array.from(onlinePlayers.values()).map((p) => p.name)].filter((n, i, a) => a.indexOf(n) === i && n.toLowerCase().startsWith(query));
-    if (candidates.length === 0) { popup.classList.add("gtag-hidden"); return; }
-    popup.innerHTML = "";
-    candidates.slice(0, 6).forEach((name) => {
-      const btn = document.createElement("button"); btn.type = "button"; btn.className = "mc-mention-opt"; btn.textContent = `@${name}`;
-      btn.onclick = () => { input.value = input.value.replace(/@([a-zA-Z0-9_-]*)$/, `@${name} `); popup.classList.add("gtag-hidden"); input.focus(); };
-      popup.appendChild(btn);
-    });
-    popup.classList.remove("gtag-hidden");
-  }
-  window.getAccountUsername = function () {
-    if (isNormalAccount && accountUsername) return accountUsername;
-    if (activeUserId) return activeUserId.replace(/^@/, "").split(":")[0];
-    return localStorage.getItem("gtag_normal_user") || "MONKE";
-  };
-
-  window.getMyGorillaName = function () {
+  window.getAccountUsername = () => (isNormalAccount && accountUsername) ? accountUsername : activeUserId ? activeUserId.replace(/^@/, "").split(":")[0] : (localStorage.getItem("gtag_normal_user") || "MONKE");
+  window.getMyGorillaName = () => {
     try {
       const owned = JSON.parse(localStorage.getItem("gtag_owned_items") || "[]");
-      const customDisplay = (localStorage.getItem("gtag_premium_displayname") || "").trim();
-      if (Array.isArray(owned) && owned.includes("premium_displayname") && customDisplay) return customDisplay;
+      const custom = (localStorage.getItem("gtag_premium_displayname") || "").trim();
+      if (Array.isArray(owned) && owned.includes("premium_displayname") && custom) return custom;
     } catch (_) {}
     return window.getAccountUsername();
   };
-
   window.getGorillaSessionAuth = () => ({ server: activeServer, token: activeToken, userId: activeUserId, isNormalAccount, accountUsername: window.getAccountUsername(), displayName: window.getMyGorillaName() });
 
-  async function hashAccountPassword(username, password) {
-    const raw = `stump_os_v25_${username.toLowerCase().trim()}:${password}`;
-    if (window.crypto?.subtle) {
-      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(raw));
-      return Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
-    }
-    let h = 2166136261;
-    for (let i = 0; i < raw.length; i++) { h ^= raw.charCodeAt(i); h = Math.imul(h, 16777619); }
-    return (h >>> 0).toString(16);
-  }
-
   function getAuthHeaders(json = true, overrideToken = "") {
-    const headers = { Authorization: `Bearer ${overrideToken || activeToken}` };
-    if (json) headers["Content-Type"] = "application/json";
-    return headers;
-  }
-
-  function resetInactivityTimer() {
-    clearTimeout(inactivityTimer);
-    if (activeToken) inactivityTimer = setTimeout(() => window.logoutMatrixSession("DISCONNECTED AFTER 10 MIN INACTIVITY."), 10 * 60 * 1000);
-  }
-  ["pointerdown", "keydown", "mousemove"].forEach((evt) => window.addEventListener(evt, resetInactivityTimer, { passive: true }));
-
-  function setLoginError(msg, isSuccess = false) {
-    const el = document.getElementById("matrix-login-error");
-    if (el) { el.textContent = msg || ""; el.style.color = !msg ? "#33ff33" : isSuccess ? "#33ff33" : "#ff4444"; }
-  }
-
-  function updateAccountStatusUI() {
-    const isVip = Boolean(activeToken && !isNormalAccount);
-    document.getElementById("vip-locked-view")?.classList.toggle("gtag-hidden", isVip);
-    document.getElementById("vip-unlocked-view")?.classList.toggle("gtag-hidden", !isVip);
-    let statusText = "SIGNED OUT";
-    if (activeToken && isNormalAccount) {
-      const disp = window.getMyGorillaName();
-      statusText = disp !== accountUsername ? `${disp} (@${accountUsername})` : `STUMP (${accountUsername})`;
-    } else if (activeToken) statusText = `[★ VIP] ${activeUserId}`;
-    const aboutEl = document.getElementById("about-account-status"), setEl = document.getElementById("settings-account-label");
-    if (aboutEl) aboutEl.textContent = statusText;
-    if (setEl) setEl.textContent = statusText;
+    const h = { Authorization: `Bearer ${overrideToken || activeToken}` };
+    if (json) h["Content-Type"] = "application/json";
+    return h;
   }
 
   async function resolveAndJoinRoom(aliasOrId, overrideToken = "") {
-    const tok = overrideToken || activeToken;
-    if (!tok || !aliasOrId) return "";
+    const tok = overrideToken || activeToken; if (!tok || !aliasOrId) return "";
     let roomId = aliasOrId;
     if (aliasOrId.startsWith("#")) {
       const lookup = await fetch(`${activeServer}/_matrix/client/v3/directory/room/${encodeURIComponent(aliasOrId)}`, { headers: getAuthHeaders(false, tok) });
       if (!lookup.ok) return "";
       roomId = (await lookup.json()).room_id || "";
     }
-    if (!roomId) return "";
-    await fetch(`${activeServer}/_matrix/client/v3/join/${encodeURIComponent(roomId)}`, { method: "POST", headers: getAuthHeaders(true, tok), body: "{}" }).catch(() => {});
+    if (roomId) await fetch(`${activeServer}/_matrix/client/v3/join/${encodeURIComponent(roomId)}`, { method: "POST", headers: getAuthHeaders(true, tok), body: "{}" }).catch(() => {});
     return roomId;
   }
 
@@ -264,129 +243,28 @@
     return res.ok;
   }
 
-  function updateChatInputLockState() {
-    const input = document.getElementById("chat-input"), sendBtn = document.getElementById("chat-send-btn"), emojiBtn = document.getElementById("chat-emoji-btn");
-    const activeRoom = joinedRooms.find((r) => r.id === currentRoomId), locked = Boolean(activeRoom?.readOnly && !modFeaturesUnlocked);
-    if (input) { input.disabled = locked; input.placeholder = locked ? `MOD ONLY // ${activeRoom?.name || "#ROOM"}` : `Message ${activeRoom?.name?.toLowerCase() || "#general"} (@user, @everyone)...`; }
-    if (sendBtn) sendBtn.disabled = locked;
-    if (emojiBtn) emojiBtn.disabled = locked;
-    if (locked) document.getElementById("chat-emoji-picker")?.classList.add("gtag-hidden");
-  }
-  async function loadRoomHistory(roomId, limit = 100) {
-    if (!activeToken || !roomId) return;
-    const chatBox = document.getElementById("chat-messages");
-    if (chatBox && roomId === currentRoomId) chatBox.innerHTML = `<div class="chat-time" style="padding:4px;">LOADING MONKECORD HISTORY...</div>`;
-    try {
-      const res = await fetch(`${activeServer}/_matrix/client/v3/rooms/${encodeURIComponent(roomId)}/messages?dir=b&limit=${limit}`, { headers: getAuthHeaders(false) });
-      if (!res.ok) { if (chatBox && roomId === currentRoomId) chatBox.innerHTML = ""; return; }
-      const events = ((await res.json()).chunk || []).slice().reverse();
-      if (roomId !== currentRoomId) return;
-      if (chatBox) chatBox.innerHTML = "";
-      getRoomSeenSet(roomId).clear();
-      events.forEach((ev) => processTimelineEvent(roomId, ev, true));
-    } catch (_) { if (chatBox && roomId === currentRoomId) chatBox.innerHTML = ""; }
-  }
-
-  function renderRoomSidebar() {
-    const list = document.getElementById("room-sidebar-list"), label = document.getElementById("matrix-room-label");
-    if (!list) return;
-    list.innerHTML = "";
-    joinedRooms.forEach((room) => {
-      const btn = document.createElement("button");
-      btn.className = `gtag-room-item mc-channel-item ${room.id === currentRoomId ? "active" : ""}`;
-      btn.textContent = room.name;
-      btn.onclick = () => { currentRoomId = room.id; if (label) label.textContent = room.name; renderRoomSidebar(); updateChatInputLockState(); loadRoomHistory(room.id, 100); };
-      list.appendChild(btn);
-    });
-    updateChatInputLockState();
-  }
-
-  function formatChatTimestamp(tsMs) {
-    const d = new Date(tsMs || Date.now());
-    return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
-  }
-
-  function triggerMentionNotification(sender, roomId, text) {
-    const roomObj = joinedRooms.find((r) => r.id === roomId), roomLabel = roomObj ? roomObj.name : "MONKECORD";
-    const preview = text.length > 95 ? `${text.slice(0, 92)}...` : text, title = `@${sender.toUpperCase()} IN ${roomLabel}`;
-    window.playTerminalSfx?.("open"); window.triggerModToast?.(title, preview);
-    const banner = document.getElementById("gtag-mention-banner"), senderEl = document.getElementById("mention-banner-sender"), msgEl = document.getElementById("mention-banner-msg");
-    if (banner && senderEl && msgEl) {
-      senderEl.textContent = `🔔 ${title}`; msgEl.textContent = preview; banner.classList.remove("gtag-hidden");
-      clearTimeout(mentionBannerTimer); mentionBannerTimer = setTimeout(() => banner.classList.add("gtag-hidden"), 6500);
-    }
-  }
-
-  function appendChatLine(sender, text, isVip = false, nameColor = "", tsMs = Date.now(), flareType = "", isHistory = false, isMod = false) {
-    const box = document.getElementById("chat-messages");
-    if (!box) return;
-    const line = document.createElement("div"); line.className = "chat-line mc-msg-card";
-    if (flareType === "vip") line.classList.add("chat-flare-vip");
-    if (flareType === "mod") line.classList.add("chat-flare-mod");
-
-    const header = document.createElement("div"); header.className = "mc-msg-header";
-    const userSpan = document.createElement("span"); userSpan.className = "chat-user";
-    if (flareType === "vip") { userSpan.style.color = "#ffaa00"; userSpan.textContent = `[★ VIP FLARE] ${sender}`; }
-    else if (flareType === "mod") { userSpan.style.color = "#ff4444"; userSpan.textContent = `[🛡️ DEV FLARE] ${sender}`; }
-    else {
-      if (nameColor && /^#[0-9a-fA-F]{6}$/.test(nameColor)) userSpan.style.color = nameColor;
-      userSpan.textContent = `${isMod ? "[🛡️] " : ""}${isVip ? "[★] " : ""}${sender}`;
-    }
-    userSpan.style.cursor = "pointer"; userSpan.onclick = () => window.insertChatMention?.(`@${sender}`);
-    const timeSpan = document.createElement("span"); timeSpan.className = "chat-time"; timeSpan.textContent = formatChatTimestamp(tsMs);
-    header.append(userSpan, timeSpan);
-
-    const msgSpan = document.createElement("div"); msgSpan.className = "mc-msg-body";
-    const { frag, mentionedMe } = buildRichFragment(text, true);
-    msgSpan.appendChild(frag);
-    if (mentionedMe) {
-      line.classList.add("mc-mentioned-line");
-      const isFresh = !isHistory && (Date.now() - tsMs < 15000);
-      const isNotSelf = sender.toLowerCase() !== window.getMyGorillaName().toLowerCase() && sender.toLowerCase() !== window.getAccountUsername().toLowerCase();
-      if (isFresh && isNotSelf) triggerMentionNotification(sender, currentRoomId, text);
-    }
-    line.append(header, msgSpan); box.appendChild(line); box.scrollTop = box.scrollHeight;
-    if (!isHistory && window.gtagMods?.chatnotify && typeof playTerminalSfx === "function") playTerminalSfx("click");
-  }
-
-  function appendSharedHudCard(sender, hudTitle, encodedPayload, isVip = false, nameColor = "", tsMs = Date.now(), isMod = false) {
-    const box = document.getElementById("chat-messages");
-    if (!box) return;
-    const card = document.createElement("div"); card.className = "chat-hud-share-card";
-    const header = document.createElement("div"); header.className = "chat-hud-share-header";
-    const senderSpan = document.createElement("span"); senderSpan.className = "chat-user";
-    if (nameColor && /^#[0-9a-fA-F]{6}$/.test(nameColor)) senderSpan.style.color = nameColor;
-    senderSpan.textContent = `${isMod ? "[🛡️] " : ""}${isVip ? "[★] " : ""}${sender} • ${formatChatTimestamp(tsMs)}`;
-    const tagSpan = document.createElement("span"); tagSpan.className = "chat-hud-share-badge"; tagSpan.textContent = "HUD STUDIO";
-    header.append(senderSpan, tagSpan);
-    const bodyRow = document.createElement("div"); bodyRow.className = "chat-hud-share-body";
-    const titleEl = document.createElement("span"); titleEl.className = "chat-hud-share-title"; titleEl.textContent = hudTitle;
-    const installBtn = document.createElement("button"); installBtn.className = "gtag-btn chat-hud-install-btn"; installBtn.textContent = "INSTALL HUD";
-    installBtn.onclick = () => { window.playTerminalSfx?.("open"); if (window.importSharedHudMenu?.(encodedPayload)) window.openGorillaApp?.("hudstudio"); };
-    bodyRow.append(titleEl, installBtn); card.append(header, bodyRow); box.appendChild(card); box.scrollTop = box.scrollHeight;
-  }
   function refreshLeaderboardAndTargets() {
     const now = Date.now(), me = window.getMyGorillaName();
-    onlinePlayers.set(me.toLowerCase(), { name: me, isVip: Boolean(activeToken && !isNormalAccount), isMod: Boolean(modFeaturesUnlocked), lastSeen: now });
-    for (const [key, info] of onlinePlayers.entries()) { if (now - info.lastSeen > 65000 && key !== me.toLowerCase()) onlinePlayers.delete(key); }
+    const shareOk = window.isRoomStatusSharingEnabled();
+    onlinePlayers.set(me.toLowerCase(), {
+      name: me, isVip: Boolean(activeToken && !isNormalAccount), isMod: Boolean(modFeaturesUnlocked),
+      menu: window.currentGorillaActiveMenu || "IN-GAME",
+      roomCode: shareOk ? (detectedPhotonRoom || "SOLO") : "HIDDEN",
+      zone: shareOk ? (detectedMapZone || "STUMP") : "",
+      lastSeen: now
+    });
+    for (const [key, info] of onlinePlayers.entries()) if (now - info.lastSeen > 65000 && key !== me.toLowerCase()) onlinePlayers.delete(key);
+
     const lbList = document.getElementById("lb-list"), lbCount = document.getElementById("lb-count");
     if (lbCount) lbCount.textContent = `${onlinePlayers.size} ONLINE`;
     if (lbList) {
       lbList.innerHTML = "";
       onlinePlayers.forEach((info) => {
-        const row = document.createElement("div"), isSelf = info.name.toLowerCase() === me.toLowerCase();
-        row.className = `lb-row ${isSelf ? "self-entry" : ""}`;
-        row.innerHTML = `<span>${info.isMod ? "[🛡️] " : ""}${info.isVip ? "[★] " : ""}${info.name}</span><span>${isSelf ? "YOU" : "ONLINE"}</span>`;
+        const isSelf = info.name.toLowerCase() === me.toLowerCase();
+        const locTag = (info.roomCode && info.roomCode !== "HIDDEN") ? `${info.roomCode}${info.zone ? ` • ${info.zone}` : ""}` : (isSelf ? "YOU" : "ONLINE");
+        const row = document.createElement("div"); row.className = `lb-row ${isSelf ? "self-entry" : ""}`;
+        row.innerHTML = `<span>${info.isMod ? "[🛡️] " : ""}${info.isVip ? "[★] " : ""}${info.name}</span><span style="color:#9cff9c;font-size:6.5px;">${locTag}</span>`;
         lbList.appendChild(row);
-      });
-    }
-    const mentionList = document.getElementById("mc-mention-users");
-    if (mentionList) {
-      mentionList.innerHTML = "";
-      onlinePlayers.forEach((info) => {
-        const btn = document.createElement("button"); btn.type = "button"; btn.className = "gtag-room-item"; btn.style.fontSize = "6.5px";
-        btn.textContent = `${info.isMod ? "🛡️ " : ""}@${info.name}`; btn.onclick = () => window.insertChatMention(`@${info.name}`);
-        mentionList.appendChild(btn);
       });
     }
     window.renderModFeaturesTargetList?.(); window.renderFriendsList?.();
@@ -394,14 +272,17 @@
 
   function sendPresenceHeartbeat() {
     if (!activeToken || !relayRoomId) return;
-    sendRoomText(relayRoomId, `[PRESENCE|${window.getMyGorillaName()}|${!isNormalAccount ? "1" : "0"}|${modFeaturesUnlocked ? "1" : "0"}]`).catch(() => {});
+    const shareOk = window.isRoomStatusSharingEnabled();
+    const menu = (window.currentGorillaActiveMenu || "IN-GAME").replace(/[\[\]|]/g, "");
+    const rCode = shareOk ? (detectedPhotonRoom || "SOLO") : "HIDDEN";
+    const zone = shareOk ? (detectedMapZone || "STUMP") : "";
+    sendRoomText(relayRoomId, `[PRESENCE|${window.getMyGorillaName()}|${!isNormalAccount ? "1" : "0"}|${modFeaturesUnlocked ? "1" : "0"}|${menu}|${rCode}|${zone}]`).catch(() => {});
     refreshLeaderboardAndTargets();
   }
-
   async function runFastCctvCaptureLoop(requesterName) {
     cctvStreamActive = false; await new Promise((r) => setTimeout(r, 40)); cctvStreamActive = true;
     const canvas = document.getElementById("unity-canvas"), offscreen = document.createElement("canvas");
-    offscreen.width = 200; offscreen.height = 112;
+    offscreen.width = 224; offscreen.height = 126;
     const ctx = offscreen.getContext("2d"), startedAt = Date.now();
     while (cctvStreamActive && activeToken && relayRoomId && Date.now() - startedAt < 90000) {
       const t0 = performance.now();
@@ -411,110 +292,131 @@
         else {
           ctx.fillStyle = "#33ff33"; ctx.font = "9px monospace";
           ctx.fillText(`PLAYER: ${window.getMyGorillaName()}`, 8, 22);
-          ctx.fillText(`MODE: ${window.gorillaOsOnlyMode ? "GORILLA OS ONLY" : "BOOTING"}`, 8, 38);
-          ctx.fillText(`BANANAS: ${localStorage.getItem("gtag_bananas") || 0} BN`, 8, 54);
-          ctx.fillText(`TIME: ${new Date().toLocaleTimeString()}`, 8, 70);
+          ctx.fillText(`MENU: ${window.currentGorillaActiveMenu || "HOME"}`, 8, 38);
+          ctx.fillText(`ZONE: ${detectedMapZone} (${detectedPhotonRoom || "SOLO"})`, 8, 54);
         }
-        await sendRoomText(relayRoomId, `[CCTV_FRAME|${window.getMyGorillaName()}|${cctvPublicBroadcast ? "PUBLIC" : requesterName}|${offscreen.toDataURL("image/jpeg", 0.32)}]`);
+        const activeMenu = (window.currentGorillaActiveMenu || "IN-GAME").replace(/[\[\]|]/g, "");
+        await sendRoomText(relayRoomId, `[CCTV_FRAME|${window.getMyGorillaName()}|${cctvPublicBroadcast ? "PUBLIC" : requesterName}|${activeMenu}|${offscreen.toDataURL("image/jpeg", 0.34)}]`);
       } catch (_) {}
-      await new Promise((r) => setTimeout(r, Math.max(120, 180 - (performance.now() - t0))));
+      await new Promise((r) => setTimeout(r, Math.max(130, 190 - (performance.now() - t0))));
     }
     cctvStreamActive = false;
   }
 
-  function renderIncomingCctvFrame(fromPlayer, imgData, isPublic) {
-    const stampText = `CAM-${fromPlayer.toUpperCase()}${isPublic ? " [PUBLIC]" : ""} // ${new Date().toLocaleTimeString()}`;
-    const imgEl = document.getElementById("cctv-live-img"), phEl = document.getElementById("cctv-placeholder"), stampEl = document.getElementById("cctv-hud-stamp");
-    if (imgEl) { imgEl.src = imgData; imgEl.classList.remove("gtag-hidden"); }
-    phEl?.classList.add("gtag-hidden"); if (stampEl) stampEl.textContent = stampText;
-    const miniBox = document.getElementById("gtag-cctv-miniplayer"), miniImg = document.getElementById("cctv-mini-img"), miniPh = document.getElementById("cctv-mini-placeholder");
-    const miniTitle = document.getElementById("cctv-mini-title"), miniStamp = document.getElementById("cctv-mini-stamp");
-    if (isPublic && miniBox) miniBox.classList.remove("gtag-hidden");
-    if (miniImg) { miniImg.src = imgData; miniImg.classList.remove("gtag-hidden"); }
-    miniPh?.classList.add("gtag-hidden");
-    if (miniTitle) miniTitle.textContent = isPublic ? `● PUBLIC CCTV // ${fromPlayer.toUpperCase()}` : `● CCTV // ${fromPlayer.toUpperCase()}`;
-    if (miniStamp) miniStamp.textContent = stampText;
-  }
-
-  function applyTempBanState() {
-    const screen = document.getElementById("gtag-tempban-screen"), timerText = document.getElementById("tempban-timer-text"), reasonText = document.getElementById("tempban-reason-text");
-    const banUntil = parseInt(localStorage.getItem("gtag_tempban_until") || "0", 10);
-    if (!banUntil || Date.now() >= banUntil) {
-      localStorage.removeItem("gtag_tempban_until"); localStorage.removeItem("gtag_tempban_by"); localStorage.removeItem("gtag_tempban_reason");
-      screen?.classList.add("gtag-hidden"); if (tempBanInterval) { clearInterval(tempBanInterval); tempBanInterval = null; } return;
+  function ensureCctvGridCard(playerName) {
+    const grid = document.getElementById("cctv-multi-grid");
+    if (!grid) return null;
+    document.getElementById("cctv-placeholder")?.classList.add("gtag-hidden");
+    const safeKey = playerName.toLowerCase().replace(/[^a-z0-9_-]/g, "_");
+    let card = document.getElementById(`cctv-card-${safeKey}`);
+    if (!card) {
+      card = document.createElement("div");
+      card.id = `cctv-card-${safeKey}`;
+      card.className = "cctv-feed-card";
+      card.innerHTML = `
+        <div class="cctv-card-head">
+          <span class="cctv-rec-dot">● ${playerName.toUpperCase()}</span>
+          <span id="cctv-menu-${safeKey}" class="cctv-menu-pill">MENU: IN-GAME</span>
+          <button type="button" class="cctv-mini-btn" onclick="disconnectSingleCctv('${playerName.replace(/'/g, "")}')">✕</button>
+        </div>
+        <div class="cctv-card-screen">
+          <img id="cctv-img-${safeKey}" alt="CCTV ${playerName}" />
+          <div class="cctv-forced-crt"></div>
+          <div id="cctv-stamp-${safeKey}" class="cctv-hud-stamp">CONNECTING...</div>
+        </div>`;
+      grid.appendChild(card);
     }
-    if (document.pointerLockElement) document.exitPointerLock();
-    screen?.classList.remove("gtag-hidden");
-    const bannedBy = localStorage.getItem("gtag_tempban_by") || "MODERATOR", banReason = localStorage.getItem("gtag_tempban_reason") || "";
-    if (reasonText) reasonText.textContent = banReason ? `BANNED BY ${bannedBy.toUpperCase()} // REASON: ${banReason}` : `TEMPORARILY BANNED BY ${bannedBy.toUpperCase()}.`;
-    const remSec = Math.max(0, Math.ceil((banUntil - Date.now()) / 1000)), hrs = Math.floor(remSec / 3600);
-    const mins = String(Math.floor((remSec % 3600) / 60)).padStart(2, "0"), secs = String(remSec % 60).padStart(2, "0");
-    if (timerText) timerText.textContent = hrs > 0 ? `TIME REMAINING: ${String(hrs).padStart(2, "0")}:${mins}:${secs}` : `TIME REMAINING: ${mins}:${secs}`;
+    return safeKey;
   }
 
-  function startTempBanWatchdog() { applyTempBanState(); if (!tempBanInterval) tempBanInterval = setInterval(applyTempBanState, 1000); }
+  function renderIncomingCctvFrame(fromPlayer, activeMenu, imgData, isPublic) {
+    const safeKey = ensureCctvGridCard(fromPlayer);
+    const stampText = `CAM-${fromPlayer.toUpperCase()} • ${new Date().toLocaleTimeString()}`;
+    if (safeKey) {
+      const img = document.getElementById(`cctv-img-${safeKey}`);
+      const mEl = document.getElementById(`cctv-menu-${safeKey}`);
+      const sEl = document.getElementById(`cctv-stamp-${safeKey}`);
+      if (img) img.src = imgData;
+      if (mEl) mEl.textContent = `VIEWING: ${activeMenu || "IN-GAME"}`;
+      if (sEl) sEl.textContent = stampText;
+    }
+    // Miniplayer is optional: only auto-shows on PUBLIC broadcast or if user already toggled it open
+    const miniBox = document.getElementById("gtag-cctv-miniplayer");
+    if (isPublic && miniBox) miniBox.classList.remove("gtag-hidden");
+    if (miniBox && !miniBox.classList.contains("gtag-hidden")) {
+      const miniImg = document.getElementById("cctv-mini-img"), miniPh = document.getElementById("cctv-mini-placeholder");
+      const miniTitle = document.getElementById("cctv-mini-title"), miniStamp = document.getElementById("cctv-mini-stamp");
+      if (miniImg) { miniImg.src = imgData; miniImg.classList.remove("gtag-hidden"); }
+      miniPh?.classList.add("gtag-hidden");
+      if (miniTitle) miniTitle.textContent = `● ${fromPlayer.toUpperCase()} [${activeMenu || "IN-GAME"}]`;
+      if (miniStamp) miniStamp.textContent = stampText;
+    }
+  }
+
   function handleRelayPacket(senderUserId, body, tsMs = Date.now()) {
-    const isStalePacket = (tsMs && tsMs < PAGE_BOOT_TIME - 2000) || (Date.now() - tsMs > 12000);
+    const isStale = (tsMs && tsMs < PAGE_BOOT_TIME - 2000) || (Date.now() - tsMs > 12000);
     const me = window.getMyGorillaName().toLowerCase(), rawUser = window.getAccountUsername().toLowerCase();
-    const isMeTarget = (t) => { const low = (t || "").toLowerCase(); return low === me || low === rawUser; };
+    const isMe = (t) => { const l = (t || "").toLowerCase(); return l === me || l === rawUser; };
 
     if (body.startsWith("[PRESENCE|") && body.endsWith("]")) {
-      const [name, vipFlag, modFlag] = body.slice(10, -1).split("|");
-      if (name) { onlinePlayers.set(name.toLowerCase(), { name, isVip: vipFlag === "1", isMod: modFlag === "1", lastSeen: tsMs || Date.now() }); refreshLeaderboardAndTargets(); }
+      const [name, vipFlag, modFlag, menu, roomCode, zone] = body.slice(10, -1).split("|");
+      if (name) {
+        onlinePlayers.set(name.toLowerCase(), {
+          name, isVip: vipFlag === "1", isMod: modFlag === "1",
+          menu: menu || "IN-GAME", roomCode: roomCode || "SOLO", zone: zone || "", lastSeen: tsMs || Date.now()
+        });
+        refreshLeaderboardAndTargets();
+      }
       return;
     }
-    if (isStalePacket) return;
+    if (isStale) return;
 
-    if (body.startsWith("[SFX|") && body.endsWith("]")) { const s = body.slice(5, -1).trim(); if (s) window.playMonkeSound?.(s, true); return; }
-    if (body.startsWith("[FRIEND_REQ|") && body.endsWith("]")) { const [f, t] = body.slice(12, -1).split("|"); if (f && isMeTarget(t)) window.receiveFriendRequest?.(f); return; }
-    if (body.startsWith("[FRIEND_ACC|") && body.endsWith("]")) { const [f, t] = body.slice(12, -1).split("|"); if (f && isMeTarget(t)) window.receiveFriendAccept?.(f); return; }
-    if (body.startsWith("[CCTV_REQ|") && body.endsWith("]")) { const [req, t] = body.slice(10, -1).split("|"); if (t && isMeTarget(t)) runFastCctvCaptureLoop(req); return; }
+    if (body.startsWith("[SFX|") && body.endsWith("]")) { window.playMonkeSound?.(body.slice(5, -1).trim(), true); return; }
+    if (body.startsWith("[FRIEND_REQ|") && body.endsWith("]")) { const [f, t] = body.slice(12, -1).split("|"); if (f && isMe(t)) window.receiveFriendRequest?.(f); return; }
+    if (body.startsWith("[FRIEND_ACC|") && body.endsWith("]")) { const [f, t] = body.slice(12, -1).split("|"); if (f && isMe(t)) window.receiveFriendAccept?.(f); return; }
+    if (body.startsWith("[CCTV_REQ|") && body.endsWith("]")) { const [req, t] = body.slice(10, -1).split("|"); if (t && isMe(t)) runFastCctvCaptureLoop(req); return; }
     if (body.startsWith("[CCTV_STOP|") && body.endsWith("]")) {
       const t = body.slice(11, -1);
       if (t === "PUBLIC") { cctvStreamActive = false; document.getElementById("gtag-cctv-miniplayer")?.classList.add("gtag-hidden"); }
-      else if (t && isMeTarget(t)) cctvStreamActive = false;
+      else if (t && isMe(t)) cctvStreamActive = false;
       return;
     }
     if (body.startsWith("[CCTV_FRAME|") && body.endsWith("]")) {
-      const [fromP, dest, ...imgParts] = body.slice(12, -1).split("|"), imgData = imgParts.join("|");
-      const isPub = dest === "PUBLIC", isPriv = isMeTarget(dest) && fromP.toLowerCase() === cctvActiveTarget.toLowerCase();
-      if ((isPub || isPriv) && imgData.startsWith("data:image/")) renderIncomingCctvFrame(fromP, imgData, isPub);
+      const [fromP, dest, menuOrImg, ...rest] = body.slice(12, -1).split("|");
+      const hasMenu = !menuOrImg.startsWith("data:image/");
+      const activeMenu = hasMenu ? menuOrImg : "IN-GAME";
+      const imgData = hasMenu ? rest.join("|") : [menuOrImg, ...rest].join("|");
+      const isPub = dest === "PUBLIC", isPriv = isMe(dest) && cctvActiveTargets.has(fromP.toLowerCase());
+      if ((isPub || isPriv) && imgData.startsWith("data:image/")) renderIncomingCctvFrame(fromP, activeMenu, imgData, isPub);
       return;
     }
     if (body.startsWith("[MOD_ACT|") && body.endsWith("]")) {
       const [act, t, modName] = body.slice(9, -1).split("|");
-      if (t && (t === "ALL" || isMeTarget(t))) {
-        if (act === "toast") { window.playTerminalSfx?.("open"); window.triggerModToast?.("MOD ALERT", `PINGED BY ${modName.toUpperCase()}`); }
-        else if (act === "jumpscare") { window.playMonkeSound?.("banshee", true); window.triggerModToast?.("! WATCH OUT !", "BOOOOOO!"); }
-        else if (act === "freeze") { const c = document.getElementById("unity-canvas"); if (c) c.style.pointerEvents = c.style.pointerEvents === "none" ? "auto" : "none"; window.triggerModToast?.("MOD ACTION", "INPUT FREEZE TOGGLED"); }
+      if (t && (t === "ALL" || isMe(t))) {
+        if (act === "toast") window.triggerModToast?.("MOD ALERT", `PINGED BY ${modName.toUpperCase()}`);
+        else if (act === "jumpscare") { window.playMonkeSound?.("banshee"); window.triggerModToast?.("! WATCH OUT !", "BOOOOOO!"); }
+        else if (act === "flashbang") window.triggerCodFlashbang?.(1.0);
+        else if (act === "freeze") { const c = document.getElementById("unity-canvas"); if (c) c.style.pointerEvents = c.style.pointerEvents === "none" ? "auto" : "none"; }
         else if (act === "kick") window.location.reload();
       }
       return;
     }
-    if (body.startsWith("[VIP_FLARE|") && body.endsWith("]")) {
-      const [sName, ...rest] = body.slice(11, -1).split("|"), msg = rest.join("|"), b = document.getElementById("gtag-vip-flare-banner"), mEl = document.getElementById("vip-flare-msg");
-      if (b && mEl && msg) { document.getElementById("vip-flare-sender").textContent = `[★] VIP BROADCAST // ${sName}`; mEl.innerHTML = ""; mEl.appendChild(buildRichFragment(msg, false).frag); b.classList.remove("gtag-hidden"); setTimeout(() => b.classList.add("gtag-hidden"), 6500); }
-      return;
-    }
-    if (body.startsWith("[MOD_FLARE|") && body.endsWith("]")) {
-      const [sName, ...rest] = body.slice(11, -1).split("|"), msg = rest.join("|"), b = document.getElementById("gtag-mod-flare-banner"), mEl = document.getElementById("mod-flare-msg");
-      if (b && mEl && msg) { document.getElementById("mod-flare-sender").textContent = `[🛡️] DEV BROADCAST // ${sName}`; mEl.innerHTML = ""; mEl.appendChild(buildRichFragment(msg, false).frag); b.classList.remove("gtag-hidden"); window.playTerminalSfx?.("error"); setTimeout(() => b.classList.add("gtag-hidden"), 8000); }
-      return;
-    }
-    if (body.startsWith("[TEMPBAN|") && body.endsWith("]")) {
-      const [t, rawDur, modName, ...rParts] = body.slice(9, -1).split("|");
-      const durMs = String(rawDur || "").endsWith("ms") ? Math.max(1000, parseInt(rawDur, 10) || 60000) : Math.max(1, parseInt(rawDur, 10) || 5) * 60000;
-      if (t && (isMeTarget(t) || (t === "ALL" && (modName || "").toLowerCase() !== me))) {
-        localStorage.setItem("gtag_tempban_until", String(Date.now() + durMs)); localStorage.setItem("gtag_tempban_by", modName || "MODERATOR"); localStorage.setItem("gtag_tempban_reason", rParts.join("|").trim()); startTempBanWatchdog();
-      }
-      return;
-    }
-    if (body.startsWith("[TEMPUNBAN|") && body.endsWith("]")) {
-      const t = body.slice(11, -1).trim();
-      if (t && (t === "ALL" || isMeTarget(t))) { localStorage.removeItem("gtag_tempban_until"); localStorage.removeItem("gtag_tempban_by"); localStorage.removeItem("gtag_tempban_reason"); applyTempBanState(); window.triggerModToast?.("TEMP BAN LIFTED", "ACCESS RESTORED."); }
-      return;
-    }
     if (body.startsWith("[BANANA_SET|")) window.handleBananaRelayPacket?.(body);
+  }
+  function appendChatLine(sender, text, isVip = false, nameColor = "", tsMs = Date.now(), isHistory = false, isMod = false) {
+    const box = document.getElementById("chat-messages"); if (!box) return;
+    const line = document.createElement("div"); line.className = "chat-line mc-msg-card";
+    const header = document.createElement("div"); header.className = "mc-msg-header";
+    const uSpan = document.createElement("span"); uSpan.className = "chat-user";
+    if (nameColor && /^#[0-9a-fA-F]{6}$/.test(nameColor)) uSpan.style.color = nameColor;
+    uSpan.textContent = `${isMod ? "[🛡️] " : ""}${isVip ? "[★] " : ""}${sender}`;
+    uSpan.onclick = () => window.insertChatMention?.(`@${sender}`);
+    const tSpan = document.createElement("span"); tSpan.className = "chat-time";
+    const d = new Date(tsMs); tSpan.textContent = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+    header.append(uSpan, tSpan);
+    const body = document.createElement("div"); body.className = "mc-msg-body";
+    body.appendChild(buildRichFragment(text, true).frag);
+    line.append(header, body); box.appendChild(line); box.scrollTop = box.scrollHeight;
   }
 
   function processTimelineEvent(roomId, ev, isHistory = false) {
@@ -522,282 +424,113 @@
     const seen = getRoomSeenSet(roomId);
     if (ev.event_id && seen.has(ev.event_id)) return;
     if (ev.event_id) seen.add(ev.event_id);
-
     const rawBody = String(ev.content.body), senderId = ev.sender || "", tsMs = ev.origin_server_ts || Date.now();
     if (roomId === relayRoomId) { if (!isHistory) handleRelayPacket(senderId, rawBody, tsMs); return; }
-
-    let displaySender = senderId.replace(/^@/, "").split(":")[0], displayText = rawBody, isVip = senderId !== tokenConfig.guestRelayUser, isMod = false, nameColor = "";
-    const modMatch = rawBody.match(/^\[MOD\|([^|\]]+)(?:\|([^|\]]*))?\]\s*(.*)$/);
-    const stumpMatch = rawBody.match(/^\[STUMP\|([^|\]]+)(?:\|([^|\]]*))?\]\s*(.*)$/);
-    const legacyGuestMatch = rawBody.match(/^\[GUEST\|([^\]]+)\]\s*(.*)$/);
-    if (modMatch) { displaySender = modMatch[1]; nameColor = modMatch[2] || ""; displayText = modMatch[3]; isMod = true; isVip = false; }
-    else if (stumpMatch) { displaySender = stumpMatch[1]; nameColor = stumpMatch[2] || ""; displayText = stumpMatch[3]; isVip = false; }
-    else if (legacyGuestMatch) { displaySender = legacyGuestMatch[1]; displayText = legacyGuestMatch[2]; isVip = false; }
-
-    if (roomId !== currentRoomId) {
-      const isFresh = !isHistory && (Date.now() - tsMs < 15000);
-      const isNotSelf = displaySender.toLowerCase() !== window.getMyGorillaName().toLowerCase() && displaySender.toLowerCase() !== window.getAccountUsername().toLowerCase();
-      if (isFresh && isNotSelf && buildRichFragment(displayText, true).mentionedMe) triggerMentionNotification(displaySender, roomId, displayText);
-      return;
-    }
-    if (!isHistory) {
-      const prev = onlinePlayers.get(displaySender.toLowerCase());
-      onlinePlayers.set(displaySender.toLowerCase(), { name: displaySender, isVip: isVip || Boolean(prev?.isVip), isMod: isMod || Boolean(prev?.isMod), lastSeen: Date.now() });
-      refreshLeaderboardAndTargets();
-    }
-    const flareMatch = displayText.match(/^\[FLARE\|(vip|mod)\|([^|\]]+)\|(.*)\]$/);
-    if (flareMatch) { const [, fType, fSender, fMsg] = flareMatch; appendChatLine(fSender, fMsg, fType === "vip", fType === "vip" ? "#ffaa00" : "#ff4444", tsMs, fType, isHistory, fType === "mod"); return; }
-    const hudShareMatch = displayText.match(/^\[HUD_SHARE\|([^|\]]+)\|([A-Za-z0-9+/=]+)\]$/);
-    if (hudShareMatch) { appendSharedHudCard(displaySender, hudShareMatch[1], hudShareMatch[2], isVip, nameColor, tsMs, isMod); return; }
-    appendChatLine(displaySender, displayText, isVip, nameColor, tsMs, "", isHistory, isMod);
-  }
-  async function startMatrixSyncLoop() {
-    if (isSyncRunning || !activeToken) return;
-    isSyncRunning = true;
-    while (isSyncRunning && activeToken) {
-      try {
-        syncAbortCtrl = new AbortController();
-        const url = syncSinceToken ? `${activeServer}/_matrix/client/v3/sync?since=${encodeURIComponent(syncSinceToken)}&timeout=25000` : `${activeServer}/_matrix/client/v3/sync?timeout=0`;
-        const res = await fetch(url, { headers: getAuthHeaders(false), signal: syncAbortCtrl.signal });
-        if (!res.ok) { if (res.status === 401) { window.logoutMatrixSession("SESSION EXPIRED."); break; } await new Promise((r) => setTimeout(r, 3000)); continue; }
-        const data = await res.json(); syncSinceToken = data.next_batch || syncSinceToken;
-        Object.entries(data.rooms?.join || {}).forEach(([rId, rData]) => (rData.timeline?.events || []).forEach((ev) => processTimelineEvent(rId, ev, false)));
-      } catch (err) { if (err?.name === "AbortError") break; await new Promise((r) => setTimeout(r, 3000)); }
-    }
-    isSyncRunning = false;
+    if (roomId !== currentRoomId) return;
+    let disp = senderId.replace(/^@/, "").split(":")[0], text = rawBody, isVip = senderId !== tokenConfig.guestRelayUser, isMod = false, col = "";
+    const mm = rawBody.match(/^\[MOD\|([^|\]]+)(?:\|([^|\]]*))?\]\s*(.*)$/), sm = rawBody.match(/^\[STUMP\|([^|\]]+)(?:\|([^|\]]*))?\]\s*(.*)$/);
+    if (mm) { disp = mm[1]; col = mm[2] || ""; text = mm[3]; isMod = true; isVip = false; }
+    else if (sm) { disp = sm[1]; col = sm[2] || ""; text = sm[3]; isVip = false; }
+    appendChatLine(disp, text, isVip, col, tsMs, isHistory, isMod);
   }
 
   async function enterConnectedSession() {
     window.isMatrixConnected = true;
-    document.getElementById("matrix-login-box")?.classList.add("gtag-hidden"); document.getElementById("matrix-chat-box")?.classList.remove("gtag-hidden");
-    resetInactivityTimer(); relayRoomId = await resolveAndJoinRoom(RELAY_ROOM_ALIAS); dataRoomId = await resolveAndJoinRoom(DATA_ROOM_ALIAS); joinedRooms = [];
+    document.getElementById("matrix-login-box")?.classList.add("gtag-hidden");
+    document.getElementById("matrix-chat-box")?.classList.remove("gtag-hidden");
+    relayRoomId = await resolveAndJoinRoom(RELAY_ROOM_ALIAS);
+    dataRoomId = await resolveAndJoinRoom(DATA_ROOM_ALIAS);
+    joinedRooms = [];
     try {
-      const rRes = await fetch(`./rooms.json?t=${Date.now()}`, { cache: "no-store" });
+      const rRes = await fetch(`./data/rooms.json?t=${Date.now()}`, { cache: "no-store" });
       for (const r of (rRes.ok ? await rRes.json() : [])) {
         const rId = await resolveAndJoinRoom(r.alias || r.roomId);
         if (rId) { if (r.id === "general" || !generalRoomId) generalRoomId = rId; joinedRooms.push({ id: rId, name: String(r.name || "#ROOM").toUpperCase(), readOnly: Boolean(r.modOnly) }); }
       }
     } catch (_) {}
-    if (joinedRooms.length === 0) { generalRoomId = await resolveAndJoinRoom(GENERAL_ROOM_ALIAS); if (generalRoomId) joinedRooms.push({ id: generalRoomId, name: "#GENERAL", readOnly: false }); }
-    currentRoomId = generalRoomId; renderRoomSidebar(); await loadRoomHistory(currentRoomId, 100); await window.GorillaStorage?.pullFromCloud?.();
-    updateAccountStatusUI(); window.renderFriendsList?.(); sendPresenceHeartbeat();
-    clearInterval(heartbeatTimer); heartbeatTimer = setInterval(sendPresenceHeartbeat, 25000); startMatrixSyncLoop();
+    currentRoomId = generalRoomId;
+    const list = document.getElementById("room-sidebar-list");
+    if (list) { list.innerHTML = ""; joinedRooms.forEach((rm) => { const b = document.createElement("button"); b.className = `gtag-room-item mc-channel-item ${rm.id === currentRoomId ? "active" : ""}`; b.textContent = rm.name; b.onclick = () => { currentRoomId = rm.id; }; list.appendChild(b); }); }
+    await window.GorillaStorage?.pullFromCloud?.();
+    sendPresenceHeartbeat();
+    clearInterval(heartbeatTimer); heartbeatTimer = setInterval(sendPresenceHeartbeat, 15000);
+    if (!isSyncRunning) {
+      isSyncRunning = true;
+      (async () => {
+        while (isSyncRunning && activeToken) {
+          try {
+            syncAbortCtrl = new AbortController();
+            const url = syncSinceToken ? `${activeServer}/_matrix/client/v3/sync?since=${encodeURIComponent(syncSinceToken)}&timeout=25000` : `${activeServer}/_matrix/client/v3/sync?timeout=0`;
+            const res = await fetch(url, { headers: getAuthHeaders(false), signal: syncAbortCtrl.signal });
+            if (res.ok) { const d = await res.json(); syncSinceToken = d.next_batch || syncSinceToken; Object.entries(d.rooms?.join || {}).forEach(([rId, rD]) => (rD.timeline?.events || []).forEach((ev) => processTimelineEvent(rId, ev, false))); }
+          } catch (_) { await new Promise((r) => setTimeout(r, 2500)); }
+        }
+      })();
+    }
   }
 
-  window.sendVipBroadcastFlare = async function () {
-    if (isNormalAccount || !activeToken || !relayRoomId) return;
-    const input = document.getElementById("vip-flare-input"), msg = (input?.value || "").trim(); if (!msg) return;
-    input.value = ""; document.getElementById("vip-flare-emoji-picker")?.classList.add("gtag-hidden");
-    await sendRoomText(relayRoomId, `[VIP_FLARE|${window.getMyGorillaName()}|${msg}]`);
-    if (generalRoomId) await sendRoomText(generalRoomId, `[FLARE|vip|${window.getMyGorillaName()}|${msg}]`);
-  };
-
-  window.sendModBroadcastFlare = async function () {
-    if (!modFeaturesUnlocked || !relayRoomId) return;
-    const input = document.getElementById("mod-flare-input"), msg = (input?.value || "").trim(); if (!msg) return;
-    input.value = ""; document.getElementById("mod-flare-emoji-picker")?.classList.add("gtag-hidden");
-    await sendRoomText(relayRoomId, `[MOD_FLARE|${window.getMyGorillaName()}|${msg}]`);
-    if (generalRoomId) await sendRoomText(generalRoomId, `[FLARE|mod|${window.getMyGorillaName()}|${msg}]`);
-  };
-  window.sendStumpChatInput = async function () {
-    const activeRoom = joinedRooms.find((r) => r.id === currentRoomId);
-    if (activeRoom?.readOnly && !modFeaturesUnlocked) { window.playTerminalSfx?.("error"); window.triggerModToast?.("MOD ONLY ROOM", `ONLY MODERATORS CAN TYPE IN ${activeRoom.name}.`); return; }
-    const input = document.getElementById("chat-input"), raw = (input?.value || "").trim(); if (!raw || !currentRoomId || !activeToken) return;
-    input.value = ""; document.getElementById("chat-emoji-picker")?.classList.add("gtag-hidden"); document.getElementById("chat-mention-popup")?.classList.add("gtag-hidden");
-    const prefixTag = window.getBananaChatTags?.() || "", formattedMsg = prefixTag ? `${prefixTag} ${raw}` : raw, nameCol = window.getPremiumNameColor?.() || "";
-    const outbound = modFeaturesUnlocked ? `[MOD|${window.getMyGorillaName()}|${nameCol}] ${formattedMsg}` : isNormalAccount ? `[STUMP|${window.getMyGorillaName()}|${nameCol}] ${formattedMsg}` : formattedMsg;
-    await sendRoomText(currentRoomId, outbound);
-  };
-
-  window.registerNormalAccount = async function () {
-    await window.loadGorillaTokens();
-    const relayToken = tokenConfig.guestRelayToken, relayUser = tokenConfig.guestRelayUser || "@meebo:matrix.org";
-    if (!relayToken || relayToken === "PASTE_MEEBO_ACCESS_TOKEN_HERE") { setLoginError("SET guestRelayToken IN tokens.json FIRST."); return; }
-    const rawUser = (document.getElementById("normal-reg-user")?.value || "").trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 16);
-    const pass = document.getElementById("normal-reg-pass")?.value || "", confirm = document.getElementById("normal-reg-confirm")?.value || "";
-    if (rawUser.length < 3 || pass.length < 4 || pass !== confirm) { setLoginError("CHECK USERNAME (3+) & MATCHING PASSWORDS (4+)."); return; }
-    setLoginError("CREATING STUMP ACCOUNT...", true);
-    try {
-      const dRoom = await resolveAndJoinRoom(DATA_ROOM_ALIAS, relayToken), stateKey = `acct_${rawUser.toLowerCase()}`;
-      const checkRes = await fetch(`${DEFAULT_SERVER}/_matrix/client/v3/rooms/${encodeURIComponent(dRoom)}/state/${encodeURIComponent(ACCOUNT_EVENT_TYPE)}/${encodeURIComponent(stateKey)}`, { headers: getAuthHeaders(false, relayToken) });
-      if (checkRes.ok) { setLoginError("USERNAME ALREADY TAKEN."); return; }
-      const passwordHash = await hashAccountPassword(rawUser, pass);
-      const createRes = await fetch(`${DEFAULT_SERVER}/_matrix/client/v3/rooms/${encodeURIComponent(dRoom)}/state/${encodeURIComponent(ACCOUNT_EVENT_TYPE)}/${encodeURIComponent(stateKey)}`, {
-        method: "PUT", headers: getAuthHeaders(true, relayToken), body: JSON.stringify({ username: rawUser, passwordHash, createdAt: Date.now() })
-      });
-      if (!createRes.ok) { setLoginError(`REGISTER FAILED (${createRes.status})`); return; }
-      activeServer = DEFAULT_SERVER; activeToken = relayToken; activeUserId = relayUser; isNormalAccount = true; accountUsername = rawUser; dataRoomId = dRoom;
-      localStorage.setItem("gtag_normal_user", rawUser); localStorage.setItem("gtag_normal_hash", passwordHash);
-      localStorage.removeItem("gtag_mx_token"); localStorage.removeItem("gtag_mx_user"); localStorage.removeItem("gtag_mx_device_id");
-      setLoginError(""); await enterConnectedSession(); await window.GorillaStorage?.pushToCloud?.();
-    } catch (_) { setLoginError("NETWORK ERROR."); }
-  };
-
-  window.loginNormalAccount = async function (autoUser = "", autoHash = "") {
-    await window.loadGorillaTokens();
-    const relayToken = tokenConfig.guestRelayToken, relayUser = tokenConfig.guestRelayUser || "@meebo:matrix.org";
-    const rawUser = autoUser || (document.getElementById("normal-user-input")?.value || "").trim().replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 16);
-    const pass = document.getElementById("normal-pass-input")?.value || "";
-    if (!relayToken || !rawUser || (!autoHash && !pass)) { if (!autoUser) setLoginError("ENTER USERNAME & PASSWORD."); return false; }
-    try {
-      const dRoom = await resolveAndJoinRoom(DATA_ROOM_ALIAS, relayToken), stateKey = `acct_${rawUser.toLowerCase()}`;
-      const res = await fetch(`${DEFAULT_SERVER}/_matrix/client/v3/rooms/${encodeURIComponent(dRoom)}/state/${encodeURIComponent(ACCOUNT_EVENT_TYPE)}/${encodeURIComponent(stateKey)}`, { headers: getAuthHeaders(false, relayToken) });
-      if (!res.ok) { if (!autoUser) setLoginError("ACCOUNT NOT FOUND."); return false; }
-      const record = await res.json(), expectedHash = autoHash || (await hashAccountPassword(rawUser, pass));
-      if (record?.passwordHash !== expectedHash) { if (!autoUser) setLoginError("INCORRECT PASSWORD."); return false; }
-      activeServer = DEFAULT_SERVER; activeToken = relayToken; activeUserId = relayUser; isNormalAccount = true; accountUsername = record.username || rawUser; dataRoomId = dRoom;
-      localStorage.setItem("gtag_normal_user", accountUsername); localStorage.setItem("gtag_normal_hash", expectedHash);
-      localStorage.removeItem("gtag_mx_token"); localStorage.removeItem("gtag_mx_user"); localStorage.removeItem("gtag_mx_device_id");
-      setLoginError(""); await enterConnectedSession(); return true;
-    } catch (_) { return false; }
-  };
-  window.loginElementAccount = async function () {
-    const userInput = (document.getElementById("matrix-user-input")?.value || "").trim(), passInput = document.getElementById("matrix-pass-input")?.value || "";
-    if (!userInput || !passInput) { setLoginError("ENTER ELEMENT USERNAME & PASSWORD."); return; }
-    const cleanUser = userInput.startsWith("@") ? userInput : `@${userInput}:matrix.org`, domain = cleanUser.split(":")[1] || "matrix.org";
-    const serverUrl = domain === "matrix.org" ? DEFAULT_SERVER : `https://${domain}`, savedDeviceId = localStorage.getItem("gtag_mx_device_id") || "";
-    const body = { type: "m.login.password", identifier: { type: "m.id.user", user: cleanUser }, password: passInput, initial_device_display_name: "Gorilla OS Web" };
-    if (savedDeviceId) body.device_id = savedDeviceId;
-    try {
-      const res = await fetch(`${serverUrl}/_matrix/client/v3/login`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
-      const data = await res.json();
-      if (!res.ok || !data.access_token) { setLoginError((data.error || "INVALID CREDENTIALS.").toUpperCase()); return; }
-      activeServer = serverUrl; activeToken = data.access_token; activeUserId = data.user_id || cleanUser; isNormalAccount = false; accountUsername = activeUserId.replace(/^@/, "").split(":")[0];
-      localStorage.setItem("gtag_mx_token", activeToken); localStorage.setItem("gtag_mx_user", activeUserId); localStorage.setItem("gtag_mx_server", activeServer);
-      if (data.device_id) localStorage.setItem("gtag_mx_device_id", data.device_id);
-      localStorage.removeItem("gtag_normal_user"); localStorage.removeItem("gtag_normal_hash");
-      setLoginError(""); await enterConnectedSession();
-    } catch (_) { setLoginError("NETWORK ERROR."); }
-  };
-
-  window.logoutMatrixSession = async function (reason = "") {
-    isSyncRunning = false; syncAbortCtrl?.abort(); clearInterval(heartbeatTimer); clearTimeout(inactivityTimer);
-    const tok = activeToken, srv = activeServer, wasVip = Boolean(tok && !isNormalAccount);
-    activeToken = ""; activeUserId = ""; isNormalAccount = false; accountUsername = ""; syncSinceToken = ""; roomSeenEventIds.clear(); window.isMatrixConnected = false;
-    ["gtag_mx_token", "gtag_mx_user", "gtag_mx_device_id", "gtag_normal_user", "gtag_normal_hash"].forEach((k) => localStorage.removeItem(k));
-    if (wasVip) fetch(`${srv}/_matrix/client/v3/logout`, { method: "POST", keepalive: true, headers: { Authorization: `Bearer ${tok}`, "Content-Type": "application/json" }, body: "{}" }).catch(() => {});
-    const chatBox = document.getElementById("chat-messages"); if (chatBox) chatBox.innerHTML = "";
-    document.getElementById("matrix-chat-box")?.classList.add("gtag-hidden"); document.getElementById("matrix-login-box")?.classList.remove("gtag-hidden");
-    updateAccountStatusUI(); if (reason) setLoginError(reason); window.toggleOverlay?.(true, "chat");
-  };
-
-  window.sendSharedHudMenuPacket = async function (hudTitle, encodedPayload) {
-    const targetRoom = currentRoomId || generalRoomId;
-    if (!activeToken || !targetRoom || !encodedPayload) return false;
-    const packet = `[HUD_SHARE|${String(hudTitle || "CUSTOM HUD").replace(/[\[\]|]/g, "").trim().slice(0, 22)}|${encodedPayload}]`;
-    const outbound = modFeaturesUnlocked ? `[MOD|${window.getMyGorillaName()}|${window.getPremiumNameColor?.() || ""}] ${packet}` : isNormalAccount ? `[STUMP|${window.getMyGorillaName()}|${window.getPremiumNameColor?.() || ""}] ${packet}` : packet;
-    return await sendRoomText(targetRoom, outbound);
-  };
-
-  function applyCachedModPortalState() {
-    modFeaturesUnlocked = localStorage.getItem(MOD_CACHE_KEY) === "1";
-    document.getElementById("modfeatures-locked-view")?.classList.toggle("gtag-hidden", modFeaturesUnlocked);
-    document.getElementById("modfeatures-unlocked-view")?.classList.toggle("gtag-hidden", !modFeaturesUnlocked);
-    updateChatInputLockState(); if (modFeaturesUnlocked) { window.renderModFeaturesTargetList?.(); sendPresenceHeartbeat(); }
-  }
-
-  window.unlockModFeatures = async function () {
-    await window.loadGorillaTokens();
-    const input = document.getElementById("modfeatures-code-input"), errEl = document.getElementById("modfeatures-code-error");
-    if (!tokenConfig.modAccessCode || (input?.value || "").trim() !== tokenConfig.modAccessCode) { if (errEl) errEl.textContent = "INVALID MODERATOR CODE."; window.playTerminalSfx?.("error"); return; }
-    localStorage.setItem(MOD_CACHE_KEY, "1"); if (errEl) errEl.textContent = ""; if (input) input.value = "";
-    applyCachedModPortalState(); window.playTerminalSfx?.("open"); window.triggerModToast?.("PORTAL UNLOCKED", "MOD STATUS & [🛡️] BADGE ACTIVE.");
-  };
-
-  window.lockModFeatures = function () { localStorage.removeItem(MOD_CACHE_KEY); window.stopCctvStream?.(); applyCachedModPortalState(); sendPresenceHeartbeat(); };
   window.renderModFeaturesTargetList = function () {
     const list = document.getElementById("modfeatures-target-list"), label = document.getElementById("modfeatures-selected-label");
     if (!list) return; list.innerHTML = "";
     ["ALL", ...Array.from(onlinePlayers.values()).map((p) => p.name)].forEach((targetName) => {
-      const btn = document.createElement("button"); btn.className = `gtag-room-item ${selectedModTarget === targetName ? "active" : ""}`; btn.textContent = targetName;
+      const pInfo = onlinePlayers.get(targetName.toLowerCase());
+      const sub = pInfo ? ` [${pInfo.menu}${pInfo.roomCode !== "HIDDEN" ? ` • ${pInfo.roomCode}` : ""}]` : "";
+      const btn = document.createElement("button");
+      btn.className = `gtag-room-item ${selectedModTarget === targetName ? "active" : ""}`;
+      btn.textContent = `${targetName}${sub}`;
       btn.onclick = () => { selectedModTarget = targetName; if (label) label.textContent = `TARGET: ${selectedModTarget.toUpperCase()}`; window.renderModFeaturesTargetList(); };
       list.appendChild(btn);
     });
   };
 
-  window.toggleCctvMiniplayer = function (forceShow = null) {
-    const mini = document.getElementById("gtag-cctv-miniplayer"); if (!mini) return;
-    mini.classList.toggle("gtag-hidden", !(forceShow !== null ? forceShow : mini.classList.contains("gtag-hidden")));
-  };
-
-  window.toggleCctvPublicBroadcast = function () {
-    cctvPublicBroadcast = !cctvPublicBroadcast;
-    const btn1 = document.getElementById("mp-cctv-pub-btn"), btn2 = document.getElementById("cctv-mini-pub-btn");
-    if (btn1) { btn1.textContent = `PUBLIC: ${cctvPublicBroadcast ? "ON" : "OFF"}`; btn1.classList.toggle("active", cctvPublicBroadcast); }
-    if (btn2) { btn2.textContent = cctvPublicBroadcast ? "PUB: ON" : "PUB: OFF"; btn2.classList.toggle("active", cctvPublicBroadcast); }
-  };
+  window.toggleCctvMiniplayer = (force = null) => { const m = document.getElementById("gtag-cctv-miniplayer"); if (m) m.classList.toggle("gtag-hidden", !(force !== null ? force : m.classList.contains("gtag-hidden"))); };
+  window.toggleCctvPublicBroadcast = () => { cctvPublicBroadcast = !cctvPublicBroadcast; };
 
   window.requestCctvStream = async function () {
     if (!modFeaturesUnlocked || !relayRoomId || !selectedModTarget || selectedModTarget === "ALL") { window.triggerModToast?.("CCTV ERROR", "SELECT A SPECIFIC PLAYER FIRST."); return; }
-    cctvActiveTarget = selectedModTarget; window.toggleCctvMiniplayer(true);
-    const lbl = document.getElementById("cctv-feed-label"), ph = document.getElementById("cctv-placeholder");
-    if (lbl) lbl.textContent = `● REC // ${cctvActiveTarget.toUpperCase()}`; if (ph) { ph.textContent = `STREAMING ${cctvActiveTarget.toUpperCase()}...`; ph.classList.remove("gtag-hidden"); }
-    await sendRoomText(relayRoomId, `[CCTV_REQ|${window.getMyGorillaName()}|${cctvActiveTarget}]`);
+    cctvActiveTargets.add(selectedModTarget.toLowerCase());
+    ensureCctvGridCard(selectedModTarget);
+    const lbl = document.getElementById("cctv-feed-label");
+    if (lbl) lbl.textContent = `● REC // ${cctvActiveTargets.size} FEED(S) ACTIVE`;
+    await sendRoomText(relayRoomId, `[CCTV_REQ|${window.getMyGorillaName()}|${selectedModTarget}]`);
+  };
+
+  window.disconnectSingleCctv = async function (playerName) {
+    cctvActiveTargets.delete(playerName.toLowerCase());
+    const safeKey = playerName.toLowerCase().replace(/[^a-z0-9_-]/g, "_");
+    document.getElementById(`cctv-card-${safeKey}`)?.remove();
+    if (relayRoomId) await sendRoomText(relayRoomId, `[CCTV_STOP|${playerName}]`).catch(() => {});
+    const lbl = document.getElementById("cctv-feed-label");
+    if (lbl) lbl.textContent = cctvActiveTargets.size ? `● REC // ${cctvActiveTargets.size} FEED(S) ACTIVE` : "● REC // STANDBY";
+    if (!cctvActiveTargets.size) document.getElementById("cctv-placeholder")?.classList.remove("gtag-hidden");
   };
 
   window.stopCctvStream = async function () {
-    if (relayRoomId) {
-      if (cctvPublicBroadcast) await sendRoomText(relayRoomId, "[CCTV_STOP|PUBLIC]").catch(() => {});
-      if (cctvActiveTarget) await sendRoomText(relayRoomId, `[CCTV_STOP|${cctvActiveTarget}]`).catch(() => {});
-    }
-    cctvActiveTarget = ""; cctvStreamActive = false;
-    ["gtag-cctv-miniplayer", "cctv-live-img", "cctv-mini-img"].forEach((id) => document.getElementById(id)?.classList.add("gtag-hidden"));
+    for (const target of Array.from(cctvActiveTargets)) { if (relayRoomId) await sendRoomText(relayRoomId, `[CCTV_STOP|${target}]`).catch(() => {}); }
+    cctvActiveTargets.clear(); cctvStreamActive = false;
+    const grid = document.getElementById("cctv-multi-grid"); if (grid) grid.innerHTML = "";
+    document.getElementById("cctv-placeholder")?.classList.remove("gtag-hidden");
+    document.getElementById("gtag-cctv-miniplayer")?.classList.add("gtag-hidden");
   };
-  window.sendModTargetAction = async function (act) { if (modFeaturesUnlocked && relayRoomId) { await sendRoomText(relayRoomId, `[MOD_ACT|${act}|${selectedModTarget}|${window.getMyGorillaName()}]`); window.triggerModToast?.("ACTION SENT", `${act.toUpperCase()} -> ${selectedModTarget.toUpperCase()}`); } };
-  window.triggerTempBan = async function () {
-    if (!modFeaturesUnlocked || !relayRoomId) return;
-    const amt = Math.max(1, parseInt(document.getElementById("mod-ban-amount")?.value ?? "10", 10) || 10);
-    const map = { sec: 1000, min: 60000, hr: 3600000, day: 86400000 }, unit = document.getElementById("mod-ban-unit")?.value || "min";
-    const reason = (document.getElementById("mod-ban-reason")?.value || "").replace(/[\[\]|]/g, "").trim().slice(0, 80);
-    await sendRoomText(relayRoomId, `[TEMPBAN|${selectedModTarget}|${amt * (map[unit] || 60000)}ms|${window.getMyGorillaName()}|${reason}]`);
-    window.triggerModToast?.("TEMP BAN SENT", `BANNED ${selectedModTarget.toUpperCase()}.`);
-  };
-  window.triggerTempUnban = async function () { if (modFeaturesUnlocked && relayRoomId) { await sendRoomText(relayRoomId, `[TEMPUNBAN|${selectedModTarget}]`); window.triggerModToast?.("UNBAN SENT", `UNBANNED ${selectedModTarget.toUpperCase()}.`); } };
-  window.setMyBananaCount = function () { if (modFeaturesUnlocked) { const amt = Math.max(0, parseInt(document.getElementById("mod-bn-amt")?.value || "0", 10) || 0); localStorage.setItem("gtag_bananas", String(amt)); window.handleBananaRelayPacket?.(`[BANANA_SET|${window.getMyGorillaName()}|${amt}]`); } };
-  window.setTargetBananaCount = async function () { if (modFeaturesUnlocked && relayRoomId) { const amt = Math.max(0, parseInt(document.getElementById("mod-bn-amt")?.value || "0", 10) || 0); await sendRoomText(relayRoomId, `[BANANA_SET|${selectedModTarget}|${amt}]`); window.triggerModToast?.("BANANAS SET", `${selectedModTarget.toUpperCase()} -> ${amt} BN`); } };
 
-  function getFriendsData() { try { const d = JSON.parse(localStorage.getItem("gtag_friends") || "{}"); return { friends: Array.isArray(d.friends) ? d.friends : [], incoming: Array.isArray(d.incoming) ? d.incoming : [] }; } catch (_) { return { friends: [], incoming: [] }; } }
-  function saveFriendsData(d) { localStorage.setItem("gtag_friends", JSON.stringify(d)); window.renderFriendsList?.(); }
-  window.sendFriendRequest = async function () { const inp = document.getElementById("friend-add-input"), t = (inp?.value || "").replace(/[\[\]|]/g, "").trim(), me = window.getMyGorillaName(); if (t && activeToken && relayRoomId && t.toLowerCase() !== me.toLowerCase()) { inp.value = ""; await sendRoomText(relayRoomId, `[FRIEND_REQ|${me}|${t}]`); window.triggerModToast?.("FRIEND REQUEST", `SENT TO ${t.toUpperCase()}.`); } };
-  window.receiveFriendRequest = function (from) { const d = getFriendsData(); if (!d.friends.some((f) => f.toLowerCase() === from.toLowerCase()) && !d.incoming.some((f) => f.toLowerCase() === from.toLowerCase())) { d.incoming.push(from); saveFriendsData(d); window.triggerModToast?.("FRIEND REQUEST", `${from.toUpperCase()} WANTS TO BE FRIENDS!`); } };
-  window.acceptFriendRequest = async function (from) { const d = getFriendsData(); d.incoming = d.incoming.filter((f) => f.toLowerCase() !== from.toLowerCase()); if (!d.friends.some((f) => f.toLowerCase() === from.toLowerCase())) d.friends.push(from); saveFriendsData(d); if (activeToken && relayRoomId) await sendRoomText(relayRoomId, `[FRIEND_ACC|${window.getMyGorillaName()}|${from}]`); };
-  window.receiveFriendAccept = function (from) { const d = getFriendsData(); if (!d.friends.some((f) => f.toLowerCase() === from.toLowerCase())) { d.friends.push(from); saveFriendsData(d); window.triggerModToast?.("FRIEND ADDED", `${from.toUpperCase()} ACCEPTED!`); } };
-  window.removeFriend = function (name) { const d = getFriendsData(); d.friends = d.friends.filter((f) => f.toLowerCase() !== name.toLowerCase()); d.incoming = d.incoming.filter((f) => f.toLowerCase() !== name.toLowerCase()); saveFriendsData(d); };
-  window.renderFriendsList = function () {
-    const reqEl = document.getElementById("friends-request-list"), listEl = document.getElementById("friends-list-container"); if (!reqEl || !listEl) return;
-    const { friends, incoming } = getFriendsData(); reqEl.innerHTML = ""; listEl.innerHTML = "";
-    incoming.forEach((n) => { const r = document.createElement("div"); r.className = "lb-row"; r.innerHTML = `<span style="color:#ffaa00;">REQ: ${n}</span>`; const b = document.createElement("button"); b.className = "gtag-btn"; b.style.cssText = "font-size:6px;padding:3px 6px;"; b.textContent = "ACCEPT"; b.onclick = () => window.acceptFriendRequest(n); r.appendChild(b); reqEl.appendChild(r); });
-    if (friends.length === 0) { listEl.innerHTML = `<div style="font-size:6.5px;color:#6b8e6b;">NO FRIENDS ADDED YET</div>`; return; }
-    friends.forEach((n) => { const on = onlinePlayers.has(n.toLowerCase()), r = document.createElement("div"); r.className = "lb-row"; r.innerHTML = `<span>${n} <span style="color:${on ? "#33ff33" : "#666"};">(${on ? "ONLINE" : "OFFLINE"})</span></span>`; const b = document.createElement("button"); b.className = "gtag-btn modfeat-tab-btn"; b.style.cssText = "font-size:6px;padding:2px 5px;"; b.textContent = "✕"; b.onclick = () => window.removeFriend(n); r.appendChild(b); listEl.appendChild(r); });
+  window.sendModTargetAction = async (act) => { if (modFeaturesUnlocked && relayRoomId) await sendRoomText(relayRoomId, `[MOD_ACT|${act}|${selectedModTarget}|${window.getMyGorillaName()}]`); };
+  window.unlockModFeatures = async function () {
+    await window.loadGorillaTokens();
+    const inp = document.getElementById("modfeatures-code-input");
+    if (!tokenConfig.modAccessCode || (inp?.value || "").trim() !== tokenConfig.modAccessCode) { window.playTerminalSfx?.("error"); return; }
+    localStorage.setItem(MOD_CACHE_KEY, "1"); modFeaturesUnlocked = true;
+    document.getElementById("modfeatures-locked-view")?.classList.add("gtag-hidden");
+    document.getElementById("modfeatures-unlocked-view")?.classList.remove("gtag-hidden");
+    window.renderModFeaturesTargetList?.(); sendPresenceHeartbeat();
   };
-  function initMiniplayerDrag() {
-    const box = document.getElementById("gtag-cctv-miniplayer"), handle = document.getElementById("cctv-mini-drag"); if (!box || !handle) return;
-    let drag = false, sx = 0, sy = 0, ol = 0, ot = 0;
-    handle.addEventListener("mousedown", (e) => { if (e.target.closest("button")) return; drag = true; const r = box.getBoundingClientRect(); sx = e.clientX; sy = e.clientY; ol = r.left; ot = r.top; box.style.left = `${ol}px`; box.style.top = `${ot}px`; box.style.right = "auto"; box.style.bottom = "auto"; e.preventDefault(); });
-    window.addEventListener("mousemove", (e) => { if (drag) { box.style.left = `${Math.max(0, Math.min(window.innerWidth - 120, ol + e.clientX - sx))}px`; box.style.top = `${Math.max(0, Math.min(window.innerHeight - 60, ot + e.clientY - sy))}px`; } });
-    window.addEventListener("mouseup", () => { drag = false; });
-  }
-
-  window.refreshAccountHeaderStatus = updateAccountStatusUI;
+  window.lockModFeatures = () => { localStorage.removeItem(MOD_CACHE_KEY); modFeaturesUnlocked = false; window.stopCctvStream?.(); };
+  window.sendStumpChatInput = async () => { const inp = document.getElementById("chat-input"), raw = (inp?.value || "").trim(); if (!raw || !currentRoomId || !activeToken) return; inp.value = ""; await sendRoomText(currentRoomId, modFeaturesUnlocked ? `[MOD|${window.getMyGorillaName()}|] ${raw}` : `[STUMP|${window.getMyGorillaName()}|] ${raw}`); };
 
   document.addEventListener("DOMContentLoaded", async () => {
-    startTempBanWatchdog(); applyCachedModPortalState(); initMiniplayerDrag();
+    window.syncRoomStatusSettingUI?.();
     await window.loadGorillaTokens(); await window.loadGorillaEmojis();
-    document.getElementById("chat-input")?.addEventListener("input", updateMentionAutocomplete);
-    document.getElementById("normal-login-btn")?.addEventListener("click", () => window.loginNormalAccount());
-    document.getElementById("normal-register-btn")?.addEventListener("click", () => window.registerNormalAccount());
-    document.getElementById("matrix-login-btn")?.addEventListener("click", window.loginElementAccount);
-    document.getElementById("matrix-logout-btn")?.addEventListener("click", () => window.logoutMatrixSession());
     document.getElementById("chat-send-btn")?.addEventListener("click", window.sendStumpChatInput);
-    document.getElementById("btn-add-room")?.addEventListener("click", async () => {
-      const alias = prompt("ENTER MATRIX ROOM ALIAS (#room:matrix.org):"); if (!alias) return;
-      const roomId = await resolveAndJoinRoom(alias.trim());
-      if (roomId && !joinedRooms.some((r) => r.id === roomId)) { joinedRooms.push({ id: roomId, name: alias.trim().toUpperCase(), readOnly: false }); currentRoomId = roomId; renderRoomSidebar(); await loadRoomHistory(roomId, 100); }
-    });
-    const svTok = localStorage.getItem("gtag_mx_token"), svUsr = localStorage.getItem("gtag_mx_user"), svSrv = localStorage.getItem("gtag_mx_server") || DEFAULT_SERVER;
-    const nmUsr = localStorage.getItem("gtag_normal_user"), nmHsh = localStorage.getItem("gtag_normal_hash");
-    if (svTok && svUsr) { activeToken = svTok; activeUserId = svUsr; activeServer = svSrv; isNormalAccount = false; accountUsername = activeUserId.replace(/^@/, "").split(":")[0]; await enterConnectedSession(); }
-    else if (nmUsr && nmHsh) { if (!(await window.loginNormalAccount(nmUsr, nmHsh))) { updateAccountStatusUI(); window.toggleOverlay?.(true, "chat"); } }
-    else { updateAccountStatusUI(); window.toggleOverlay?.(true, "chat"); }
-});
+    const svTok = localStorage.getItem("gtag_mx_token"), svUsr = localStorage.getItem("gtag_mx_user");
+    if (svTok && svUsr) { activeToken = svTok; activeUserId = svUsr; accountUsername = svUsr.replace(/^@/, "").split(":")[0]; await enterConnectedSession(); }
+  });
 })();
