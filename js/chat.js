@@ -50,9 +50,18 @@
     ];
 
     let lastHeartbeatAt = 0;
+    let lastDebugNote = "";
 
-    function updateTelemetry(newCode, newZone) {
+    function refreshAboutLine() {
+      const dbgEl = document.getElementById("about-photon-debug");
+      if (!dbgEl) return;
+      const base = `CODE: ${window.currentPhotonTelemetry.code} | ZONE: ${window.currentPhotonTelemetry.zone}`;
+      dbgEl.textContent = lastDebugNote ? `${base} (${lastDebugNote})` : base;
+    }
+
+    function updateTelemetry(newCode, newZone, note = "") {
       let changed = false;
+      if (note) lastDebugNote = note;
       if (newCode && window.currentPhotonTelemetry.code !== newCode) {
         window.currentPhotonTelemetry.code = newCode;
         changed = true;
@@ -61,10 +70,7 @@
         window.currentPhotonTelemetry.zone = newZone;
         changed = true;
       }
-      const dbgEl = document.getElementById("about-photon-debug");
-      if (dbgEl) {
-        dbgEl.textContent = `CODE: ${window.currentPhotonTelemetry.code} | ZONE: ${window.currentPhotonTelemetry.zone}`;
-      }
+      refreshAboutLine();
       if (changed && typeof sendPresenceHeartbeat === "function" && Date.now() - lastHeartbeatAt > 1200) {
         lastHeartbeatAt = Date.now();
         sendPresenceHeartbeat();
@@ -75,31 +81,25 @@
       if (!rawStr || typeof rawStr !== "string") return;
       const up = rawStr.toUpperCase();
 
-      // Exact Boolonx GTag Web room lookup log: "group id to look up: TSALUS"
+      if (up.includes("32757") || up.includes("MAX CCU")) {
+        updateTelemetry("NONE", "", "PHOTON SERVER FULL (20 CCU)");
+        return;
+      }
       const groupMatch = up.match(/GROUP ID TO LOOK UP:\s*([A-Z0-9_-]{1,16})/);
       if (groupMatch && groupMatch[1]) {
-        updateTelemetry(groupMatch[1], "");
+        updateTelemetry(groupMatch[1], "", "CONNECTED");
         return;
       }
-
-      // Reset on room leave / disconnect
       if (/ONLEFTROOM|LEFT ROOM|DISCONNECTED FROM PHOTON|LEAVING ROOM/.test(up)) {
-        updateTelemetry("NONE", "");
+        updateTelemetry("NONE", "", "LEFT ROOM");
         return;
       }
-
-      // Fallback room patterns
       const roomMatch = up.match(/(?:JOINSPECIFICROOM|JOINROOM|JOINED ROOM|CURRENT ROOM|ATTEMPTING TO JOIN)[:=\s"']+([A-Z0-9_-]{1,16})/);
       if (roomMatch && !["NONE", "NULL", "ROOM", "CODE", "JOIN", "GAME", "TRUE", "FALSE"].includes(roomMatch[1])) {
-        updateTelemetry(roomMatch[1], "");
+        updateTelemetry(roomMatch[1], "", "CONNECTED");
       }
-
-      // Classic Boolonx GTag map zones
       for (const z of ZONE_PATTERNS) {
-        if (z.re.test(up)) {
-          updateTelemetry("", z.name);
-          break;
-        }
+        if (z.re.test(up)) { updateTelemetry("", z.name); break; }
       }
     }
 
@@ -116,28 +116,63 @@
       }
     });
 
-    // Also detect Photon WebSocket Leave (OpCode 254) so leaving a room resets to NONE
-    const OrigWS = window.WebSocket;
-    if (OrigWS) {
-      window.WebSocket = function (...args) {
-        const ws = new OrigWS(...args), origSend = ws.send;
-        ws.send = function (data) {
-          try {
-            if (data instanceof ArrayBuffer) {
-              const b = new Uint8Array(data);
-              if (b.length >= 3 && b[0] === 0xF3 && (b[1] & 0x7F) === 2 && b[2] === 254) updateTelemetry("NONE", "");
+    // Parse Photon Protocol 1.6 (0x73 2-byte len) & Protocol 1.8 (0x61 1-byte len) RoomName (param 0xFF)
+    function parsePhotonBytes(bytes) {
+      if (!bytes || bytes.length < 4 || bytes[0] !== 0xF3) return;
+      const msgType = bytes[1] & 0x7F;
+      const opCode = bytes[2];
+      if (opCode === 254 && msgType === 2) { updateTelemetry("NONE", "", "LEFT ROOM"); return; }
+
+      if ((opCode === 225 || opCode === 226 || opCode === 227) && (msgType === 2 || msgType === 3)) {
+        for (let i = 3; i < bytes.length - 4; i++) {
+          if (bytes[i] !== 0xFF) continue;
+          let roomStr = "";
+          if (bytes[i + 1] === 0x73 && i + 4 <= bytes.length) {
+            const len = (bytes[i + 2] << 8) | bytes[i + 3];
+            if (len >= 1 && len <= 24 && i + 4 + len <= bytes.length) {
+              roomStr = new TextDecoder("utf-8").decode(bytes.subarray(i + 4, i + 4 + len));
             }
-          } catch (_) {}
-          return origSend.apply(this, arguments);
-        };
-        return ws;
-      };
-      window.WebSocket.prototype = OrigWS.prototype;
+          } else if (bytes[i + 1] === 0x61 && i + 3 <= bytes.length) {
+            const len = bytes[i + 2];
+            if (len >= 1 && len <= 24 && i + 3 + len <= bytes.length) {
+              roomStr = new TextDecoder("latin1").decode(bytes.subarray(i + 3, i + 3 + len));
+            }
+          }
+          const cleanRoom = roomStr.trim().toUpperCase();
+          if (/^[A-Z0-9_-]{1,20}$/.test(cleanRoom)) {
+            updateTelemetry(cleanRoom, "", "CONNECTED");
+            return;
+          }
+        }
+      }
+      if (opCode === 252 || opCode === 253) {
+        const text = new TextDecoder("latin1").decode(bytes).toUpperCase();
+        for (const z of ZONE_PATTERNS) { if (z.re.test(text)) { updateTelemetry("", z.name); break; } }
+      }
+    }
+
+    function handlePacketData(data) {
+      try {
+        if (data instanceof ArrayBuffer) parsePhotonBytes(new Uint8Array(data));
+        else if (ArrayBuffer.isView(data)) parsePhotonBytes(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+        else if (data instanceof Blob) data.arrayBuffer().then((b) => parsePhotonBytes(new Uint8Array(b))).catch(() => {});
+      } catch (_) {}
     }
 
     window.setGorillaPhotonStatus = function (code, zone) {
       updateTelemetry(code ? String(code).toUpperCase().slice(0, 12) : "", zone ? String(zone).toUpperCase().slice(0, 14) : "");
     };
+
+    const OrigWS = window.WebSocket;
+    if (OrigWS) {
+      window.WebSocket = function (...args) {
+        const ws = new OrigWS(...args), origSend = ws.send;
+        ws.send = function (data) { handlePacketData(data); return origSend.apply(this, arguments); };
+        ws.addEventListener("message", (ev) => handlePacketData(ev.data));
+        return ws;
+      };
+      window.WebSocket.prototype = OrigWS.prototype;
+    }
   })();
 
   const onlinePlayers = new Map(), roomSeenEventIds = new Map(), customEmojiMap = new Map();
