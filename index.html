@@ -4,19 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Gorilla Tag Web // Gorilla OS 2.6</title>
-  <link rel="preconnect" href="https://googleapis.com" />
-  <link href="https://googleapis.com" rel="stylesheet" />
-  <link rel="stylesheet" href="style.css?v=38" />
+  <link rel="stylesheet" href="css/style.css?v=41" />
   <script>
-    window.addEventListener('error', function(e) {
-      console.error('SCRIPT ERROR:', e.message, e.filename, e.lineno);
-    });
     (function preserveWebGLBuffer() {
       const origGetContext = HTMLCanvasElement.prototype.getContext;
       HTMLCanvasElement.prototype.getContext = function(type, attrs) {
-        if (type === "webgl" || type === "webgl2") {
-          attrs = Object.assign({}, attrs, { preserveDrawingBuffer: true });
-        }
+        if (type === "webgl" || type === "webgl2") attrs = Object.assign({}, attrs, { preserveDrawingBuffer: true });
         return origGetContext.call(this, type, attrs);
       };
     })();
@@ -28,8 +21,7 @@
         const ctx = new OrigCtx(...args);
         if (!window.__isGorillaOsAudio) {
           const masterGain = ctx.createGain();
-          const savedVol = Number(window.gtagMods?.gameVol ?? 100) / 100;
-          masterGain.gain.value = Math.max(0, Math.min(1, savedVol));
+          masterGain.gain.value = Math.max(0, Math.min(1, Number(window.gtagMods?.gameVol ?? 100) / 100));
           masterGain.connect(ctx.destination);
           window.__unityGainNodes.push({ ctx, masterGain });
           Object.defineProperty(ctx, "destination", { get: () => masterGain });
@@ -45,8 +37,6 @@
 <body>
   <div id="unity-container">
     <canvas id="unity-canvas"></canvas>
-
-    <!-- POLISHED CRT BOOT SCREEN WITH MODE SELECTOR -->
     <div id="gtag-loading">
       <div class="boot-bezel-card">
         <div class="boot-os-badge">GORILLA OS 2.6 // STUMP KERNEL</div>
@@ -61,14 +51,17 @@
     </div>
   </div>
 
+  <!-- COD FLASHBANG LAYER -->
+  <div id="gtag-flashbang-layer" class="gtag-hidden">
+    <img id="gtag-flashbang-afterimage" alt="" />
+  </div>
+
   <!-- SCREEN FILTERS & OVERLAYS -->
   <div id="crt-overlay" class="gtag-hidden"></div>
   <div id="gtag-crosshair" class="gtag-hidden">+</div>
   <div id="gtag-vignette" class="gtag-hidden"></div>
   <div id="gtag-speedlines" class="gtag-hidden"></div>
   <div id="gtag-cinematic" class="gtag-hidden"><div class="gtag-bar-top"></div><div class="gtag-bar-bottom"></div></div>
-
-  <!-- LIVE CUSTOM HUD MENUS CONTAINER -->
   <div id="gtag-custom-hud-layer"></div>
   <div id="gtag-zip-mod-layer"></div>
 
@@ -77,51 +70,18 @@
     <div></div><div class="gtag-key-cap" data-key="W">W</div><div></div>
     <div class="gtag-key-cap" data-key="A">A</div><div class="gtag-key-cap" data-key="S">S</div><div class="gtag-key-cap" data-key="D">D</div>
   </div>
-  <div id="gtag-hud-hint" title="Drag to move">[TAB] HOME | [T] MONKECORD | [B] SFX</div>
+  <div id="gtag-hud-hint" title="Drag to move">[TAB] HOME | [T] CHAT | [F] FLASH</div>
   <div id="gtag-leaderboard" title="Drag to move">
     <div class="gtag-lb-header"><span>ONLINE MONKES</span><span id="lb-count">1 ONLINE</span></div>
     <div id="lb-list" class="gtag-lb-list"></div>
   </div>
-  <!-- POLISHED TEMP BAN OVERLAY -->
-  <div id="gtag-tempban-screen" class="gtag-hidden">
-    <div class="tempban-card">
-      <div class="tempban-badge">ACCESS SUSPENDED</div>
-      <div class="tempban-heading">TEMPORARILY BANNED</div>
-      <div id="tempban-reason-text" class="tempban-reason">YOU HAVE BEEN TEMPORARILY BANNED BY A MODERATOR.</div>
-      <div id="tempban-timer-text" class="tempban-timer">TIME REMAINING: 10:00</div>
-    </div>
-  </div>
+  <div id="gtag-toast" class="gtag-hidden"><div id="gtag-toast-title">GORILLA OS</div><div id="gtag-toast-body"></div></div>
 
-  <!-- HUD EDIT & NOTIFICATION BANNERS -->
-  <div id="gtag-hud-edit-banner" class="gtag-hidden">
-    <span>DRAG ANY HUD MODULE TO REPOSITION</span>
-    <button class="gtag-btn" onclick="toggleHudEditMode(false)">DONE</button>
-  </div>
-  <div id="gtag-vip-flare-banner" class="gtag-hidden">
-    <div id="vip-flare-sender">[★] VIP BROADCAST</div>
-    <div id="vip-flare-msg"></div>
-  </div>
-  <div id="gtag-mod-flare-banner" class="gtag-hidden">
-    <div id="mod-flare-sender">[🛡️] MODERATOR BROADCAST</div>
-    <div id="mod-flare-msg"></div>
-  </div>
-  <div id="gtag-mention-banner" class="gtag-hidden" onclick="toggleOverlay(true, 'chat')">
-    <div id="mention-banner-sender">@USER MENTIONED YOU</div>
-    <div id="mention-banner-msg"></div>
-  </div>
-  <div id="gtag-toast" class="gtag-hidden">
-    <div id="gtag-toast-title">GORILLA OS</div>
-    <div id="gtag-toast-body"></div>
-  </div>
-
-  <!-- FLOATING CCTV MINIPLAYER (RED BORDER + FORCED ANIMATED CRT) -->
+  <!-- OPTIONAL FLOATING CCTV MINIPLAYER -->
   <div id="gtag-cctv-miniplayer" class="cctv-miniplayer gtag-hidden" title="Drag header to move">
     <div id="cctv-mini-drag" class="cctv-mini-header">
       <span id="cctv-mini-title" class="cctv-rec-dot">● CCTV // LIVE</span>
-      <div style="display:flex; gap:4px;">
-        <button id="cctv-mini-pub-btn" type="button" class="cctv-mini-btn" onclick="toggleCctvPublicBroadcast()">PUB: OFF</button>
-        <button type="button" class="cctv-mini-btn" onclick="stopCctvStream()">✕</button>
-      </div>
+      <button type="button" class="cctv-mini-btn" onclick="toggleCctvMiniplayer(false)">HIDE</button>
     </div>
     <div class="cctv-mini-screen">
       <img id="cctv-mini-img" class="gtag-hidden" alt="CCTV Mini Feed" />
@@ -130,648 +90,151 @@
       <div id="cctv-mini-stamp" class="cctv-hud-stamp">CAM-01 // LIVE</div>
     </div>
   </div>
-  <!-- GORILLA OS 2.6 iOS-STYLE CRT TERMINAL -->
   <div id="gtag-overlay" class="gtag-hidden">
     <div class="gtag-terminal ios-device-shell">
       <div class="crt-scanline-layer"></div>
-
-      <!-- iOS TOP STATUS BAR -->
       <div class="ios-status-bar">
-        <div class="ios-status-left">
-          <span class="ios-signal-bars">▂▄▆█</span>
-          <span>STUMP-OS</span>
-        </div>
+        <div class="ios-status-left"><span class="ios-signal-bars">▂▄▆█</span><span>STUMP-OS</span></div>
         <div id="ios-status-clock" class="ios-status-center">12:00 PM</div>
-        <div class="ios-status-right">
-          <span id="ios-status-bananas" class="ios-bn-pill">0 BN</span>
-          <span class="ios-battery-icon">▮▮▮</span>
-        </div>
+        <div class="ios-status-right"><span id="ios-status-bananas" class="ios-bn-pill">0 BN</span><span class="ios-battery-icon">▮▮▮</span></div>
       </div>
 
-      <!-- iOS APP NAVIGATION HEADER -->
       <div id="ios-app-navbar" class="ios-app-navbar gtag-hidden">
         <button class="ios-back-btn" onclick="openGorillaApp('home')">&lt; HOME</button>
         <span id="ios-app-title" class="ios-app-title">APP</span>
-        <button class="ios-close-btn" onclick="toggleOverlay(false)" title="Resume Game">✕</button>
+        <button class="ios-close-btn" onclick="toggleOverlay(false)">✕</button>
       </div>
 
-      <!-- 4x3 (12-SLOT) iOS HOME SCREEN -->
+      <!-- HOME SCREEN -->
       <div id="tab-home" class="ios-homescreen">
         <div class="ios-app-grid">
-          <button class="ios-app-tile" onclick="openGorillaApp('chat')">
-            <div class="ios-app-icon icon-chat">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#5865f2" stroke-width="2.2" stroke-linecap="square"><path d="M4 5h16v11H9l-5 4V5z" /><circle cx="9.5" cy="10.5" r="1.2" fill="#5865f2" /><circle cx="14.5" cy="10.5" r="1.2" fill="#5865f2" /></svg>
-            </div>
-            <span class="ios-app-label">MONKECORD</span>
-          </button>
-
-          <button class="ios-app-tile" onclick="openGorillaApp('sounds')">
-            <div class="ios-app-icon icon-sounds">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#00e5ff" stroke-width="2.2" stroke-linecap="square"><polygon points="4,9 9,9 14,5 14,19 9,15 4,15" /><path d="M17 9a4 4 0 0 1 0 6" /><path d="M19.5 6.5a8 8 0 0 1 0 11" /></svg>
-            </div>
-            <span class="ios-app-label">SOUNDS</span>
-          </button>
-
-          <button class="ios-app-tile" onclick="openGorillaApp('radio')">
-            <div class="ios-app-icon icon-radio">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ff9f1c" stroke-width="2.2" stroke-linecap="square">
-                <rect x="3" y="7" width="18" height="13" rx="2" fill="rgba(255,159,28,0.18)" />
-                <line x1="6" y1="7" x2="17" y2="2" />
-                <circle cx="8.5" cy="14" r="2.5" />
-                <line x1="14" y1="12" x2="18" y2="12" />
-                <line x1="14" y1="15.5" x2="18" y2="15.5" />
-              </svg>
-            </div>
-            <span class="ios-app-label">RADIO</span>
-          </button>
-
-          
-          <button class="ios-app-tile" onclick="openGorillaApp('mods')">
-            <div class="ios-app-icon icon-mods">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#70e000" stroke-width="2.2" stroke-linecap="square"><line x1="6" y1="4" x2="6" y2="20" /><line x1="12" y1="4" x2="12" y2="20" /><line x1="18" y1="4" x2="18" y2="20" /><rect x="4" y="7" width="4" height="3" fill="#70e000" /><rect x="10" y="13" width="4" height="3" fill="#70e000" /><rect x="16" y="9" width="4" height="3" fill="#70e000" /></svg>
-            </div>
-            <span class="ios-app-label">MODS</span>
-          </button>
-
-          <button class="ios-app-tile" onclick="openGorillaApp('vip')">
-            <div class="ios-app-icon icon-vip">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffaa00" stroke-width="2.2" stroke-linejoin="miter"><polygon points="12,3 14.8,9 21,9.6 16.2,14 17.6,20.5 12,17 6.4,20.5 7.8,14 3,9.6 9.2,9" fill="rgba(255,170,0,0.2)" /></svg>
-            </div>
-            <span class="ios-app-label">VIP VAULT</span>
-          </button>
-
-          <button class="ios-app-tile" onclick="openGorillaApp('shop')">
-            <div class="ios-app-icon icon-shop">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffe135" stroke-width="2.2" stroke-linecap="square"><path d="M16 4c2 4 1 11-5 15-3 2-6 1-7 0 4-1 7-4 9-9 1-2 1-4 1-6h2z" fill="rgba(255,225,53,0.22)" /><line x1="15" y1="3" x2="17" y2="5" /></svg>
-            </div>
-            <span class="ios-app-label">BN SHOP</span>
-          </button>
-
-          <button class="ios-app-tile" onclick="openGorillaApp('hudstudio')">
-            <div class="ios-app-icon icon-hud">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#4cc9f0" stroke-width="2.2" stroke-linecap="square"><rect x="3" y="4" width="7" height="6" fill="rgba(76,201,240,0.25)" /><rect x="14" y="4" width="7" height="6" /><rect x="3" y="14" width="7" height="6" /><rect x="14" y="14" width="7" height="6" fill="rgba(76,201,240,0.25)" /></svg>
-            </div>
-            <span class="ios-app-label">HUD STUDIO</span>
-          </button>
-          <button class="ios-app-tile" onclick="openGorillaApp('injector')">
-            <div class="ios-app-icon icon-injector">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#00ff88" stroke-width="2.2" stroke-linecap="square"><line x1="18" y1="3" x2="21" y2="6" /><line x1="19.5" y1="4.5" x2="16" y2="8" /><rect x="8.5" y="7" width="8" height="5" transform="rotate(45 12.5 9.5)" fill="rgba(0,255,136,0.2)" /><line x1="8" y1="16" x2="4" y2="20" /></svg>
-            </div>
-            <span class="ios-app-label">INJECTOR</span>
-          </button>
-
-          <button class="ios-app-tile" onclick="openGorillaApp('modfeatures')">
-            <div class="ios-app-icon icon-modfeat">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ff4444" stroke-width="2.2" stroke-linecap="square"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z" fill="rgba(255,68,68,0.18)" /><circle cx="12" cy="11" r="2.5" /><line x1="12" y1="15" x2="12" y2="17" /></svg>
-            </div>
-            <span class="ios-app-label">MOD PORTAL</span>
-          </button>
-
-          <button class="ios-app-tile" onclick="triggerManualCloudSync()">
-            <div class="ios-app-icon icon-sync">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#90e0ef" stroke-width="2.2" stroke-linecap="square"><path d="M6 16h11a4 4 0 0 0 .5-7.96A5.5 5.5 0 0 0 7 9.5 3.5 3.5 0 0 0 6 16z" /><polyline points="10,13 12,11 14,13" /><line x1="12" y1="11" x2="12" y2="19" /></svg>
-            </div>
-            <span class="ios-app-label">SYNC SAVE</span>
-          </button>
-
-          <button class="ios-app-tile" onclick="openGorillaApp('settings')">
-            <div class="ios-app-icon icon-settings">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ced4da" stroke-width="2.2" stroke-linecap="square"><circle cx="12" cy="12" r="3.5" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1" /></svg>
-            </div>
-            <span class="ios-app-label">SETTINGS</span>
-          </button>
-
-          <button class="ios-app-tile" onclick="openGorillaApp('about')">
-            <div class="ios-app-icon icon-about">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#c77dff" stroke-width="2.2" stroke-linecap="square"><rect x="3" y="4" width="18" height="13" rx="2" /><line x1="8" y1="20" x2="16" y2="20" /><line x1="12" y1="17" x2="12" y2="20" /><polyline points="7,9 10,11 7,13" /><line x1="12" y1="13" x2="16" y2="13" /></svg>
-            </div>
-            <span class="ios-app-label">ABOUT OS</span>
-          </button>
-
-          <button class="ios-app-tile" onclick="logoutMatrixSession()">
-            <div class="ios-app-icon icon-signout">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ff9e00" stroke-width="2.2" stroke-linecap="square"><path d="M10 4H5v16h5" /><polyline points="15,8 20,12 15,16" /><line x1="9" y1="12" x2="19" y2="12" /></svg>
-            </div>
-            <span class="ios-app-label">SIGN OUT</span>
-          </button>
-        </div>
-
-        <!-- iOS QUICK DOCK -->
-        <div class="ios-dock">
-          <button class="ios-dock-btn" onclick="openGorillaApp('chat')" title="MonkeCord">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5865f2" stroke-width="2.2" stroke-linecap="square"><path d="M4 5h16v11H9l-5 4V5z" /></svg>
-          </button>
-          <button class="ios-dock-btn" onclick="openGorillaApp('modfeatures')" title="Monke Mod Portal">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ff4444" stroke-width="2.2" stroke-linecap="square"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z" /></svg>
-          </button>
-          <button class="ios-dock-btn" onclick="openGorillaApp('injector')" title="Monke Injector">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#00ff88" stroke-width="2.2" stroke-linecap="square"><line x1="18" y1="3" x2="21" y2="6" /><rect x="8.5" y="7" width="8" height="5" transform="rotate(45 12.5 9.5)" /><line x1="8" y1="16" x2="4" y2="20" /></svg>
-          </button>
-          <button class="ios-dock-btn" onclick="toggleOverlay(false)" title="Resume Game">
-            <svg width="20" height="20" viewBox="0 0 24 24" fill="#33ff33" stroke="#33ff33" stroke-width="1.5" stroke-linejoin="miter"><polygon points="7,5 19,12 7,19" /></svg>
-          </button>
-        </div>
-      </div>
-      <!-- APP 1: MONKECORD -->
-      <div id="tab-chat" class="ios-app-view gtag-hidden">
-        <div id="matrix-login-box" class="auth-dual-grid">
-          <div id="matrix-login-error" class="auth-error-banner"></div>
-          <div class="gtag-panel-box auth-card-col">
-            <div class="auth-card-title">MONKECORD // STUMP ACCOUNT</div>
-            <div class="auth-subtabs">
-              <button id="btn-auth-normal-login" class="gtag-btn active" onclick="switchNormalAuthMode('login')">SIGN IN</button>
-              <button id="btn-auth-normal-register" class="gtag-btn" onclick="switchNormalAuthMode('register')">REGISTER</button>
-            </div>
-            <div id="normal-signin-panel">
-              <div class="gtag-input-row" style="margin-bottom:8px;"><span style="font-size:7px;">USER:</span><input id="normal-user-input" type="text" maxlength="16" placeholder="MONKE_NAME" /></div>
-              <div class="gtag-input-row" style="margin-bottom:10px;"><span style="font-size:7px;">PASS:</span><input id="normal-pass-input" type="password" placeholder="PASSWORD" /></div>
-              <button id="normal-login-btn" class="gtag-btn" style="width:100%;">SIGN IN TO MONKECORD</button>
-            </div>
-            <div id="normal-register-panel" class="gtag-hidden">
-              <div class="gtag-input-row" style="margin-bottom:7px;"><span style="font-size:7px;">USER:</span><input id="normal-reg-user" type="text" maxlength="16" placeholder="CHOOSE USERNAME" /></div>
-              <div class="gtag-input-row" style="margin-bottom:7px;"><span style="font-size:7px;">PASS:</span><input id="normal-reg-pass" type="password" placeholder="CREATE PASSWORD" /></div>
-              <div class="gtag-input-row" style="margin-bottom:10px;"><span style="font-size:7px;">CONF:</span><input id="normal-reg-confirm" type="password" placeholder="CONFIRM PASSWORD" /></div>
-              <button id="normal-register-btn" class="gtag-btn" style="width:100%;">CREATE ACCOUNT &amp; SAVE</button>
-            </div>
-          </div>
-          <div class="gtag-panel-box auth-card-col" style="border-color:#ffaa00;">
-            <div class="auth-card-title" style="color:#ffaa00;">[★ VIP] ELEMENT / MATRIX</div>
-            <div style="font-size:6.5px; color:#ccc; line-height:1.5; margin-bottom:10px;">UNLOCKS [★] VIP VAULT, GLOBAL SFX &amp; EMOJI VIP FLARES.</div>
-            <div class="gtag-input-row" style="margin-bottom:8px;"><span style="font-size:7px; color:#ffaa00;">USER:</span><input id="matrix-user-input" type="text" placeholder="@user:matrix.org" /></div>
-            <div class="gtag-input-row" style="margin-bottom:10px;"><span style="font-size:7px; color:#ffaa00;">PASS:</span><input id="matrix-pass-input" type="password" placeholder="••••••••" /></div>
-            <div style="display:flex; gap:6px; flex-wrap:wrap;">
-              <button id="matrix-login-btn" class="gtag-btn vip-tab-btn" style="flex:1;">VIP SIGN IN</button>
-              <a href="https://element.io" target="_blank" class="gtag-btn vip-tab-btn" style="text-decoration:none; text-align:center;">GET ELEMENT</a>
-            </div>
-          </div>
-        </div>
-
-        <div id="matrix-chat-box" class="monkecord-shell gtag-hidden">
-          <div class="monkecord-topbar">
-            <div style="display:flex; align-items:center; gap:8px;">
-              <span class="mc-server-badge">MONKECORD</span>
-              <span id="matrix-room-label" style="color:#fff;">#GENERAL</span>
-            </div>
-            <div style="display:flex; gap:6px; align-items:center;">
-              <button class="gtag-btn" style="font-size:6.5px; padding:4px 6px;" onclick="insertChatMention('@everyone')">@EVERYONE</button>
-              <button id="matrix-logout-btn" class="gtag-btn modfeat-tab-btn" style="font-size:6.5px; padding:4px 6px;">SIGN OUT</button>
-            </div>
-          </div>
-          <div class="gtag-chat-layout">
-            <div class="gtag-room-sidebar monkecord-sidebar">
-              <div class="gtag-sidebar-head"><span>TEXT CHANNELS</span><button id="btn-add-room" title="Join Room">+</button></div>
-              <div id="room-sidebar-list"></div>
-              <div class="gtag-sidebar-head" style="margin-top:8px;"><span>MENTION USER</span></div>
-              <div id="mc-mention-users" class="mc-mention-user-list"></div>
-            </div>
-            <div class="gtag-chat-main monkecord-main">
-              <div id="chat-messages" class="monkecord-feed"></div>
-              <div id="chat-mention-popup" class="mc-mention-popup gtag-hidden"></div>
-              <div id="chat-emoji-picker" class="chat-emoji-picker gtag-hidden"></div>
-              <div class="gtag-input-row monkecord-composer">
-                <button type="button" id="chat-emoji-btn" class="gtag-btn" style="padding:6px 8px;" onclick="toggleChatEmojiPicker()" title="Custom Emojis">:)</button>
-                <input id="chat-input" type="text" placeholder="Message #general (@user, @everyone, :emoji:)..." />
-                <button id="chat-send-btn" class="gtag-btn" style="border-color:#5865f2; color:#b8c0ff;">SEND</button>
-              </div>
-            </div>
-          </div>
+          <button class="ios-app-tile" onclick="openGorillaApp('chat')"><div class="ios-app-icon icon-chat">💬</div><span class="ios-app-label">MONKECORD</span></button>
+          <button class="ios-app-tile" onclick="openGorillaApp('sounds')"><div class="ios-app-icon icon-sounds">🔊</div><span class="ios-app-label">SOUNDS</span></button>
+          <button class="ios-app-tile" onclick="openGorillaApp('radio')"><div class="ios-app-icon icon-radio">📻</div><span class="ios-app-label">RADIO</span></button>
+          <button class="ios-app-tile" onclick="openGorillaApp('mods')"><div class="ios-app-icon icon-mods">🎛️</div><span class="ios-app-label">MODS</span></button>
+          <button class="ios-app-tile" onclick="openGorillaApp('shop')"><div class="ios-app-icon icon-shop">🍌</div><span class="ios-app-label">BN SHOP</span></button>
+          <button class="ios-app-tile" onclick="openGorillaApp('hudstudio')"><div class="ios-app-icon icon-hud">🧩</div><span class="ios-app-label">HUD STUDIO</span></button>
+          <button class="ios-app-tile" onclick="openGorillaApp('modfeatures')"><div class="ios-app-icon icon-modfeat">🛡️</div><span class="ios-app-label">MOD PORTAL</span></button>
+          <button class="ios-app-tile" onclick="openGorillaApp('settings')"><div class="ios-app-icon icon-settings">⚙️</div><span class="ios-app-label">SETTINGS</span></button>
         </div>
       </div>
 
-      <!-- APP 2: SOUNDBOARD -->
+      <!-- SOUNDBOARD & COD FLASHBANG -->
       <div id="tab-sounds" class="ios-app-view gtag-hidden">
-        <div style="font-size:8px; margin-bottom:10px; color:#ffaa00;">MONKE SOUNDBOARD // ELEMENT VIP SOUNDS PLAY GLOBALLY!</div>
-        <div class="gtag-mod-grid" style="max-height:260px;">
+        <div class="gtag-mod-grid">
+          <button class="gtag-btn" style="border-color:#ff4444;color:#ff8888;" onclick="triggerCodFlashbang(1.0)">💥 COD FLASHBANG</button>
           <button class="gtag-btn" onclick="playMonkeSound('tag')">TAG SLAP!</button>
           <button class="gtag-btn" onclick="playMonkeSound('roundstart')">ROUND START</button>
           <button class="gtag-btn" onclick="playMonkeSound('monke')">OOH-OOH-AAH</button>
-          <button class="gtag-btn" onclick="playMonkeSound('lava')">LAVA ALERT</button>
-          <button class="gtag-btn" onclick="playMonkeSound('computer')">STUMP BEEP</button>
-          <button class="gtag-btn" onclick="playMonkeSound('win')">LAST MONKE</button>
-          <button class="gtag-btn" onclick="playMonkeSound('banshee')">[★] BANSHEE SCREAM</button>
-          <button class="gtag-btn" onclick="playMonkeSound('airhorn')">[★] STUMP AIRHORN</button>
-          <button class="gtag-btn" onclick="playMonkeSound('shinyrock')">[★] SHINY ROCK CHIME</button>
-        </div>
-      </div>
-           
-          <!-- APP: GORILLA RADIO (VINTAGE AM/FM TUNER) -->
-      <div id="tab-radio" class="ios-app-view gtag-hidden">
-        <div id="gr-radio-chassis" class="gr-wood-chassis">
-          <div class="gr-top-plate">
-            <span class="gr-brand-badge">STUMP-TONE // OHIO AM-FM</span>
-            <span id="gr-api-status" class="gr-scan-status">READY TO SCAN</span>
-          </div>
-
-          <!-- GLOWING AMBER GLASS DIAL -->
-          <div class="gr-dial-window">
-            <div class="gr-dial-top-row">
-              <span id="gr-stereo-led" class="gr-stereo-led">● TUNED</span>
-              <span id="gr-freq-readout" class="gr-freq-digital">89.7 MHz</span>
-            </div>
-            <div class="gr-scale-track">
-              <div class="gr-tick-marks"></div>
-              <div id="gr-dial-needle" class="gr-dial-needle" style="left: 8%;"></div>
-            </div>
-            <div id="gr-scale-numbers" class="gr-scale-numbers"></div>
-            <div id="gr-station-name" class="gr-station-marquee">RADIO POWER OFF</div>
-          </div>
-
-          <!-- CONTROLS + ROTARY BRASS KNOB -->
-          <div class="gr-deck-row">
-            <div class="gr-controls-col">
-              <div class="gr-btn-row">
-                <button id="gr-power-btn" type="button" class="gr-brass-btn" onclick="toggleGorillaRadioPower()">PWR: OFF</button>
-                <button id="gr-band-fm" type="button" class="gr-brass-btn active" onclick="switchGorillaRadioBand('FM')">FM</button>
-                <button id="gr-band-am" type="button" class="gr-brass-btn" onclick="switchGorillaRadioBand('AM')">AM</button>
-                <button type="button" class="gr-brass-btn" onclick="scanOhioAirwaves()">RESCAN</button>
-              </div>
-              <div class="gr-btn-row">
-                <button type="button" class="gr-brass-btn" style="flex:1;" onclick="seekGorillaRadio(-1)">&lt;&lt; SEEK</button>
-                <button type="button" class="gr-brass-btn" style="flex:1;" onclick="seekGorillaRadio(1)">SEEK &gt;&gt;</button>
-              </div>
-              <div class="gr-vol-row">
-                <span>VOL <span id="gr-vol-val">75%</span></span>
-                <input type="range" min="0" max="100" value="75" oninput="updateGorillaRadioVolume(this.value)" />
-              </div>
-            </div>
-
-            <div class="gr-knob-col">
-              <div id="gr-tuner-knob" class="gr-rotary-knob" title="Drag circularly or scroll wheel to tune">
-                <div class="gr-knob-cap">
-                  <div class="gr-knob-pointer"></div>
-                </div>
-              </div>
-              <span class="gr-knob-label">SPIN TUNER</span>
-            </div>
-          </div>
-
-          <!-- SCANNED STATION FREQUENCIES -->
-          <div id="gr-preset-list" class="gr-preset-strip"></div>
+          <button class="gtag-btn" onclick="playMonkeSound('banshee')">BANSHEE SCREAM</button>
+          <button class="gtag-btn" onclick="playMonkeSound('airhorn')">STUMP AIRHORN</button>
         </div>
       </div>
 
-      <!-- APP 3: STANDARD MODS -->
-      <div id="tab-mods" class="ios-app-view gtag-hidden">
-        <div style="display:flex; justify-content:space-between; align-items:center; font-size:8px; margin-bottom:8px;">
-          <span>VISUAL &amp; AUDIO MODS</span>
-          <div style="display:flex; gap:6px;">
-            <button class="gtag-btn" style="font-size:7px;" onclick="saveModConfig()">SAVE CONFIG</button>
-            <button class="gtag-btn" style="font-size:7px;" onclick="resetAllMods()">RESET</button>
-          </div>
-        </div>
-        <div class="gtag-slider-box">
-          <div class="gtag-slider-row"><div class="gtag-slider-label-wrap"><span>FOV ZOOM</span><span id="val-fov">1.00x</span></div><input id="slider-fov" type="range" min="0.7" max="1.6" step="0.05" value="1.0" oninput="updateSliderMod('fov', this.value)"></div>
-          <div class="gtag-slider-row"><div class="gtag-slider-label-wrap"><span>CONTRAST</span><span id="val-contrast">100%</span></div><input id="slider-contrast" type="range" min="50" max="200" step="5" value="100" oninput="updateSliderMod('contrast', this.value)"></div>
-          <div class="gtag-slider-row"><div class="gtag-slider-label-wrap"><span>SATURATION</span><span id="val-sat">100%</span></div><input id="slider-sat" type="range" min="0" max="250" step="5" value="100" oninput="updateSliderMod('sat', this.value)"></div>
-          <div class="gtag-slider-row"><div class="gtag-slider-label-wrap"><span>BRIGHTNESS</span><span id="val-bright">100%</span></div><input id="slider-bright" type="range" min="40" max="200" step="5" value="100" oninput="updateSliderMod('bright', this.value)"></div>
-          <div class="gtag-slider-row"><div class="gtag-slider-label-wrap"><span>GAME VOLUME</span><span id="val-gamevol">100%</span></div><input id="slider-gamevol" type="range" min="0" max="100" step="1" value="100" oninput="updateSliderMod('gameVol', this.value)"></div>
-          <div class="gtag-slider-row"><div class="gtag-slider-label-wrap"><span>MENU VOLUME</span><span id="val-menuvol">100%</span></div><input id="slider-menuvol" type="range" min="0" max="100" step="1" value="100" oninput="updateSliderMod('menuVol', this.value)"></div>
-        </div>
-        <div class="gtag-mod-grid">
-          <button id="mod-leaderboard" class="gtag-btn" onclick="toggleMod('leaderboard')">LEADERBOARD: ON</button>
-          <button id="mod-termsfx" class="gtag-btn" onclick="toggleMod('termsfx')">TERMINAL SFX: ON</button>
-          <button id="mod-nightvision" class="gtag-btn" onclick="toggleMod('nightvision')">NIGHT VISION: OFF</button>
-          <button id="mod-lavavision" class="gtag-btn" onclick="toggleMod('lavavision')">LAVA VISION: OFF</button>
-          <button id="mod-blueprint" class="gtag-btn" onclick="toggleMod('blueprint')">BLUEPRINT WIRE: OFF</button>
-          <button id="mod-crt" class="gtag-btn" onclick="toggleMod('crt')">CRT SCANLINES: OFF</button>
-          <button id="mod-crosshair" class="gtag-btn" onclick="toggleMod('crosshair')">CROSSHAIR: OFF</button>
-          <button id="mod-fps" class="gtag-btn" onclick="toggleMod('fps')">FPS COUNTER: OFF</button>
-          <button id="mod-sessionclock" class="gtag-btn" onclick="toggleMod('sessionclock')">SESSION CLOCK: OFF</button>
-          <button id="mod-keystrokes" class="gtag-btn" onclick="toggleMod('keystrokes')">KEYSTROKE HUD: OFF</button>
-          <button id="mod-speedlines" class="gtag-btn" onclick="toggleMod('speedlines')">SPEED LINES: OFF</button>
-          <button id="mod-rainbow" class="gtag-btn" onclick="toggleMod('rainbow')">RGB MONKE: OFF</button>
-          <button id="mod-deepfried" class="gtag-btn" onclick="toggleMod('deepfried')">DEEP FRIED: OFF</button>
-          <button id="mod-invert" class="gtag-btn" onclick="toggleMod('invert')">X-RAY INVERT: OFF</button>
-          <button id="mod-retro" class="gtag-btn" onclick="toggleMod('retro')">GAMEBOY MODE: OFF</button>
-          <button id="mod-vignette" class="gtag-btn" onclick="toggleMod('vignette')">TUNNEL VISION: OFF</button>
-          <button id="mod-cinematic" class="gtag-btn" onclick="toggleMod('cinematic')">CINEMATIC BARS: OFF</button>
-          <button id="mod-mirrorview" class="gtag-btn" onclick="toggleMod('mirrorview')">MIRROR WORLD: OFF</button>
-          <button class="gtag-btn" onclick="clearUnityCosmetics()">UNSTUCK HAT</button>
-        </div>
-      </div>
-
-      <!-- APP 4: VIP VAULT -->
-      <div id="tab-vip" class="ios-app-view gtag-hidden">
-        <div id="vip-locked-view" class="gtag-vip-lock-card">
-          <div style="font-size:10px; color:#ffaa00; margin-bottom:10px;">[★] ELEMENT ACCOUNT REQUIRED</div>
-          <div style="font-size:8px; line-height:1.8; color:#ddd; margin-bottom:14px;">STANDARD STUMP ACCOUNTS CANNOT ACCESS THE VIP VAULT. SIGN IN WITH A FREE ELEMENT / MATRIX ACCOUNT IN MONKECORD TO UNLOCK 10 EXCLUSIVE MODS, EMOJI VIP FLARES, AND VIP SOUNDS!</div>
-          <button class="gtag-btn vip-tab-btn" onclick="openGorillaApp('chat')">GO TO ELEMENT SIGN IN</button>
-        </div>
-        <div id="vip-unlocked-view" class="gtag-hidden">
-          <div style="font-size:8px; color:#ffaa00; margin-bottom:8px;">[★] ELEMENT VIP EXCLUSIVE MODS</div>
-          <div id="vip-flare-emoji-picker" class="chat-emoji-picker gtag-hidden"></div>
-          <div class="gtag-input-row" style="margin-bottom:10px;">
-            <span style="color:#ffaa00; font-size:9px;">★&gt;</span>
-            <input id="vip-flare-input" type="text" maxlength="100" placeholder="VIP FLARE MESSAGE OR :EMOJI:..." />
-            <button type="button" class="gtag-btn vip-tab-btn" style="padding:7px 8px;" onclick="toggleFlareEmojiPicker('vip')" title="Insert Emoji">:)</button>
-            <button class="gtag-btn vip-tab-btn" style="font-size:7px; white-space:nowrap;" onclick="sendVipBroadcastFlare()">SEND FLARE</button>
-          </div>
-          <div class="gtag-mod-grid" style="max-height:225px;">
-            <button id="mod-rgbcrosshair" class="gtag-btn" onclick="toggleMod('rgbcrosshair')">RGB RETICLE: OFF</button>
-            <button id="mod-goldenui" class="gtag-btn" onclick="toggleMod('goldenui')">GOLD TERMINAL: OFF</button>
-            <button id="mod-chatnotify" class="gtag-btn" onclick="toggleMod('chatnotify')">CHAT PING SFX: OFF</button>
-            <button id="mod-vhsglitch" class="gtag-btn" onclick="toggleMod('vhsglitch')">VHS TRACKING: OFF</button>
-            <button id="mod-ultrafov" class="gtag-btn" onclick="toggleMod('ultrafov')">QUAKE PRO FOV: OFF</button>
-            <button id="mod-stumpbeacon" class="gtag-btn" onclick="toggleMod('stumpbeacon')">ONLINE RADAR PING: OFF</button>
-            <button id="mod-rgbhud" class="gtag-btn" onclick="toggleMod('rgbhud')">RAINBOW HUD BORDERS: OFF</button>
-            <button id="mod-vipreticle" class="gtag-btn" onclick="toggleMod('vipreticle')">DIAMOND RETICLE: OFF</button>
-            <button id="mod-autohop" class="gtag-btn" onclick="toggleMod('autohop')">SPACEBAR AUTO-HOP: OFF</button>
-            <button id="mod-matrixrain" class="gtag-btn" onclick="toggleMod('matrixrain')">MATRIX TINT OVERLAY: OFF</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- APP 5: BANANA SHOP -->
-      <div id="tab-shop" class="ios-app-view gtag-hidden"><div id="banana-shop-container"></div></div>
-      <!-- APP 6: HUD STUDIO -->
-      <div id="tab-hudstudio" class="ios-app-view gtag-hidden">
-        <div class="hudstudio-topbar">
-          <input id="hudstudio-menu-name" type="text" maxlength="22" value="MY CUSTOM HUD" placeholder="MENU TITLE" />
-          <input id="hudstudio-accent-color" type="color" value="#4cc9f0" title="Menu Accent Color" />
-          <button id="hudstudio-live-toggle" class="gtag-btn active" onclick="toggleHudStudioLiveMenu()">HUD: ON</button>
-          <button class="gtag-btn" onclick="downloadHudStudioMenu()">DOWNLOAD</button>
-          <button class="gtag-btn vip-tab-btn" onclick="shareHudStudioMenuToChat()">SHARE</button>
-        </div>
-        <div class="hudstudio-workspace">
-          <div class="hudstudio-col">
-            <div class="hudstudio-col-head">BLOCKS (DRAG)</div>
-            <div class="hudstudio-palette">
-              <div class="hs-palette-block" draggable="true" data-block-type="toggle" onclick="addHudStudioBlock('toggle')">+ TOGGLE SWITCH</div>
-              <div class="hs-palette-block" draggable="true" data-block-type="button" onclick="addHudStudioBlock('button')">+ ACTION BUTTON</div>
-              <div class="hs-palette-block" draggable="true" data-block-type="slider" onclick="addHudStudioBlock('slider')">+ VALUE SLIDER</div>
-              <div class="hs-palette-block" draggable="true" data-block-type="var_text" onclick="addHudStudioBlock('var_text')">+ VAR READOUT</div>
-              <div class="hs-palette-block" draggable="true" data-block-type="stat_bn" onclick="addHudStudioBlock('stat_bn')">+ BANANA COUNTER</div>
-              <div class="hs-palette-block" draggable="true" data-block-type="stat_clock" onclick="addHudStudioBlock('stat_clock')">+ LIVE CLOCK</div>
-            </div>
-            <div class="hudstudio-col-head" style="margin-top:8px;">VARIABLES</div>
-            <div class="hs-var-creator">
-              <input id="hs-new-var-name" type="text" maxlength="12" placeholder="varName" />
-              <input id="hs-new-var-val" type="text" maxlength="16" placeholder="0" />
-              <button class="gtag-btn" style="padding:4px 6px; font-size:7px;" onclick="createHudStudioVariable()">+</button>
-            </div>
-            <div id="hudstudio-var-list" class="hs-var-list"></div>
-          </div>
-          <div class="hudstudio-col">
-            <div class="hudstudio-col-head"><span>MENU CANVAS</span><button class="gtag-btn modfeat-tab-btn" style="padding:2px 5px; font-size:6.5px;" onclick="clearHudStudioCanvas()">CLEAR</button></div>
-            <div id="hudstudio-drop-canvas" class="hudstudio-canvas"></div>
-          </div>
-          <div class="hudstudio-col">
-            <div class="hudstudio-col-head">BLOCK PROPS</div>
-            <div id="hudstudio-prop-inspector" class="hs-inspector"><div style="font-size:6.5px; color:#88a8b8; line-height:1.5;">DRAG OR CLICK A BLOCK ON THE LEFT, THEN CLICK IT IN THE CANVAS TO EDIT ITS VARIABLE &amp; ACTION.</div></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- APP 7: MONKE INJECTOR -->
-      <div id="tab-injector" class="ios-app-view gtag-hidden">
-        <div style="display:flex; justify-content:space-between; align-items:center; font-size:8px; color:#00ff88; margin-bottom:8px;">
-          <span>MONKE INJECTOR // .ZIP MOD PACKAGES</span>
-          <span id="injector-status-pill" style="font-size:7px; color:#00ff88;">0 ACTIVE / 0 LOADED</span>
-        </div>
-        <input id="injector-file-input" type="file" accept=".zip,.js,.json" multiple class="gtag-hidden" />
-        <div id="injector-dropzone" class="injector-dropzone" onclick="document.getElementById('injector-file-input').click()">
-          <div style="font-size:8px; color:#00ff88; margin-bottom:5px;">[ + UPLOAD .ZIP MOD PACKAGE (index.html + ASSETS) ]</div>
-          <div style="font-size:6.5px; color:#9cffc9;">DRAG &amp; DROP OR CLICK TO SELECT A .ZIP WITH index.html + OPTIONAL FILES</div>
-        </div>
-        <div style="display:flex; gap:6px; margin-bottom:8px;">
-          <button class="gtag-btn" style="flex:1; border-color:#00ff88; color:#00ff88; font-size:7px;" onclick="document.getElementById('injector-file-input').click()">BROWSE .ZIP</button>
-          <button class="gtag-btn" style="font-size:7px;" onclick="downloadSampleModTemplate()">.ZIP TEMPLATE</button>
-          <button class="gtag-btn modfeat-tab-btn" style="font-size:7px;" onclick="ejectAllCustomMods()">EJECT ALL</button>
-        </div>
-        <div id="injector-mod-list" class="injector-mod-list"></div>
-        <div id="injector-console-log" class="injector-console"><div>&gt; MONKE INJECTOR v2.6 READY — UPLOAD A .ZIP CONTAINING index.html + OPTIONAL FILES</div></div>
-      </div>
-      <!-- APP 8: MONKE MOD PORTAL -->
+      <!-- MOD PORTAL (MULTI-CCTV + FLASHBANG ACTION) -->
       <div id="tab-modfeatures" class="ios-app-view gtag-hidden">
         <div id="modfeatures-locked-view" class="mp-lock-card">
-          <div class="mp-lock-icon">🛡️</div>
           <div style="font-size:10px; color:#ff5555; margin-bottom:8px;">MONKE MOD PORTAL // CLEARANCE REQUIRED</div>
-          <div style="font-size:7px; color:#cc9999; line-height:1.6; margin-bottom:12px;">AUTHENTICATE ONCE TO UNLOCK LIVE CCTV MONITORING, DEV FLARES, PLAYER CONTROLS, AND ECONOMY OVERRIDES.</div>
-          <div id="modfeatures-code-error" style="font-size:7px; color:#ff4444; margin-bottom:8px;"></div>
           <div class="gtag-input-row" style="max-width:420px; margin:0 auto 10px;">
-            <span style="color:#ff5555; font-size:8px;">KEY:</span>
             <input id="modfeatures-code-input" type="password" placeholder="ENTER MOD ACCESS CODE..." />
             <button type="button" class="gtag-btn modfeat-tab-btn" onclick="unlockModFeatures()">UNLOCK</button>
           </div>
-          <div style="font-size:6px; color:#886666;">SESSION SAVES AUTOMATICALLY IN LOCAL CACHE</div>
         </div>
-
         <div id="modfeatures-unlocked-view" class="mp-portal-wrap gtag-hidden">
           <div class="mp-hero-bar">
-            <div class="mp-hero-left">
-              <span class="mp-status-pill">● PORTAL ONLINE</span>
-              <span id="modfeatures-selected-label" class="mp-target-pill">TARGET: ALL</span>
-            </div>
+            <span id="modfeatures-selected-label" class="mp-target-pill">TARGET: ALL</span>
             <div class="mp-nav-tabs">
-              <button id="mp-tab-flares" type="button" class="mp-nav-btn active" onclick="switchModPortalSubtab('flares')">FLARES</button>
-              <button id="mp-tab-actions" type="button" class="mp-nav-btn" onclick="switchModPortalSubtab('actions')">ACTIONS</button>
-              <button id="mp-tab-ban" type="button" class="mp-nav-btn" onclick="switchModPortalSubtab('ban')">BAN &amp; BN</button>
-              <button id="mp-tab-cctv" type="button" class="mp-nav-btn" onclick="switchModPortalSubtab('cctv')">CCTV</button>
-              <button type="button" class="mp-lock-btn" onclick="lockModFeatures()" title="Lock Portal">LOCK</button>
+              <button type="button" class="mp-nav-btn" onclick="sendModTargetAction('flashbang')">FLASH TARGET</button>
+              <button type="button" class="mp-nav-btn active" onclick="switchModPortalSubtab('cctv')">MULTI-CCTV</button>
+              <button type="button" class="mp-lock-btn" onclick="lockModFeatures()">LOCK</button>
             </div>
           </div>
-
           <div class="mp-workspace">
             <div class="mp-roster-col">
               <div class="mp-col-title">ONLINE TARGETS</div>
               <div id="modfeatures-target-list" class="mp-roster-list"></div>
             </div>
-
             <div class="mp-stage-col">
-              <div id="mp-sub-flares" class="mp-subpanel">
-                <div class="mp-section-card">
-                  <div class="mp-card-head"><span>DEV BROADCAST FLARE</span><span class="mp-chip">EMOJIS ON</span></div>
-                  <div class="mp-card-desc">SENDS A RED TOP-SCREEN ALERT + MONKECORD BANNER TO EVERY PLAYER.</div>
-                  <div id="mod-flare-emoji-picker" class="chat-emoji-picker gtag-hidden"></div>
-                  <div class="gtag-input-row" style="margin-top:8px;">
-                    <input id="mod-flare-input" type="text" maxlength="100" placeholder="TYPE DEV FLARE OR :EMOJI:..." />
-                    <button type="button" class="gtag-btn modfeat-tab-btn" style="padding:6px 8px;" onclick="toggleFlareEmojiPicker('mod')">:)</button>
-                    <button type="button" class="gtag-btn modfeat-tab-btn" style="font-size:7px;" onclick="sendModBroadcastFlare()">BROADCAST</button>
-                  </div>
-                </div>
-              </div>
-
-              <div id="mp-sub-actions" class="mp-subpanel gtag-hidden">
-                <div class="mp-section-card">
-                  <div class="mp-card-head"><span>REMOTE TARGET TRIGGERS</span><span class="mp-chip">INSTANT</span></div>
-                  <div class="mp-action-grid">
-                    <button type="button" class="mp-action-tile" onclick="sendModTargetAction('toast')"><span>🔔</span><strong>PING ALERT</strong><small>Send mod toast</small></button>
-                    <button type="button" class="mp-action-tile" onclick="sendModTargetAction('jumpscare')"><span>👻</span><strong>BANSHEE SFX</strong><small>Play loud scream</small></button>
-                    <button type="button" class="mp-action-tile" onclick="sendModTargetAction('freeze')"><span>🧊</span><strong>FREEZE INPUT</strong><small>Toggle mouse/keys</small></button>
-                    <button type="button" class="mp-action-tile" onclick="sendModTargetAction('kick')"><span>🔄</span><strong>FORCE RELOAD</strong><small>Refresh target tab</small></button>
-                  </div>
-                </div>
-              </div>
-
-              <div id="mp-sub-ban" class="mp-subpanel gtag-hidden">
-                <div class="mp-section-card" style="margin-bottom:8px;">
-                  <div class="mp-card-head"><span>TEMPORARY SUSPENSION</span><span class="mp-chip">ENFORCED</span></div>
-                  <div style="display:flex; gap:5px; align-items:center; margin-bottom:7px; flex-wrap:wrap;">
-                    <input id="mod-ban-amount" type="number" min="1" value="10" class="mp-input" style="width:56px;" />
-                    <select id="mod-ban-unit" class="mp-select"><option value="sec">SECS</option><option value="min" selected>MINS</option><option value="hr">HOURS</option><option value="day">DAYS</option></select>
-                    <input id="mod-ban-reason" type="text" maxlength="80" placeholder="REASON..." class="mp-input" style="flex:1; min-width:110px;" />
-                  </div>
-                  <div style="display:flex; gap:6px;">
-                    <button type="button" class="gtag-btn modfeat-tab-btn" style="flex:1; font-size:6.5px;" onclick="triggerTempBan()">APPLY TEMP BAN</button>
-                    <button type="button" class="gtag-btn" style="flex:1; font-size:6.5px;" onclick="triggerTempUnban()">LIFT BAN</button>
-                  </div>
-                </div>
-                <div class="mp-section-card">
-                  <div class="mp-card-head"><span>BANANA ECONOMY OVERRIDE</span><span class="mp-chip">BN SYNC</span></div>
-                  <div style="display:flex; gap:6px; align-items:center; flex-wrap:wrap;">
-                    <input id="mod-bn-amt" type="number" min="0" value="100" class="mp-input" style="width:84px;" />
-                    <button type="button" class="gtag-btn modfeat-tab-btn" style="font-size:6.5px;" onclick="setMyBananaCount()">SET MY BN</button>
-                    <button type="button" class="gtag-btn modfeat-tab-btn" style="font-size:6.5px;" onclick="setTargetBananaCount()">SET TARGET BN</button>
-                  </div>
-                </div>
-              </div>
-
-              <div id="mp-sub-cctv" class="mp-subpanel mp-cctv-panel gtag-hidden">
+              <div id="mp-sub-cctv" class="mp-subpanel mp-cctv-panel">
                 <div class="cctv-topbar" style="flex-wrap:wrap; gap:5px;">
                   <span id="cctv-feed-label" class="cctv-rec-dot">● REC // STANDBY</span>
                   <div style="display:flex; gap:4px; flex-wrap:wrap;">
-                    <button type="button" class="gtag-btn modfeat-tab-btn" style="font-size:6px; padding:4px 6px;" onclick="requestCctvStream()">CONNECT</button>
-                    <button id="mp-cctv-mini-btn" type="button" class="gtag-btn" style="font-size:6px; padding:4px 6px;" onclick="toggleCctvMiniplayer(true)">MINIPLAYER</button>
-                    <button id="mp-cctv-pub-btn" type="button" class="gtag-btn vip-tab-btn" style="font-size:6px; padding:4px 6px;" onclick="toggleCctvPublicBroadcast()">PUBLIC: OFF</button>
-                    <button type="button" class="gtag-btn" style="font-size:6px; padding:4px 6px;" onclick="stopCctvStream()">STOP</button>
+                    <button type="button" class="gtag-btn modfeat-tab-btn" style="font-size:6px; padding:4px 6px;" onclick="requestCctvStream()">+ ADD CAM</button>
+                    <button id="mp-cctv-mini-btn" type="button" class="gtag-btn" style="font-size:6px; padding:4px 6px;" onclick="toggleCctvMiniplayer()">MINIPLAYER: OFF</button>
+                    <button type="button" class="gtag-btn" style="font-size:6px; padding:4px 6px;" onclick="stopCctvStream()">STOP ALL</button>
                   </div>
                 </div>
                 <div class="cctv-viewport">
-                  <img id="cctv-live-img" class="gtag-hidden" alt="Live CCTV Stream" />
-                  <div id="cctv-placeholder" class="cctv-placeholder">PICK A PLAYER ON THE LEFT &amp; CLICK CONNECT</div>
-                  <div class="cctv-forced-crt"></div>
-                  <div class="cctv-hud-stamp" id="cctv-hud-stamp">CAM-01 // READY</div>
+                  <div id="cctv-multi-grid" class="cctv-multi-grid gtag-hidden"></div>
+                  <div id="cctv-placeholder" class="cctv-placeholder">SELECT PLAYER(S) ON LEFT &amp; CLICK + ADD CAM</div>
                 </div>
               </div>
             </div>
           </div>
         </div>
       </div>
-      <!-- APP 9: SETTINGS & FRIENDS -->
+
+      <!-- SETTINGS (INCLUDES ROOM & LOCATION STATUS TOGGLE, ON BY DEFAULT) -->
       <div id="tab-settings" class="ios-app-view gtag-hidden">
-        <div style="font-size:8px; margin-bottom:8px; color:#ffaa00;">ACCOUNT, CRT OVERLAY, SHIFT LOCK &amp; FRIENDS</div>
         <div class="gtag-panel-box">
-          <div class="gtag-setting-row"><span>SIGNED IN AS: <span id="settings-account-label" style="color:#ffaa00;">SIGNED OUT</span></span><button type="button" class="gtag-btn modfeat-tab-btn" onclick="logoutMatrixSession()">SIGN OUT</button></div>
+          <div class="gtag-setting-row"><span>PHOTON ROOM &amp; MAP ZONE STATUS</span><button type="button" id="btn-room-status-toggle" class="gtag-btn active" onclick="toggleRoomStatusSetting()">ON</button></div>
           <div class="gtag-setting-row"><span>OLD TV / CRT OVERLAY</span><select id="select-crt-mode" class="gtag-select" onchange="updateCrtModeSetting(this.value)"><option value="animated">ANIMATED</option><option value="static">STATIC</option><option value="off">OFF</option></select></div>
-          <div class="gtag-setting-row"><span>SHIFT LOCK (PRESS SHIFT IN-GAME)</span><button type="button" id="btn-shift-lock" class="gtag-btn" onclick="toggleShiftLockSetting()">OFF</button></div>
-          <div class="gtag-setting-row"><span>HUD ELEMENT SCALE: <span id="val-hudscale" style="color:#ffaa00;">100%</span></span><input id="slider-hudscale" type="range" min="65" max="150" step="5" value="100" oninput="updateHudScaleSetting(this.value)" /></div>
+          <div class="gtag-setting-row"><span>SHIFT LOCK</span><button type="button" id="btn-shift-lock" class="gtag-btn" onclick="toggleShiftLockSetting()">OFF</button></div>
           <div class="gtag-setting-row"><span>TOGGLE GORILLA OS</span><button type="button" id="bind-btn-toggle" class="gtag-btn" onclick="startRebind('toggle')">[TAB]</button></div>
-          <div class="gtag-setting-row"><span>QUICK OPEN MONKECORD</span><button type="button" id="bind-btn-chat" class="gtag-btn" onclick="startRebind('chat')">[T]</button></div>
-          <div class="gtag-setting-row"><span>QUICK SOUNDBOARD</span><button type="button" id="bind-btn-sounds" class="gtag-btn" onclick="startRebind('sounds')">[B]</button></div>
-          <div class="gtag-setting-row"><span>ON-SCREEN HUD MODULES</span><div style="display:flex; gap:6px;"><button type="button" id="btn-edit-hud" class="gtag-btn" onclick="toggleHudEditMode()">MOVE HUD</button><button type="button" class="gtag-btn" onclick="resetHudPositions()">RESET</button></div></div>
-        </div>
-        <div class="gtag-panel-box" style="border-color:#00e5ff;">
-          <div style="font-size:7.5px; color:#00e5ff; margin-bottom:6px;">FRIENDS LIST &amp; REQUESTS</div>
-          <div class="gtag-input-row" style="margin-bottom:8px;"><input id="friend-add-input" type="text" maxlength="18" placeholder="ENTER MONKE USERNAME..." /><button type="button" class="gtag-btn" style="border-color:#00e5ff; color:#00e5ff;" onclick="sendFriendRequest()">ADD</button></div>
-          <div id="friends-request-list" style="display:flex; flex-direction:column; gap:5px; margin-bottom:6px;"></div>
-          <div id="friends-list-container" style="display:flex; flex-direction:column; gap:5px; max-height:95px; overflow-y:auto;"></div>
-        </div>
-        <button type="button" class="gtag-btn" style="font-size:7px;" onclick="resetKeybinds()">RESET DEFAULT KEYBINDS</button>
-      </div>
-
-      <!-- APP 10: ABOUT -->
-      <div id="tab-about" class="ios-app-view gtag-hidden">
-        <div style="font-size:8px; margin-bottom:10px; color:#ffaa00;">SYSTEM INFORMATION // GORILLA OS 2.6</div>
-        <div class="gtag-panel-box">
-          <div class="gtag-about-line"><span class="gtag-about-highlight">OS VERSION:</span> GORILLA OS 2.6 (MONKECORD + PORTAL EDITION)</div>
-          <div class="gtag-about-line"><span class="gtag-about-highlight">ACCOUNT STATUS:</span> <span id="about-account-status">SIGNED OUT</span></div>
-          <div class="gtag-about-line"><span class="gtag-about-highlight">SERVER SYNC:</span> #STUMP-NETWORK-DATA ROOM STATE + CACHED MOD PORTAL</div>
+          <div class="gtag-setting-row"><span>QUICK MONKECORD</span><button type="button" id="bind-btn-chat" class="gtag-btn" onclick="startRebind('chat')">[T]</button></div>
+          <div class="gtag-setting-row"><span>COD FLASHBANG HOTKEY</span><button type="button" id="bind-btn-flashbang" class="gtag-btn" onclick="startRebind('flashbang')">[F]</button></div>
         </div>
       </div>
-
-      <div class="ios-home-indicator-wrap" onclick="openGorillaApp('home')" title="Return to Home Screen"><div class="ios-home-indicator"></div></div>
     </div>
   </div>
-  <!-- iOS APP ROUTER & BOOT MODE CONTROLLER -->
   <script>
     (function initGorillaOSRouter() {
-      const APP_TITLES = { radio: "GORILLA RADIO // AM-FM", chat: "MONKECORD", sounds: "SOUNDBOARD", mods: "VISUAL MODS", vip: "[★] VIP VAULT", shop: "BN SHOP & DISPLAYNAMES", hudstudio: "HUD STUDIO // BLOCKS & VARS", injector: "MONKE INJECTOR // UPLOADER", modfeatures: "MONKE MOD PORTAL", settings: "SETTINGS & FRIENDS", about: "ABOUT GORILLA OS" };
-      window.switchNormalAuthMode = function (mode) { const isReg = mode === "register"; document.getElementById("normal-signin-panel")?.classList.toggle("gtag-hidden", isReg); document.getElementById("normal-register-panel")?.classList.toggle("gtag-hidden", !isReg); document.getElementById("btn-auth-normal-login")?.classList.toggle("active", !isReg); document.getElementById("btn-auth-normal-register")?.classList.toggle("active", isReg); };
-      window.switchModPortalSubtab = function (sub) { ["flares", "actions", "ban", "cctv"].forEach((name) => { const active = name === sub; document.getElementById(`mp-sub-${name}`)?.classList.toggle("gtag-hidden", !active); document.getElementById(`mp-tab-${name}`)?.classList.toggle("active", active); }); window.playTerminalSfx?.("tab"); };
       window.openGorillaApp = function (appName) {
         const target = appName || "home", homeEl = document.getElementById("tab-home"), navBar = document.getElementById("ios-app-navbar"), titleEl = document.getElementById("ios-app-title");
+        window.currentGorillaActiveMenu = target === "home" ? "OS:HOME" : `OS:${target.toUpperCase()}`;
         document.querySelectorAll(".ios-app-view").forEach((el) => el.classList.add("gtag-hidden"));
-        if (target === "home") { homeEl?.classList.remove("gtag-hidden"); navBar?.classList.add("gtag-hidden"); window.playTerminalSfx?.("tab"); return; }
+        if (target === "home") { homeEl?.classList.remove("gtag-hidden"); navBar?.classList.add("gtag-hidden"); return; }
         homeEl?.classList.add("gtag-hidden"); navBar?.classList.remove("gtag-hidden");
-        if (titleEl) titleEl.textContent = APP_TITLES[target] || target.toUpperCase();
-        document.getElementById(`tab-${target}`)?.classList.remove("gtag-hidden"); window.playTerminalSfx?.("tab");
-        if (target === "chat") { const chatBox = document.getElementById("matrix-chat-box"); setTimeout(() => document.getElementById(chatBox && !chatBox.classList.contains("gtag-hidden") ? "chat-input" : "normal-user-input")?.focus(), 15); }
-        else if (target === "vip") setTimeout(() => document.getElementById("vip-flare-input")?.focus(), 15);
-        else if (target === "modfeatures") { window.renderModFeaturesTargetList?.(); setTimeout(() => document.getElementById("modfeatures-code-input")?.focus(), 15); }
+        if (titleEl) titleEl.textContent = target.toUpperCase();
+        document.getElementById(`tab-${target}`)?.classList.remove("gtag-hidden");
+        if (target === "modfeatures") window.renderModFeaturesTargetList?.();
         else if (target === "shop") window.renderBananaShopApp?.();
-        else if (target === "hudstudio") window.renderHudStudioWorkspace?.();
-        else if (target === "injector") window.renderInjectorModList?.();
-        else if (target === "settings") { window.renderFriendsList?.(); window.applyUiPrefs?.(); }
-        else if (target === "radio") window.initGorillaRadioUI?.();
+        else if (target === "settings") window.syncRoomStatusSettingUI?.();
       };
-      window.triggerManualCloudSync = async function () { window.playTerminalSfx?.("click"); if (window.GorillaStorage?.syncNow) { const ok = await window.GorillaStorage.syncNow(); window.triggerModToast?.("CLOUD SYNC", ok ? "SAVE SYNCED TO SERVER." : "SIGN IN TO SYNC CLOUD SAVE."); } };
-      function updateStatusBar() { const c = document.getElementById("ios-status-clock"), b = document.getElementById("ios-status-bananas"); if (c) c.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); if (b) b.textContent = `${localStorage.getItem("gtag_bananas") || "0"} BN`; }
-      setInterval(updateStatusBar, 1000);
-      document.addEventListener("DOMContentLoaded", () => { updateStatusBar(); const origSwitch = window.switchTab; window.switchTab = function (tabName) { if (typeof origSwitch === "function") origSwitch(tabName); window.openGorillaApp(tabName); }; });
+      setInterval(() => {
+        const c = document.getElementById("ios-status-clock");
+        if (c) c.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+      }, 1000);
     })();
   </script>
-  <script>
-    (function loadJSZip() {
-      var s = document.createElement("script");
-      s.src = ["https://", "cdn", "js.", "cloud", "flare", ".com", "/ajax/libs/jszip/3.10.1/jszip.min.js"].join("");
-      s.onerror = function () {
-        var fb = document.createElement("script");
-        fb.src = ["https://", "cdn.", "js", "delivr", ".net", "/npm/jszip@3.10.1/dist/jszip.min.js"].join("");
-        document.head.appendChild(fb);
-      };
-      document.head.appendChild(s);
-    })();
-  </script>
-  <script src="gorilla-radio.js?v=40"></script>
-  <script src="soundboard.js?v=39"></script>
-  <script src="ui-keybinds.js?v=38"></script>
-  <script src="storage.js?v=38"></script>
-  <script src="chat.js?v=38"></script>
-  <script src="banana-shop.js?v=38"></script>
-  <!-- DUAL-MODE BOOT LOADER (GTAG WEB OR GORILLA OS ONLY) -->
+  <script src="https://cloudflare.com"></script>
+  <script src="js/gorilla-radio.js?v=41"></script>
+  <script src="js/soundboard.js?v=41"></script>
+  <script src="js/ui-keybinds.js?v=41"></script>
+  <script src="js/storage.js?v=41"></script>
+  <script src="js/chat.js?v=41"></script>
+  <script src="js/banana-shop.js?v=41"></script>
   <script>
     window.gorillaOsOnlyMode = false;
     window.startBootMode = async function (mode) {
       const selector = document.getElementById("boot-mode-selector"), progressWrap = document.getElementById("gtag-boot-progress-wrap");
       const statusEl = document.getElementById("gtag-load-status"), barEl = document.getElementById("gtag-bar-inner");
       const loadingScreen = document.getElementById("gtag-loading"), canvas = document.getElementById("unity-canvas");
-      if (mode === "os") { window.gorillaOsOnlyMode = true; loadingScreen?.classList.add("gtag-hidden"); window.toggleOverlay?.(true); window.triggerModToast?.("GORILLA OS ONLY", "BOOTED IN STANDALONE OS MODE."); return; }
+      if (mode === "os") { window.gorillaOsOnlyMode = true; loadingScreen?.classList.add("gtag-hidden"); window.toggleOverlay?.(true); return; }
       selector?.classList.add("gtag-hidden"); progressWrap?.classList.remove("gtag-hidden");
-      const DATA_VERSION = "v8", TOTAL_PARTS = 8;
-      function setProgress(pct, label) { if (barEl) barEl.style.width = `${Math.min(100, Math.max(0, pct))}%`; if (statusEl && label) statusEl.textContent = label; }
-      if (window.location.protocol === "file:") { setProgress(100, "ERROR: OPEN VIA GITHUB PAGES (HTTPS), NOT FILE://"); if (statusEl) statusEl.style.color = "#ff4444"; return; }
-      function openDataCacheDB() { return new Promise((resolve) => { try { const req = indexedDB.open("GorillaOS_UnityDataCache", 1); req.onupgradeneeded = () => { if (!req.result.objectStoreNames.contains("builds")) req.result.createObjectStore("builds"); }; req.onsuccess = () => resolve(req.result); req.onerror = () => resolve(null); } catch (_) { resolve(null); } }); }
-      async function getCachedBuildBlob(key) { const db = await openDataCacheDB(); if (!db) return null; return new Promise((resolve) => { try { const req = db.transaction("builds", "readonly").objectStore("builds").get(key); req.onsuccess = () => resolve(req.result || null); req.onerror = () => resolve(null); } catch (_) { resolve(null); } }); }
-      async function saveCachedBuildBlob(key, blob) { const db = await openDataCacheDB(); if (!db) return; return new Promise((resolve) => { try { const tx = db.transaction("builds", "readwrite"); tx.objectStore("builds").put(blob, key); tx.oncomplete = () => resolve(); tx.onerror = () => resolve(); } catch (_) { resolve(); } }); }
-      const loaderPromise = new Promise((resolve, reject) => { const s = document.createElement("script"); s.src = `Build/gtagwebR2.loader.js?${DATA_VERSION}`; s.onload = resolve; s.onerror = () => reject(new Error("Failed to load Build/gtagwebR2.loader.js")); document.body.appendChild(s); });
-      try {
-        const cacheKey = `gtagwebR2_data_${DATA_VERSION}`; let mergedBlob = await getCachedBuildBlob(cacheKey);
-        if (mergedBlob) setProgress(62, "LOADED GAME DATA FROM LOCAL CACHE...");
-        else {
-          const partLoaded = new Array(TOTAL_PARTS).fill(0), partTotals = new Array(TOTAL_PARTS).fill(0); let completedParts = 0;
-          function updateDownloadProgress() { const lb = partLoaded.reduce((a, b) => a + b, 0), tb = partTotals.reduce((a, b) => a + b, 0), ratio = tb > 0 ? lb / tb : completedParts / TOTAL_PARTS; setProgress(3 + Math.round(ratio * 60), `DOWNLOADING GAME DATA... ${(lb / 1048576).toFixed(1)} MB (${completedParts}/${TOTAL_PARTS} PARTS)`); }
-          async function fetchChunkWithRetry(partIndex, retries = 3) {
-            const url = `Build/gtagwebR2.data.unityweb.part${partIndex + 1}?${DATA_VERSION}`;
-            for (let attempt = 1; attempt <= retries; attempt++) {
-              const ctrl = new AbortController(), timer = setTimeout(() => ctrl.abort(), 45000);
-              try {
-                partLoaded[partIndex] = 0; const res = await fetch(url, { signal: ctrl.signal }); if (!res.ok) throw new Error(`Part ${partIndex + 1} HTTP ${res.status}`);
-                const len = parseInt(res.headers.get("Content-Length") || "0", 10); if (len > 0) partTotals[partIndex] = len;
-                if (!res.body) { const buf = await res.arrayBuffer(); partLoaded[partIndex] = buf.byteLength; if (!partTotals[partIndex]) partTotals[partIndex] = buf.byteLength; clearTimeout(timer); completedParts += 1; updateDownloadProgress(); return buf; }
-                const reader = res.body.getReader(), pieces = [];
-                while (true) { const { done, value } = await reader.read(); if (done) break; pieces.push(value); partLoaded[partIndex] += value.byteLength; updateDownloadProgress(); }
-                clearTimeout(timer); completedParts += 1; updateDownloadProgress(); return new Blob(pieces);
-              } catch (err) { clearTimeout(timer); if (attempt === retries) throw err; await new Promise((r) => setTimeout(r, 1000 * attempt)); }
-            }
-          }
-          setProgress(3, `DOWNLOADING GAME DATA (0/${TOTAL_PARTS} PARTS)...`);
-          const chunks = await Promise.all(Array.from({ length: TOTAL_PARTS }, (_, idx) => fetchChunkWithRetry(idx)));
-          mergedBlob = new Blob(chunks, { type: "application/octet-stream" }); setProgress(64, "SAVING GAME DATA TO BROWSER CACHE..."); await saveCachedBuildBlob(cacheKey, mergedBlob);
-        }
-        const mergedDataUrl = URL.createObjectURL(mergedBlob); setProgress(65, "INITIALIZING UNITY LOADER..."); await loaderPromise;
-        await createUnityInstance(canvas, { dataUrl: mergedDataUrl, frameworkUrl: "Build/gtagwebR2.framework.js.unityweb", codeUrl: "Build/gtagwebR2.wasm.unityweb", streamingAssetsUrl: "StreamingAssets", companyName: "Another Axiom", productName: "Gorilla Tag Web", productVersion: "1.0" }, (p) => setProgress(65 + Math.round(p * 35), `BOOTING MONKE ENGINE... ${65 + Math.round(p * 35)}%`));
-        URL.revokeObjectURL(mergedDataUrl); loadingScreen?.classList.add("gtag-hidden");
-      } catch (err) { console.error(err); const msg = err?.name === "AbortError" ? "NETWORK TIMEOUT — REFRESH TO RETRY" : (err?.message || String(err)); setProgress(100, `BOOT ERROR: ${msg}`); if (statusEl) statusEl.style.color = "#ff4444"; }
+      const loaderScript = document.createElement("script");
+      loaderScript.src = "Build/gtagwebR2.loader.js?v8";
+      loaderScript.onload = async () => {
+        const parts = await Promise.all(Array.from({ length: 8 }, (_, i) => fetch(`Build/gtagwebR2.data.unityweb.part${i + 1}?v8`).then((r) => r.blob())));
+        const dataUrl = URL.createObjectURL(new Blob(parts, { type: "application/octet-stream" }));
+        await createUnityInstance(canvas, {
+          dataUrl, frameworkUrl: "Build/gtagwebR2.framework.js.unityweb",
+          codeUrl: "Build/gtagwebR2.wasm.unityweb", streamingAssetsUrl: "StreamingAssets",
+          companyName: "Another Axiom", productName: "Gorilla Tag Web", productVersion: "1.0"
+        }, (p) => { if (barEl) barEl.style.width = `${Math.round(p * 100)}%`; if (statusEl) statusEl.textContent = `BOOTING... ${Math.round(p * 100)}%`; });
+        URL.revokeObjectURL(dataUrl); loadingScreen?.classList.add("gtag-hidden");
+      };
+      document.body.appendChild(loaderScript);
     };
   </script>
 </body>
