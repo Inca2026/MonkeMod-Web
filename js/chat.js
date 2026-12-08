@@ -38,53 +38,35 @@
     btn.textContent = on ? "ON" : "OFF";
     btn.classList.toggle("active", on);
   };
-     (function installPhotonTelemetryLogger() {
-    const ZONES = ["MOUNTAINS", "CANYONS", "MINES", "CAVES", "CITY", "FOREST", "STUMP"];
+    (function installPhotonTelemetryLogger() {
     let lastHeartbeatAt = 0;
     let lastDebugNote = "";
 
-    function normalizeRoomCode(raw) {
+    function stripRegionSuffix(raw) {
       let code = String(raw || "").trim().toUpperCase();
-      // Gorilla Tag appends Photon region (US, USW, EU, AU) to room names -> strip it
-      if (code.length > 4 && /(?:USW|USE|US|EU|AU)$/.test(code)) {
-        code = code.replace(/(?:USW|USE|US|EU|AU)$/, "");
+      if (code.length > 4 && code.endsWith("US")) {
+        code = code.slice(0, -2);
       }
       return code;
-    }
-
-    function detectZoneInText(str) {
-      if (!str) return "";
-      const up = String(str).toUpperCase();
-      if (up.includes("MOUNTAIN")) return "MOUNTAINS";
-      if (up.includes("CANYON")) return "CANYONS";
-      if (up.includes("MINE")) return "MINES";
-      if (up.includes("CAVE")) return "CAVES";
-      if (up.includes("CITY")) return "CITY";
-      if (up.includes("FOREST")) return "FOREST";
-      if (up.includes("STUMP")) return "STUMP";
-      return "";
     }
 
     function refreshAboutLine() {
       const dbgEl = document.getElementById("about-photon-debug");
       if (!dbgEl) return;
-      const base = `CODE: ${window.currentPhotonTelemetry.code} | ZONE: ${window.currentPhotonTelemetry.zone}`;
+      const base = `ROOM CODE: ${window.currentPhotonTelemetry.code}`;
       dbgEl.textContent = lastDebugNote ? `${base} (${lastDebugNote})` : base;
     }
 
-    function updateTelemetry(newCode, newZone, note = "") {
+    function updateTelemetry(newCode, note = "") {
       let changed = false;
+      window.currentPhotonTelemetry.zone = "LIVE";
       if (note) lastDebugNote = note;
       if (newCode) {
-        const clean = newCode === "NONE" ? "NONE" : normalizeRoomCode(newCode);
+        const clean = newCode === "NONE" ? "NONE" : stripRegionSuffix(newCode);
         if (clean && window.currentPhotonTelemetry.code !== clean) {
           window.currentPhotonTelemetry.code = clean;
           changed = true;
         }
-      }
-      if (newZone && window.currentPhotonTelemetry.zone !== newZone) {
-        window.currentPhotonTelemetry.zone = newZone;
-        changed = true;
       }
       refreshAboutLine();
       if (changed && typeof sendPresenceHeartbeat === "function" && Date.now() - lastHeartbeatAt > 1000) {
@@ -98,24 +80,22 @@
       const up = rawStr.toUpperCase();
 
       if (up.includes("32757") || up.includes("MAX CCU")) {
-        updateTelemetry("NONE", "", "PHOTON SERVER FULL (20 CCU)");
+        updateTelemetry("NONE", "PHOTON SERVER FULL (20 CCU)");
         return;
       }
       const groupMatch = up.match(/GROUP ID TO LOOK UP:\s*([A-Z0-9_-]{1,16})/);
       if (groupMatch && groupMatch[1]) {
-        updateTelemetry(groupMatch[1], "", "CONNECTED");
+        updateTelemetry(groupMatch[1], "CONNECTED");
         return;
       }
       if (/ONLEFTROOM|LEFT ROOM|DISCONNECTED FROM PHOTON|LEAVING ROOM/.test(up)) {
-        updateTelemetry("NONE", "", "LEFT ROOM");
+        updateTelemetry("NONE", "LEFT ROOM");
         return;
       }
       const roomMatch = up.match(/(?:JOINSPECIFICROOM|JOINROOM|JOINED ROOM|CURRENT ROOM|ATTEMPTING TO JOIN)[:=\s"']+([A-Z0-9_-]{1,16})/);
       if (roomMatch && !["NONE", "NULL", "ROOM", "CODE", "JOIN", "GAME", "TRUE", "FALSE"].includes(roomMatch[1])) {
-        updateTelemetry(roomMatch[1], "", "CONNECTED");
+        updateTelemetry(roomMatch[1], "CONNECTED");
       }
-      const z = detectZoneInText(up);
-      if (z) updateTelemetry("", z);
     }
 
     ["log", "info", "warn"].forEach((fnName) => {
@@ -131,12 +111,11 @@
       }
     });
 
-    // Parse Photon Protocol 1.6 (0x73) & 1.8 (0x61) RoomName (0xFF) + Map Zone Properties
     function parsePhotonBytes(bytes) {
       if (!bytes || bytes.length < 4 || bytes[0] !== 0xF3) return;
       const msgType = bytes[1] & 0x7F;
       const opCode = bytes[2];
-      if (opCode === 254 && msgType === 2) { updateTelemetry("NONE", "", "LEFT ROOM"); return; }
+      if (opCode === 254 && msgType === 2) { updateTelemetry("NONE", "LEFT ROOM"); return; }
 
       if ((opCode === 225 || opCode === 226 || opCode === 227) && (msgType === 2 || msgType === 3)) {
         for (let i = 3; i < bytes.length - 4; i++) {
@@ -155,17 +134,10 @@
           }
           const cleanRoom = roomStr.trim().toUpperCase();
           if (/^[A-Z0-9_-]{1,20}$/.test(cleanRoom)) {
-            const zFromLobby = detectZoneInText(new TextDecoder("latin1").decode(bytes));
-            updateTelemetry(cleanRoom, zFromLobby, "CONNECTED");
+            updateTelemetry(cleanRoom, "CONNECTED");
             return;
           }
         }
-      }
-
-      // Check map zone in room join/create/properties packets (226, 227, 252, 253)
-      if (opCode === 226 || opCode === 227 || opCode === 252 || opCode === 253) {
-        const z = detectZoneInText(new TextDecoder("latin1").decode(bytes));
-        if (z) updateTelemetry("", z);
       }
     }
 
@@ -177,8 +149,8 @@
       } catch (_) {}
     }
 
-    window.setGorillaPhotonStatus = function (code, zone) {
-      updateTelemetry(code ? String(code).toUpperCase().slice(0, 12) : "", zone ? String(zone).toUpperCase().slice(0, 14) : "");
+    window.setGorillaPhotonStatus = function (code) {
+      updateTelemetry(code ? String(code).toUpperCase().slice(0, 12) : "");
     };
 
     const OrigWS = window.WebSocket;
