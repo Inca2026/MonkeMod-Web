@@ -40,11 +40,7 @@
   };
    (function installPhotonTelemetryLogger() {
     const ZONES = ["STUMP", "FOREST", "CAVES", "MOUNTAINS", "CANYON", "CITY", "CLOUDS", "BASEMENT", "BEACH"];
-    const IGNORE_TOKENS = new Set([
-      "NONE", "NULL", "TRUE", "FALSE", "JOIN", "ROOM", "PUN2", "PHOTON", "UNITY",
-      "MASTER", "GAME", "LOBBY", "PUBLIC", "PRIVATE", "DEFAULT", "REGION", "PING",
-      ...ZONES
-    ]);
+    let lastHeartbeatAt = 0;
 
     function updateTelemetry(newCode, newZone) {
       let changed = false;
@@ -56,82 +52,72 @@
         window.currentPhotonTelemetry.zone = newZone;
         changed = true;
       }
-      if (changed && typeof sendPresenceHeartbeat === "function") {
+      if (changed && typeof sendPresenceHeartbeat === "function" && Date.now() - lastHeartbeatAt > 1500) {
+        lastHeartbeatAt = Date.now();
         sendPresenceHeartbeat();
       }
     }
 
-    function scanPayloadText(rawStr) {
-      if (!rawStr || typeof rawStr !== "string") return;
-      // Extract readable ASCII runs from binary Photon frames
-      const asciiRuns = rawStr.match(/[A-Za-z0-9_-]{3,24}/g) || [];
-      let detectedZone = "";
-      let detectedCode = "";
+    // Parse exact Photon PUN2 binary Join/Create/Leave packets (0xF3 header)
+    function parsePhotonBytes(bytes) {
+      if (!bytes || bytes.length < 4 || bytes[0] !== 0xF3) return;
+      const msgType = bytes[1] & 0x7F; // 2 = OpRequest, 3 = OpResponse, 4 = Event
+      const opCode = bytes[2];
 
-      for (const token of asciiRuns) {
-        const up = token.toUpperCase();
-        if (up === "LEFTROOM" || up === "DISCONNECT") {
-          detectedCode = "NONE";
-          continue;
-        }
-        for (const z of ZONES) {
-          if (up === z || up.includes(`_${z}`) || up.includes(`${z}_`) || up.startsWith(z)) {
-            detectedZone = z;
-            break;
+      // 254 (0xFE) = Leave room
+      if (opCode === 254 && msgType === 2) {
+        updateTelemetry("NONE", "");
+        return;
+      }
+
+      // 225 = JoinRandom, 226 = JoinGame, 227 = CreateGame
+      if ((opCode === 225 || opCode === 226 || opCode === 227) && (msgType === 2 || msgType === 3)) {
+        // Look for Photon Parameter 0xFF (RoomName) + Type 0x73 ('s' = String) + 2-byte length
+        for (let i = 3; i < bytes.length - 5; i++) {
+          if (bytes[i] === 0xFF && bytes[i + 1] === 0x73) {
+            const len = (bytes[i + 2] << 8) | bytes[i + 3];
+            if (len >= 1 && len <= 24 && i + 4 + len <= bytes.length) {
+              const roomStr = new TextDecoder("utf-8").decode(bytes.subarray(i + 4, i + 4 + len)).trim().toUpperCase();
+              if (/^[A-Z0-9_-]{1,20}$/.test(roomStr)) {
+                updateTelemetry(roomStr, "");
+                return;
+              }
+            }
           }
         }
-        // Match explicit room tags OR standalone 4-8 char Photon room codes
-        const tagged = up.match(/^(?:ROOM|CODE|LOBBY)[_-]?([A-Z0-9]{4,8})$/);
-        if (tagged && !IGNORE_TOKENS.has(tagged[1])) {
-          detectedCode = tagged[1];
-        } else if (!detectedCode && /^[A-Z0-9]{4,8}$/.test(up) && !IGNORE_TOKENS.has(up) && !/^\d+$/.test(up)) {
-          detectedCode = up;
+      }
+
+      // Check map/zone name updates only inside room property events/ops (252 = SetProperties, 253 = PropertiesChanged)
+      if (opCode === 252 || opCode === 253) {
+        const text = new TextDecoder("latin1").decode(bytes).toUpperCase();
+        for (const z of ZONES) {
+          if (text.includes(z)) { updateTelemetry("", z); break; }
         }
       }
-      updateTelemetry(detectedCode, detectedZone);
     }
 
-    function decodeAndScan(data) {
+    function handleSocketData(data) {
       try {
-        if (typeof data === "string") {
-          scanPayloadText(data);
-        } else if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
-          const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
-          if (bytes.length > 2 && bytes.length < 4096) scanPayloadText(new TextDecoder("latin1").decode(bytes));
-        } else if (data instanceof Blob) {
-          data.arrayBuffer().then((buf) => scanPayloadText(new TextDecoder("latin1").decode(new Uint8Array(buf)))).catch(() => {});
-        }
+        if (data instanceof ArrayBuffer) parsePhotonBytes(new Uint8Array(data));
+        else if (ArrayBuffer.isView(data)) parsePhotonBytes(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
+        else if (data instanceof Blob) data.arrayBuffer().then((b) => parsePhotonBytes(new Uint8Array(b))).catch(() => {});
       } catch (_) {}
     }
 
     window.setGorillaPhotonStatus = function (code, zone) {
-      updateTelemetry(code ? String(code).toUpperCase().slice(0, 10) : "", zone ? String(zone).toUpperCase().slice(0, 14) : "");
+      updateTelemetry(code ? String(code).toUpperCase().slice(0, 12) : "", zone ? String(zone).toUpperCase().slice(0, 14) : "");
     };
 
-    // Hook both outgoing AND incoming WebSocket messages
     const OrigWS = window.WebSocket;
     if (OrigWS) {
       window.WebSocket = function (...args) {
-        const ws = new OrigWS(...args);
-        const origSend = ws.send;
-        ws.send = function (data) { decodeAndScan(data); return origSend.apply(this, arguments); };
-        ws.addEventListener("message", (ev) => decodeAndScan(ev.data));
+        const ws = new OrigWS(...args), origSend = ws.send;
+        ws.send = function (data) { handleSocketData(data); return origSend.apply(this, arguments); };
+        ws.addEventListener("message", (ev) => handleSocketData(ev.data));
         return ws;
       };
       window.WebSocket.prototype = OrigWS.prototype;
     }
-
-    // Also poll Unity PlayerPrefs / localStorage keys for stored room codes
-    setInterval(() => {
-      try {
-        for (let i = 0; i < localStorage.length; i++) {
-          const k = localStorage.key(i) || "";
-          if (/room|code|lobby|photon|zone|map/i.test(k) && !k.startsWith("gtag_")) {
-            scanPayloadText(`${k}_${localStorage.getItem(k) || ""}`);
-          }
-        }
-      } catch (_) {}
-    }, 2500);
   })();
 
   const onlinePlayers = new Map(), roomSeenEventIds = new Map(), customEmojiMap = new Map();
