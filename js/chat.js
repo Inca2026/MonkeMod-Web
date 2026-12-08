@@ -38,9 +38,28 @@
     btn.textContent = on ? "ON" : "OFF";
     btn.classList.toggle("active", on);
   };
-    (function installPhotonTelemetryLogger() {
-    const ZONES = ["STUMP", "FOREST", "CAVES", "MOUNTAINS", "CANYON", "CITY", "CLOUDS", "BASEMENT", "BEACH"];
+      (function installPhotonTelemetryLogger() {
+    const ZONE_PATTERNS = [
+      { name: "MOUNTAINS", re: /\bMOUNTAINS?\b/ },
+      { name: "CANYONS", re: /\bCANYONS?\b/ },
+      { name: "MINES", re: /\bMINES?\b/ },
+      { name: "CAVES", re: /\bCAVES?\b/ },
+      { name: "CITY", re: /\bCITY\b/ },
+      { name: "FOREST", re: /\bFOREST\b/ },
+      { name: "STUMP", re: /\bSTUMP\b/ }
+    ];
+
     let lastHeartbeatAt = 0;
+    window.__photonDebugLines = [];
+
+    function recordDebug(tag, msg) {
+      const clean = String(msg || "").replace(/[^\x20-\x7E]/g, "").trim().slice(0, 95);
+      if (!clean) return;
+      window.__photonDebugLines.unshift(`[${tag}] ${clean}`);
+      if (window.__photonDebugLines.length > 5) window.__photonDebugLines.pop();
+      const dbgEl = document.getElementById("about-photon-debug");
+      if (dbgEl) dbgEl.textContent = window.__photonDebugLines.join(" | ");
+    }
 
     function updateTelemetry(newCode, newZone) {
       let changed = false;
@@ -58,45 +77,51 @@
       }
     }
 
-    // 1. Inspect Unity Debug.Log / console output from PhotonNetworkController & GorillaComputer
-    function scanUnityLogLine(msg) {
-      if (!msg || typeof msg !== "string") return;
-      const up = msg.toUpperCase();
-      if (up.includes("ONLEFTROOM") || up.includes("LEFT ROOM") || up.includes("DISCONNECTED FROM PHOTON")) {
+    function scanTextForRoomAndZone(rawStr, sourceTag = "LOG") {
+      if (!rawStr || typeof rawStr !== "string") return;
+      const up = rawStr.toUpperCase();
+      if (/ONLEFTROOM|LEFT ROOM|DISCONNECTED/.test(up)) {
         updateTelemetry("NONE", "");
+        recordDebug(sourceTag, rawStr);
         return;
       }
-      // Match explicit Photon / GorillaTag room join logs
-      const roomMatch = up.match(/(?:JOINING ROOM|JOINED ROOM|CREATING ROOM|ROOM NAME|CURRENT ROOM|ATTEMPT TO JOIN|JOINPRIVATE)[:=\s"']+([A-Z0-9_-]{1,16})/);
-      if (roomMatch && !["NONE", "NULL", "ROOM", "TRUE", "FALSE"].includes(roomMatch[1])) {
+      const roomMatch = up.match(/(?:JOINSPECIFICROOM|JOINROOM|JOINED ROOM|CREATING ROOM|ROOM NAME|CURRENT ROOM|ATTEMPTING TO JOIN|CUSTOMROOM)[^A-Z0-9]{0,6}([A-Z0-9]{2,14})/);
+      if (roomMatch && !["NONE", "NULL", "ROOM", "CODE", "JOIN", "GAME", "TRUE", "FALSE", "PUBLIC", "PRIVATE"].includes(roomMatch[1])) {
         updateTelemetry(roomMatch[1], "");
+        recordDebug(sourceTag, rawStr);
       }
-      // Match map / zone trigger logs
-      if (/ZONE|MAP|TRIGGER|SCENE|LOCATION|NETWORK|GORILLA/i.test(up)) {
-        for (const z of ZONES) {
-          if (new RegExp(`\\b${z}\\b`).test(up)) { updateTelemetry("", z); break; }
+      for (const z of ZONE_PATTERNS) {
+        if (z.re.test(up)) {
+          updateTelemetry("", z.name);
+          recordDebug(sourceTag, rawStr);
+          break;
         }
       }
     }
 
-    ["log", "info", "warn"].forEach((fnName) => {
+    // 1. Capture Unity Debug.Log output from Boolonx's build
+    ["log", "info", "warn", "error"].forEach((fnName) => {
       const orig = console[fnName];
       if (typeof orig === "function") {
         console[fnName] = function (...args) {
-          try { scanUnityLogLine(args.map((a) => (typeof a === "string" ? a : "")).join(" ")); } catch (_) {}
+          try {
+            const joined = args.map((a) => (typeof a === "string" ? a : "")).join(" ");
+            if (joined && !joined.includes("SCRIPT ERROR")) {
+              recordDebug("UNITY", joined);
+              scanTextForRoomAndZone(joined, "UNITY");
+            }
+          } catch (_) {}
           return orig.apply(this, args);
         };
       }
     });
 
-    // 2. Inspect Photon 0xF3 binary frames (WebSocket & WebRTC)
-    function parsePhotonBytes(bytes) {
+    // 2. Parse Photon PUN2 binary frames (0xF3 header) over WebSocket or WebRTC
+    function parsePhotonBytes(bytes, tag = "WS") {
       if (!bytes || bytes.length < 4 || bytes[0] !== 0xF3) return;
-      const isEncrypted = (bytes[1] & 0x80) !== 0;
       const msgType = bytes[1] & 0x7F;
       const opCode = bytes[2];
-      if (opCode === 254 && msgType === 2) { updateTelemetry("NONE", ""); return; }
-      if (isEncrypted) return;
+      if (opCode === 254 && msgType === 2) { updateTelemetry("NONE", ""); recordDebug(tag, "LEAVE_ROOM"); return; }
 
       if ((opCode === 225 || opCode === 226 || opCode === 227) && (msgType === 2 || msgType === 3)) {
         for (let i = 3; i < bytes.length - 5; i++) {
@@ -104,22 +129,23 @@
             const len = (bytes[i + 2] << 8) | bytes[i + 3];
             if (len >= 1 && len <= 24 && i + 4 + len <= bytes.length) {
               const roomStr = new TextDecoder("utf-8").decode(bytes.subarray(i + 4, i + 4 + len)).trim().toUpperCase();
-              if (/^[A-Z0-9_-]{1,20}$/.test(roomStr)) { updateTelemetry(roomStr, ""); return; }
+              if (/^[A-Z0-9_-]{1,20}$/.test(roomStr)) { updateTelemetry(roomStr, ""); recordDebug(tag, `JOIN:${roomStr}`); return; }
             }
           }
         }
+        recordDebug(tag, `OP_${opCode}_T${msgType}_L${bytes.length}`);
       }
       if (opCode === 252 || opCode === 253) {
         const text = new TextDecoder("latin1").decode(bytes).toUpperCase();
-        for (const z of ZONES) { if (text.includes(z)) { updateTelemetry("", z); break; } }
+        for (const z of ZONE_PATTERNS) { if (z.re.test(text)) { updateTelemetry("", z.name); recordDebug(tag, `ZONE:${z.name}`); break; } }
       }
     }
 
-    function handleSocketData(data) {
+    function handlePacketData(data, tag = "WS") {
       try {
-        if (data instanceof ArrayBuffer) parsePhotonBytes(new Uint8Array(data));
-        else if (ArrayBuffer.isView(data)) parsePhotonBytes(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
-        else if (data instanceof Blob) data.arrayBuffer().then((b) => parsePhotonBytes(new Uint8Array(b))).catch(() => {});
+        if (data instanceof ArrayBuffer) parsePhotonBytes(new Uint8Array(data), tag);
+        else if (ArrayBuffer.isView(data)) parsePhotonBytes(new Uint8Array(data.buffer, data.byteOffset, data.byteLength), tag);
+        else if (data instanceof Blob) data.arrayBuffer().then((b) => parsePhotonBytes(new Uint8Array(b), tag)).catch(() => {});
       } catch (_) {}
     }
 
@@ -131,11 +157,29 @@
     if (OrigWS) {
       window.WebSocket = function (...args) {
         const ws = new OrigWS(...args), origSend = ws.send;
-        ws.send = function (data) { handleSocketData(data); return origSend.apply(this, arguments); };
-        ws.addEventListener("message", (ev) => handleSocketData(ev.data));
+        ws.send = function (data) { handlePacketData(data, "WS"); return origSend.apply(this, arguments); };
+        ws.addEventListener("message", (ev) => handlePacketData(ev.data, "WS"));
         return ws;
       };
       window.WebSocket.prototype = OrigWS.prototype;
+    }
+
+    const OrigRTC = window.RTCPeerConnection;
+    if (OrigRTC) {
+      window.RTCPeerConnection = function (...args) {
+        const pc = new OrigRTC(...args), origCreateDC = pc.createDataChannel.bind(pc);
+        pc.createDataChannel = function (...dcArgs) {
+          const dc = origCreateDC(...dcArgs), origDcSend = dc.send.bind(dc);
+          dc.send = function (d) { handlePacketData(d, "RTC"); return origDcSend(d); };
+          dc.addEventListener("message", (ev) => handlePacketData(ev.data, "RTC"));
+          return dc;
+        };
+        pc.addEventListener("datachannel", (ev) => {
+          ev.channel.addEventListener("message", (m) => handlePacketData(m.data, "RTC"));
+        });
+        return pc;
+      };
+      window.RTCPeerConnection.prototype = OrigRTC.prototype;
     }
   })();
 
