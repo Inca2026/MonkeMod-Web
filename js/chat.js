@@ -38,7 +38,6 @@
     btn.textContent = on ? "ON" : "OFF";
     btn.classList.toggle("active", on);
   };
-
   (function installPhotonTelemetryLogger() {
     const ZONES = ["STUMP", "FOREST", "CAVES", "MOUNTAINS", "CANYON", "CITY", "CLOUDS", "BASEMENT", "BEACH"];
     function scanPayloadText(str) {
@@ -83,6 +82,7 @@
     if (!roomSeenEventIds.has(roomId)) roomSeenEventIds.set(roomId, new Set());
     return roomSeenEventIds.get(roomId);
   }
+
   window.loadGorillaTokens = async function (forceReload = false) {
     if (!forceReload && window.GorillaTokens?.guestRelayToken) {
       tokenConfig = { ...tokenConfig, ...window.GorillaTokens };
@@ -102,7 +102,6 @@
     } catch (_) {}
     return tokenConfig;
   };
-
   function canUseCustomEmoji(name) {
     const entry = emojiCatalog.find((e) => e.name === name);
     if (!entry) return false;
@@ -168,7 +167,6 @@
       picker.appendChild(btn);
     });
   }
-
   window.toggleChatEmojiPicker = function () {
     const picker = document.getElementById("chat-emoji-picker");
     if (!picker) return;
@@ -182,6 +180,7 @@
     if (!picker) return;
     renderEmojiPickerInto(pickerId, inputId); picker.classList.toggle("gtag-hidden"); window.playTerminalSfx?.("click");
   };
+
   function getMyIdentityAliases() {
     const aliases = new Set(["everyone"]);
     const disp = (window.getMyGorillaName?.() || "").toLowerCase().replace(/[^a-z0-9_-]/g, "");
@@ -222,7 +221,6 @@
     input.value = `${input.value}${input.value && !input.value.endsWith(" ") ? " " : ""}${clean} `;
     document.getElementById("chat-mention-popup")?.classList.add("gtag-hidden"); input.focus();
   };
-
   function updateMentionAutocomplete() {
     const input = document.getElementById("chat-input"), popup = document.getElementById("chat-mention-popup");
     if (!input || !popup) return;
@@ -344,7 +342,6 @@
       events.forEach((ev) => processTimelineEvent(roomId, ev, true));
     } catch (_) { if (chatBox && roomId === currentRoomId) chatBox.innerHTML = ""; }
   }
-
   function renderRoomSidebar() {
     const list = document.getElementById("room-sidebar-list"), label = document.getElementById("matrix-room-label");
     if (!list) return;
@@ -374,6 +371,7 @@
       clearTimeout(mentionBannerTimer); mentionBannerTimer = setTimeout(() => banner.classList.add("gtag-hidden"), 6500);
     }
   }
+
   function appendChatLine(sender, text, isVip = false, nameColor = "", tsMs = Date.now(), flareType = "", isHistory = false, isMod = false) {
     const box = document.getElementById("chat-messages");
     if (!box) return;
@@ -405,7 +403,6 @@
     line.append(header, msgSpan); box.appendChild(line); box.scrollTop = box.scrollHeight;
     if (!isHistory && window.gtagMods?.chatnotify && typeof playTerminalSfx === "function") playTerminalSfx("click");
   }
-
   function appendSharedHudCard(sender, hudTitle, encodedPayload, isVip = false, nameColor = "", tsMs = Date.now(), isMod = false) {
     const box = document.getElementById("chat-messages");
     if (!box) return;
@@ -534,7 +531,6 @@
   }
 
   function startTempBanWatchdog() { applyTempBanState(); if (!tempBanInterval) tempBanInterval = setInterval(applyTempBanState, 1000); }
-
   function handleRelayPacket(senderUserId, body, tsMs = Date.now()) {
     const isStalePacket = (tsMs && tsMs < PAGE_BOOT_TIME - 2000) || (Date.now() - tsMs > 12000);
     const me = window.getMyGorillaName().toLowerCase(), rawUser = window.getAccountUsername().toLowerCase();
@@ -611,7 +607,6 @@
     }
     if (body.startsWith("[BANANA_SET|")) window.handleBananaRelayPacket?.(body);
   }
-
   function processTimelineEvent(roomId, ev, isHistory = false) {
     if (!ev || ev.type !== "m.room.message" || !ev.content?.body) return;
     const seen = getRoomSeenSet(roomId);
@@ -637,7 +632,10 @@
     }
     if (!isHistory) {
       const prev = onlinePlayers.get(displaySender.toLowerCase());
-      onlinePlayers.set(displaySender.toLowerCase(), { name: displaySender, isVip: isVip || Boolean(prev?.isVip), isMod: isMod || Boolean(prev?.isMod), menu: prev?.menu || "IN-GAME", room: prev?.room || "NONE", zone: prev?.zone || "STUMP", lastSeen: Date.now() });
+      onlinePlayers.set(displaySender.toLowerCase(), {
+        name: displaySender, isVip: isVip || Boolean(prev?.isVip), isMod: isMod || Boolean(prev?.isMod),
+        menu: prev?.menu || "IN-GAME", room: prev?.room || "NONE", zone: prev?.zone || "STUMP", lastSeen: Date.now()
+      });
       refreshLeaderboardAndTargets();
     }
     const flareMatch = displayText.match(/^\[FLARE\|(vip|mod)\|([^|\]]+)\|(.*)\]$/);
@@ -797,3 +795,148 @@
     const outbound = modFeaturesUnlocked ? `[MOD|${window.getMyGorillaName()}|${window.getPremiumNameColor?.() || ""}] ${packet}` : isNormalAccount ? `[STUMP|${window.getMyGorillaName()}|${window.getPremiumNameColor?.() || ""}] ${packet}` : packet;
     return await sendRoomText(targetRoom, outbound);
   };
+  function applyCachedModPortalState() {
+    modFeaturesUnlocked = localStorage.getItem(MOD_CACHE_KEY) === "1";
+    document.getElementById("modfeatures-locked-view")?.classList.toggle("gtag-hidden", modFeaturesUnlocked);
+    document.getElementById("modfeatures-unlocked-view")?.classList.toggle("gtag-hidden", !modFeaturesUnlocked);
+    updateChatInputLockState();
+    if (modFeaturesUnlocked) { window.renderModFeaturesTargetList?.(); sendPresenceHeartbeat(); }
+  }
+
+  window.unlockModFeatures = async function () {
+    await window.loadGorillaTokens();
+    const input = document.getElementById("modfeatures-code-input"), errEl = document.getElementById("modfeatures-code-error");
+    if (!tokenConfig.modAccessCode || (input?.value || "").trim() !== tokenConfig.modAccessCode) {
+      if (errEl) errEl.textContent = "INVALID MODERATOR CODE.";
+      window.playTerminalSfx?.("error");
+      return;
+    }
+    localStorage.setItem(MOD_CACHE_KEY, "1");
+    if (errEl) errEl.textContent = "";
+    if (input) input.value = "";
+    applyCachedModPortalState();
+    window.playTerminalSfx?.("open");
+    window.triggerModToast?.("PORTAL UNLOCKED", "MOD STATUS & [🛡️] BADGE ACTIVE.");
+  };
+
+  window.lockModFeatures = function () {
+    localStorage.removeItem(MOD_CACHE_KEY);
+    window.stopCctvStream?.();
+    applyCachedModPortalState();
+    sendPresenceHeartbeat();
+  };
+
+  window.renderModFeaturesTargetList = function () {
+    const list = document.getElementById("modfeatures-target-list"), label = document.getElementById("modfeatures-selected-label");
+    if (!list) return;
+    list.innerHTML = "";
+    ["ALL", ...Array.from(onlinePlayers.values()).map((p) => p.name)].forEach((targetName) => {
+      const info = onlinePlayers.get(targetName.toLowerCase()), isCam = cctvActiveTargets.has(targetName.toLowerCase());
+      const btn = document.createElement("button");
+      btn.className = `gtag-room-item ${selectedModTarget === targetName ? "active" : ""}`;
+      btn.innerHTML = `<div>${isCam ? "📹 " : ""}${targetName}</div>${info ? `<div style="font-size:5px;color:#ffaaaa;margin-top:2px;">${info.menu} • ${info.room} (${info.zone})</div>` : ""}`;
+      btn.onclick = () => { selectedModTarget = targetName; if (label) label.textContent = `TARGET: ${selectedModTarget.toUpperCase()}`; window.renderModFeaturesTargetList(); };
+      list.appendChild(btn);
+    });
+  };
+
+  window.toggleCctvMiniplayer = function (forceShow = null) {
+    const mini = document.getElementById("gtag-cctv-miniplayer");
+    if (!mini) return;
+    const show = forceShow !== null ? forceShow : mini.classList.contains("gtag-hidden");
+    mini.classList.toggle("gtag-hidden", !show);
+    const btn = document.getElementById("mp-cctv-mini-btn");
+    if (btn) { btn.textContent = show ? "MINIPLAYER: ON" : "MINIPLAYER: OFF"; btn.classList.toggle("active", show); }
+  };
+
+  window.toggleCctvPublicBroadcast = function () {
+    cctvPublicBroadcast = !cctvPublicBroadcast;
+    const btn1 = document.getElementById("mp-cctv-pub-btn"), btn2 = document.getElementById("cctv-mini-pub-btn");
+    if (btn1) { btn1.textContent = `PUBLIC: ${cctvPublicBroadcast ? "ON" : "OFF"}`; btn1.classList.toggle("active", cctvPublicBroadcast); }
+    if (btn2) { btn2.textContent = cctvPublicBroadcast ? "PUB: ON" : "PUB: OFF"; btn2.classList.toggle("active", cctvPublicBroadcast); }
+  };
+
+  window.requestCctvStream = async function () {
+    if (!modFeaturesUnlocked || !relayRoomId || !selectedModTarget || selectedModTarget === "ALL") {
+      window.triggerModToast?.("CCTV ERROR", "SELECT A SPECIFIC PLAYER FIRST.");
+      return;
+    }
+    cctvActiveTargets.add(selectedModTarget.toLowerCase());
+    window.renderModFeaturesTargetList();
+    const ph = document.getElementById("cctv-placeholder");
+    if (ph && !cctvLatestFrames.size) { ph.textContent = `CONNECTING TO ${selectedModTarget.toUpperCase()}...`; ph.classList.remove("gtag-hidden"); }
+    await sendRoomText(relayRoomId, `[CCTV_REQ|${window.getMyGorillaName()}|${selectedModTarget}]`);
+  };
+
+  window.stopCctvStream = async function () {
+    if (relayRoomId) {
+      if (cctvPublicBroadcast) await sendRoomText(relayRoomId, "[CCTV_STOP|PUBLIC]").catch(() => {});
+      for (const t of cctvActiveTargets) await sendRoomText(relayRoomId, `[CCTV_STOP|${t}]`).catch(() => {});
+    }
+    cctvActiveTargets.clear();
+    cctvLatestFrames.clear();
+    cctvStreamActive = false;
+    window.renderCctvGrid();
+    window.renderModFeaturesTargetList();
+    window.toggleCctvMiniplayer(false);
+    ["cctv-live-img", "cctv-mini-img"].forEach((id) => document.getElementById(id)?.classList.add("gtag-hidden"));
+  };
+  window.sendModTargetAction = async (act) => { if (modFeaturesUnlocked && relayRoomId) { await sendRoomText(relayRoomId, `[MOD_ACT|${act}|${selectedModTarget}|${window.getMyGorillaName()}]`); window.triggerModToast?.("ACTION SENT", `${act.toUpperCase()} -> ${selectedModTarget.toUpperCase()}`); } };
+  window.triggerTempBan = async function () {
+    if (!modFeaturesUnlocked || !relayRoomId) return;
+    const amt = Math.max(1, parseInt(document.getElementById("mod-ban-amount")?.value ?? "10", 10) || 10);
+    const map = { sec: 1000, min: 60000, hr: 3600000, day: 86400000 }, unit = document.getElementById("mod-ban-unit")?.value || "min";
+    const reason = (document.getElementById("mod-ban-reason")?.value || "").replace(/[\[\]|]/g, "").trim().slice(0, 80);
+    await sendRoomText(relayRoomId, `[TEMPBAN|${selectedModTarget}|${amt * (map[unit] || 60000)}ms|${window.getMyGorillaName()}|${reason}]`);
+    window.triggerModToast?.("TEMP BAN SENT", `BANNED ${selectedModTarget.toUpperCase()}.`);
+  };
+  window.triggerTempUnban = async () => { if (modFeaturesUnlocked && relayRoomId) { await sendRoomText(relayRoomId, `[TEMPUNBAN|${selectedModTarget}]`); window.triggerModToast?.("UNBAN SENT", `UNBANNED ${selectedModTarget.toUpperCase()}.`); } };
+  window.setMyBananaCount = () => { if (modFeaturesUnlocked) { const amt = Math.max(0, parseInt(document.getElementById("mod-bn-amt")?.value || "0", 10) || 0); localStorage.setItem("gtag_bananas", String(amt)); window.handleBananaRelayPacket?.(`[BANANA_SET|${window.getMyGorillaName()}|${amt}]`); } };
+  window.setTargetBananaCount = async () => { if (modFeaturesUnlocked && relayRoomId) { const amt = Math.max(0, parseInt(document.getElementById("mod-bn-amt")?.value || "0", 10) || 0); await sendRoomText(relayRoomId, `[BANANA_SET|${selectedModTarget}|${amt}]`); window.triggerModToast?.("BANANAS SET", `${selectedModTarget.toUpperCase()} -> ${amt} BN`); } };
+
+  function getFriendsData() { try { const d = JSON.parse(localStorage.getItem("gtag_friends") || "{}"); return { friends: Array.isArray(d.friends) ? d.friends : [], incoming: Array.isArray(d.incoming) ? d.incoming : [] }; } catch (_) { return { friends: [], incoming: [] }; } }
+  function saveFriendsData(d) { localStorage.setItem("gtag_friends", JSON.stringify(d)); window.renderFriendsList?.(); }
+  window.sendFriendRequest = async () => { const inp = document.getElementById("friend-add-input"), t = (inp?.value || "").replace(/[\[\]|]/g, "").trim(), me = window.getMyGorillaName(); if (t && activeToken && relayRoomId && t.toLowerCase() !== me.toLowerCase()) { inp.value = ""; await sendRoomText(relayRoomId, `[FRIEND_REQ|${me}|${t}]`); window.triggerModToast?.("FRIEND REQUEST", `SENT TO ${t.toUpperCase()}.`); } };
+  window.receiveFriendRequest = (from) => { const d = getFriendsData(); if (!d.friends.some((f) => f.toLowerCase() === from.toLowerCase()) && !d.incoming.some((f) => f.toLowerCase() === from.toLowerCase())) { d.incoming.push(from); saveFriendsData(d); window.triggerModToast?.("FRIEND REQUEST", `${from.toUpperCase()} WANTS TO BE FRIENDS!`); } };
+  window.acceptFriendRequest = async (from) => { const d = getFriendsData(); d.incoming = d.incoming.filter((f) => f.toLowerCase() !== from.toLowerCase()); if (!d.friends.some((f) => f.toLowerCase() === from.toLowerCase())) d.friends.push(from); saveFriendsData(d); if (activeToken && relayRoomId) await sendRoomText(relayRoomId, `[FRIEND_ACC|${window.getMyGorillaName()}|${from}]`); };
+  window.receiveFriendAccept = (from) => { const d = getFriendsData(); if (!d.friends.some((f) => f.toLowerCase() === from.toLowerCase())) { d.friends.push(from); saveFriendsData(d); window.triggerModToast?.("FRIEND ADDED", `${from.toUpperCase()} ACCEPTED!`); } };
+  window.removeFriend = (name) => { const d = getFriendsData(); d.friends = d.friends.filter((f) => f.toLowerCase() !== name.toLowerCase()); d.incoming = d.incoming.filter((f) => f.toLowerCase() !== name.toLowerCase()); saveFriendsData(d); };
+  window.renderFriendsList = function () {
+    const reqEl = document.getElementById("friends-request-list"), listEl = document.getElementById("friends-list-container"); if (!reqEl || !listEl) return;
+    const { friends, incoming } = getFriendsData(); reqEl.innerHTML = ""; listEl.innerHTML = "";
+    incoming.forEach((n) => { const r = document.createElement("div"); r.className = "lb-row"; r.innerHTML = `<span style="color:#ffaa00;">REQ: ${n}</span>`; const b = document.createElement("button"); b.className = "gtag-btn"; b.style.cssText = "font-size:6px;padding:3px 6px;"; b.textContent = "ACCEPT"; b.onclick = () => window.acceptFriendRequest(n); r.appendChild(b); reqEl.appendChild(r); });
+    if (!friends.length) { listEl.innerHTML = `<div style="font-size:6.5px;color:#6b8e6b;">NO FRIENDS ADDED YET</div>`; return; }
+    friends.forEach((n) => { const on = onlinePlayers.has(n.toLowerCase()), r = document.createElement("div"); r.className = "lb-row"; r.innerHTML = `<span>${n} <span style="color:${on ? "#33ff33" : "#666"};">(${on ? "ONLINE" : "OFFLINE"})</span></span>`; const b = document.createElement("button"); b.className = "gtag-btn modfeat-tab-btn"; b.style.cssText = "font-size:6px;padding:2px 5px;"; b.textContent = "✕"; b.onclick = () => window.removeFriend(n); r.appendChild(b); listEl.appendChild(r); });
+  };
+
+  function initMiniplayerDrag() {
+    const box = document.getElementById("gtag-cctv-miniplayer"), handle = document.getElementById("cctv-mini-drag"); if (!box || !handle) return;
+    let drag = false, sx = 0, sy = 0, ol = 0, ot = 0;
+    handle.addEventListener("mousedown", (e) => { if (e.target.closest("button")) return; drag = true; const r = box.getBoundingClientRect(); sx = e.clientX; sy = e.clientY; ol = r.left; ot = r.top; box.style.left = `${ol}px`; box.style.top = `${ot}px`; box.style.right = "auto"; box.style.bottom = "auto"; e.preventDefault(); });
+    window.addEventListener("mousemove", (e) => { if (drag) { box.style.left = `${Math.max(0, Math.min(window.innerWidth - 120, ol + e.clientX - sx))}px`; box.style.top = `${Math.max(0, Math.min(window.innerHeight - 60, ot + e.clientY - sy))}px`; } });
+    window.addEventListener("mouseup", () => { drag = false; });
+  }
+
+  window.refreshAccountHeaderStatus = updateAccountStatusUI;
+
+  document.addEventListener("DOMContentLoaded", async () => {
+    window.syncRoomStatusSettingUI?.(); startTempBanWatchdog(); applyCachedModPortalState(); initMiniplayerDrag();
+    await window.loadGorillaTokens(); await window.loadGorillaEmojis();
+    document.getElementById("chat-input")?.addEventListener("input", updateMentionAutocomplete);
+    document.getElementById("normal-login-btn")?.addEventListener("click", () => window.loginNormalAccount());
+    document.getElementById("normal-register-btn")?.addEventListener("click", () => window.registerNormalAccount());
+    document.getElementById("matrix-login-btn")?.addEventListener("click", window.loginElementAccount);
+    document.getElementById("matrix-logout-btn")?.addEventListener("click", () => window.logoutMatrixSession());
+    document.getElementById("chat-send-btn")?.addEventListener("click", window.sendStumpChatInput);
+    document.getElementById("btn-add-room")?.addEventListener("click", async () => {
+      const alias = prompt("ENTER MATRIX ROOM ALIAS (#room:matrix.org):"); if (!alias) return;
+      const roomId = await resolveAndJoinRoom(alias.trim());
+      if (roomId && !joinedRooms.some((r) => r.id === roomId)) { joinedRooms.push({ id: roomId, name: alias.trim().toUpperCase(), readOnly: false }); currentRoomId = roomId; renderRoomSidebar(); await loadRoomHistory(roomId, 100); }
+    });
+    const svTok = localStorage.getItem("gtag_mx_token"), svUsr = localStorage.getItem("gtag_mx_user"), svSrv = localStorage.getItem("gtag_mx_server") || DEFAULT_SERVER;
+    const nmUsr = localStorage.getItem("gtag_normal_user"), nmHsh = localStorage.getItem("gtag_normal_hash");
+    if (svTok && svUsr) { activeToken = svTok; activeUserId = svUsr; activeServer = svSrv; isNormalAccount = false; accountUsername = activeUserId.replace(/^@/, "").split(":")[0]; await enterConnectedSession(); }
+    else if (nmUsr && nmHsh) { if (!(await window.loginNormalAccount(nmUsr, nmHsh))) { updateAccountStatusUI(); window.toggleOverlay?.(true, "chat"); } }
+    else { updateAccountStatusUI(); window.toggleOverlay?.(true, "chat"); }
+  });
+})();
