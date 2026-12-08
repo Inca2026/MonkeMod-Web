@@ -38,19 +38,32 @@
     btn.textContent = on ? "ON" : "OFF";
     btn.classList.toggle("active", on);
   };
-      (function installPhotonTelemetryLogger() {
-    const ZONE_PATTERNS = [
-      { name: "MOUNTAINS", re: /\bMOUNTAINS?\b/ },
-      { name: "CANYONS", re: /\bCANYONS?\b/ },
-      { name: "MINES", re: /\bMINES?\b/ },
-      { name: "CAVES", re: /\bCAVES?\b/ },
-      { name: "CITY", re: /\bCITY\b/ },
-      { name: "FOREST", re: /\bFOREST\b/ },
-      { name: "STUMP", re: /\bSTUMP\b/ }
-    ];
-
+     (function installPhotonTelemetryLogger() {
+    const ZONES = ["MOUNTAINS", "CANYONS", "MINES", "CAVES", "CITY", "FOREST", "STUMP"];
     let lastHeartbeatAt = 0;
     let lastDebugNote = "";
+
+    function normalizeRoomCode(raw) {
+      let code = String(raw || "").trim().toUpperCase();
+      // Gorilla Tag appends Photon region (US, USW, EU, AU) to room names -> strip it
+      if (code.length > 4 && /(?:USW|USE|US|EU|AU)$/.test(code)) {
+        code = code.replace(/(?:USW|USE|US|EU|AU)$/, "");
+      }
+      return code;
+    }
+
+    function detectZoneInText(str) {
+      if (!str) return "";
+      const up = String(str).toUpperCase();
+      if (up.includes("MOUNTAIN")) return "MOUNTAINS";
+      if (up.includes("CANYON")) return "CANYONS";
+      if (up.includes("MINE")) return "MINES";
+      if (up.includes("CAVE")) return "CAVES";
+      if (up.includes("CITY")) return "CITY";
+      if (up.includes("FOREST")) return "FOREST";
+      if (up.includes("STUMP")) return "STUMP";
+      return "";
+    }
 
     function refreshAboutLine() {
       const dbgEl = document.getElementById("about-photon-debug");
@@ -62,16 +75,19 @@
     function updateTelemetry(newCode, newZone, note = "") {
       let changed = false;
       if (note) lastDebugNote = note;
-      if (newCode && window.currentPhotonTelemetry.code !== newCode) {
-        window.currentPhotonTelemetry.code = newCode;
-        changed = true;
+      if (newCode) {
+        const clean = newCode === "NONE" ? "NONE" : normalizeRoomCode(newCode);
+        if (clean && window.currentPhotonTelemetry.code !== clean) {
+          window.currentPhotonTelemetry.code = clean;
+          changed = true;
+        }
       }
       if (newZone && window.currentPhotonTelemetry.zone !== newZone) {
         window.currentPhotonTelemetry.zone = newZone;
         changed = true;
       }
       refreshAboutLine();
-      if (changed && typeof sendPresenceHeartbeat === "function" && Date.now() - lastHeartbeatAt > 1200) {
+      if (changed && typeof sendPresenceHeartbeat === "function" && Date.now() - lastHeartbeatAt > 1000) {
         lastHeartbeatAt = Date.now();
         sendPresenceHeartbeat();
       }
@@ -98,9 +114,8 @@
       if (roomMatch && !["NONE", "NULL", "ROOM", "CODE", "JOIN", "GAME", "TRUE", "FALSE"].includes(roomMatch[1])) {
         updateTelemetry(roomMatch[1], "", "CONNECTED");
       }
-      for (const z of ZONE_PATTERNS) {
-        if (z.re.test(up)) { updateTelemetry("", z.name); break; }
-      }
+      const z = detectZoneInText(up);
+      if (z) updateTelemetry("", z);
     }
 
     ["log", "info", "warn"].forEach((fnName) => {
@@ -116,7 +131,7 @@
       }
     });
 
-    // Parse Photon Protocol 1.6 (0x73 2-byte len) & Protocol 1.8 (0x61 1-byte len) RoomName (param 0xFF)
+    // Parse Photon Protocol 1.6 (0x73) & 1.8 (0x61) RoomName (0xFF) + Map Zone Properties
     function parsePhotonBytes(bytes) {
       if (!bytes || bytes.length < 4 || bytes[0] !== 0xF3) return;
       const msgType = bytes[1] & 0x7F;
@@ -140,14 +155,17 @@
           }
           const cleanRoom = roomStr.trim().toUpperCase();
           if (/^[A-Z0-9_-]{1,20}$/.test(cleanRoom)) {
-            updateTelemetry(cleanRoom, "", "CONNECTED");
+            const zFromLobby = detectZoneInText(new TextDecoder("latin1").decode(bytes));
+            updateTelemetry(cleanRoom, zFromLobby, "CONNECTED");
             return;
           }
         }
       }
-      if (opCode === 252 || opCode === 253) {
-        const text = new TextDecoder("latin1").decode(bytes).toUpperCase();
-        for (const z of ZONE_PATTERNS) { if (z.re.test(text)) { updateTelemetry("", z.name); break; } }
+
+      // Check map zone in room join/create/properties packets (226, 227, 252, 253)
+      if (opCode === 226 || opCode === 227 || opCode === 252 || opCode === 253) {
+        const z = detectZoneInText(new TextDecoder("latin1").decode(bytes));
+        if (z) updateTelemetry("", z);
       }
     }
 
