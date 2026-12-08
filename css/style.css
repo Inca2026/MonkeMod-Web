@@ -442,3 +442,94 @@ input[type="range"] { accent-color: #33ff33; cursor: pointer; }
 .gr-preset-strip { display: flex; flex-wrap: wrap; gap: 4px; max-height: 46px; overflow-y: auto; }
 .gr-preset-chip { background: #1a0e06; border: 1px solid #8c5d27; color: #f5c97b; border-radius: 4px; font-family: 'Press Start 2P', monospace; font-size: 5.5px; padding: 3px 5px; cursor: pointer; }
 .gr-preset-chip:hover { background: #ffae34; color: #1a0d04; }
+/* === COD FLASHBANG OVERLAY === */
+#gtag-flashbang-layer {
+  position: fixed;
+  inset: 0;
+  background: #ffffff;
+  z-index: 10050;
+  pointer-events: none;
+  opacity: 0;
+}
+#gtag-flashbang-layer.flash-fading {
+  transition: opacity 2.8s cubic-bezier(0.22, 1, 0.36, 1);
+}
+#gtag-flashbang-afterimage {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  mix-blend-mode: multiply;
+  filter: grayscale(100%) contrast(180%);
+  transition: opacity 2.6s ease-out;
+}
+
+/* === MULTI-CCTV GRID & NO-CROP MENU FIT === */
+.mp-cctv-panel {
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.cctv-viewport {
+  flex: 1;
+  min-height: 145px;
+  max-height: 185px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cctv-multi-grid {
+  width: 100%;
+  height: 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 5px;
+  padding: 4px;
+  box-sizing: border-box;
+  overflow-y: auto;
+}
+.cctv-multi-grid.single-cam {
+  grid-template-columns: 1fr;
+}
+.cctv-grid-cell {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  min-height: 82px;
+  aspect-ratio: 16 / 9;
+  background: #040101;
+  border: 1.5px solid #ff3333;
+  border-radius: 6px;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.cctv-grid-cell img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  display: block;
+}
+.cctv-cell-top {
+  position: absolute;
+  top: 4px;
+  left: 5px;
+  right: 5px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 5px;
+  color: #ff8888;
+  background: rgba(0, 0, 0, 0.78);
+  padding: 2px 4px;
+  border-radius: 4px;
+  z-index: 4;
+}
+.cctv-menu-pill {
+  background: #ff4444;
+  color: #120202;
+  padding: 1px 4px;
+  border-radius: 3px;
+}
