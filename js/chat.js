@@ -38,7 +38,7 @@
     btn.textContent = on ? "ON" : "OFF";
     btn.classList.toggle("active", on);
   };
-   (function installPhotonTelemetryLogger() {
+    (function installPhotonTelemetryLogger() {
     const ZONES = ["STUMP", "FOREST", "CAVES", "MOUNTAINS", "CANYON", "CITY", "CLOUDS", "BASEMENT", "BEACH"];
     let lastHeartbeatAt = 0;
 
@@ -52,47 +52,66 @@
         window.currentPhotonTelemetry.zone = newZone;
         changed = true;
       }
-      if (changed && typeof sendPresenceHeartbeat === "function" && Date.now() - lastHeartbeatAt > 1500) {
+      if (changed && typeof sendPresenceHeartbeat === "function" && Date.now() - lastHeartbeatAt > 1200) {
         lastHeartbeatAt = Date.now();
         sendPresenceHeartbeat();
       }
     }
 
-    // Parse exact Photon PUN2 binary Join/Create/Leave packets (0xF3 header)
-    function parsePhotonBytes(bytes) {
-      if (!bytes || bytes.length < 4 || bytes[0] !== 0xF3) return;
-      const msgType = bytes[1] & 0x7F; // 2 = OpRequest, 3 = OpResponse, 4 = Event
-      const opCode = bytes[2];
-
-      // 254 (0xFE) = Leave room
-      if (opCode === 254 && msgType === 2) {
+    // 1. Inspect Unity Debug.Log / console output from PhotonNetworkController & GorillaComputer
+    function scanUnityLogLine(msg) {
+      if (!msg || typeof msg !== "string") return;
+      const up = msg.toUpperCase();
+      if (up.includes("ONLEFTROOM") || up.includes("LEFT ROOM") || up.includes("DISCONNECTED FROM PHOTON")) {
         updateTelemetry("NONE", "");
         return;
       }
+      // Match explicit Photon / GorillaTag room join logs
+      const roomMatch = up.match(/(?:JOINING ROOM|JOINED ROOM|CREATING ROOM|ROOM NAME|CURRENT ROOM|ATTEMPT TO JOIN|JOINPRIVATE)[:=\s"']+([A-Z0-9_-]{1,16})/);
+      if (roomMatch && !["NONE", "NULL", "ROOM", "TRUE", "FALSE"].includes(roomMatch[1])) {
+        updateTelemetry(roomMatch[1], "");
+      }
+      // Match map / zone trigger logs
+      if (/ZONE|MAP|TRIGGER|SCENE|LOCATION|NETWORK|GORILLA/i.test(up)) {
+        for (const z of ZONES) {
+          if (new RegExp(`\\b${z}\\b`).test(up)) { updateTelemetry("", z); break; }
+        }
+      }
+    }
 
-      // 225 = JoinRandom, 226 = JoinGame, 227 = CreateGame
+    ["log", "info", "warn"].forEach((fnName) => {
+      const orig = console[fnName];
+      if (typeof orig === "function") {
+        console[fnName] = function (...args) {
+          try { scanUnityLogLine(args.map((a) => (typeof a === "string" ? a : "")).join(" ")); } catch (_) {}
+          return orig.apply(this, args);
+        };
+      }
+    });
+
+    // 2. Inspect Photon 0xF3 binary frames (WebSocket & WebRTC)
+    function parsePhotonBytes(bytes) {
+      if (!bytes || bytes.length < 4 || bytes[0] !== 0xF3) return;
+      const isEncrypted = (bytes[1] & 0x80) !== 0;
+      const msgType = bytes[1] & 0x7F;
+      const opCode = bytes[2];
+      if (opCode === 254 && msgType === 2) { updateTelemetry("NONE", ""); return; }
+      if (isEncrypted) return;
+
       if ((opCode === 225 || opCode === 226 || opCode === 227) && (msgType === 2 || msgType === 3)) {
-        // Look for Photon Parameter 0xFF (RoomName) + Type 0x73 ('s' = String) + 2-byte length
         for (let i = 3; i < bytes.length - 5; i++) {
           if (bytes[i] === 0xFF && bytes[i + 1] === 0x73) {
             const len = (bytes[i + 2] << 8) | bytes[i + 3];
             if (len >= 1 && len <= 24 && i + 4 + len <= bytes.length) {
               const roomStr = new TextDecoder("utf-8").decode(bytes.subarray(i + 4, i + 4 + len)).trim().toUpperCase();
-              if (/^[A-Z0-9_-]{1,20}$/.test(roomStr)) {
-                updateTelemetry(roomStr, "");
-                return;
-              }
+              if (/^[A-Z0-9_-]{1,20}$/.test(roomStr)) { updateTelemetry(roomStr, ""); return; }
             }
           }
         }
       }
-
-      // Check map/zone name updates only inside room property events/ops (252 = SetProperties, 253 = PropertiesChanged)
       if (opCode === 252 || opCode === 253) {
         const text = new TextDecoder("latin1").decode(bytes).toUpperCase();
-        for (const z of ZONES) {
-          if (text.includes(z)) { updateTelemetry("", z); break; }
-        }
+        for (const z of ZONES) { if (text.includes(z)) { updateTelemetry("", z); break; } }
       }
     }
 
