@@ -38,7 +38,7 @@
     btn.textContent = on ? "ON" : "OFF";
     btn.classList.toggle("active", on);
   };
-    (function installPhotonTelemetryLogger() {
+      (function installPhotonTelemetryLogger() {
     const ZONE_PATTERNS = [
       { name: "MOUNTAINS", re: /\bMOUNTAINS?\b/ },
       { name: "CANYONS", re: /\bCANYONS?\b/ },
@@ -50,18 +50,6 @@
     ];
 
     let lastHeartbeatAt = 0;
-    window.__photonDebugLines = [];
-
-    function recordDebug(tag, msg) {
-      const clean = String(msg || "").replace(/[^\x20-\x7E]/g, "").trim().slice(0, 95);
-      if (!clean) return;
-      // Ignore noisy PlayFab daily/inventory/ping spam so real room/map logs stay visible
-      if (/GetUserInventory|until tomorrow|ping in region|retrieving user data/i.test(clean)) return;
-      window.__photonDebugLines.unshift(`[${tag}] ${clean}`);
-      if (window.__photonDebugLines.length > 6) window.__photonDebugLines.pop();
-      const dbgEl = document.getElementById("about-photon-debug");
-      if (dbgEl) dbgEl.textContent = window.__photonDebugLines.join(" | ");
-    }
 
     function updateTelemetry(newCode, newZone) {
       let changed = false;
@@ -73,118 +61,83 @@
         window.currentPhotonTelemetry.zone = newZone;
         changed = true;
       }
+      const dbgEl = document.getElementById("about-photon-debug");
+      if (dbgEl) {
+        dbgEl.textContent = `CODE: ${window.currentPhotonTelemetry.code} | ZONE: ${window.currentPhotonTelemetry.zone}`;
+      }
       if (changed && typeof sendPresenceHeartbeat === "function" && Date.now() - lastHeartbeatAt > 1200) {
         lastHeartbeatAt = Date.now();
         sendPresenceHeartbeat();
       }
     }
 
-    function scanTextForRoomAndZone(rawStr, sourceTag = "LOG") {
+    function scanUnityLogLine(rawStr) {
       if (!rawStr || typeof rawStr !== "string") return;
       const up = rawStr.toUpperCase();
-      if (/ONLEFTROOM|LEFT ROOM|DISCONNECTED/.test(up)) {
-        updateTelemetry("NONE", "");
-        recordDebug(sourceTag, rawStr);
+
+      // Exact Boolonx GTag Web room lookup log: "group id to look up: TSALUS"
+      const groupMatch = up.match(/GROUP ID TO LOOK UP:\s*([A-Z0-9_-]{1,16})/);
+      if (groupMatch && groupMatch[1]) {
+        updateTelemetry(groupMatch[1], "");
         return;
       }
-      const roomMatch = up.match(/(?:JOINSPECIFICROOM|JOINROOM|JOINED ROOM|CREATING ROOM|ROOM NAME|CURRENT ROOM|ATTEMPTING TO JOIN|CUSTOMROOM|ROOMID|GAMENAME)[^A-Z0-9]{0,6}([A-Z0-9]{2,16})/);
-      if (roomMatch && !["NONE", "NULL", "ROOM", "CODE", "JOIN", "GAME", "TRUE", "FALSE", "PUBLIC", "PRIVATE"].includes(roomMatch[1])) {
-        updateTelemetry(roomMatch[1], "");
-        recordDebug(sourceTag, rawStr);
+
+      // Reset on room leave / disconnect
+      if (/ONLEFTROOM|LEFT ROOM|DISCONNECTED FROM PHOTON|LEAVING ROOM/.test(up)) {
+        updateTelemetry("NONE", "");
+        return;
       }
+
+      // Fallback room patterns
+      const roomMatch = up.match(/(?:JOINSPECIFICROOM|JOINROOM|JOINED ROOM|CURRENT ROOM|ATTEMPTING TO JOIN)[:=\s"']+([A-Z0-9_-]{1,16})/);
+      if (roomMatch && !["NONE", "NULL", "ROOM", "CODE", "JOIN", "GAME", "TRUE", "FALSE"].includes(roomMatch[1])) {
+        updateTelemetry(roomMatch[1], "");
+      }
+
+      // Classic Boolonx GTag map zones
       for (const z of ZONE_PATTERNS) {
         if (z.re.test(up)) {
           updateTelemetry("", z.name);
-          recordDebug(sourceTag, rawStr);
           break;
         }
       }
     }
 
-    // 1. Capture Unity Debug.Log output (filtered so room/zone logs don't get overwritten)
-    ["log", "info", "warn", "error"].forEach((fnName) => {
+    ["log", "info", "warn"].forEach((fnName) => {
       const orig = console[fnName];
       if (typeof orig === "function") {
         console[fnName] = function (...args) {
           try {
             const joined = args.map((a) => (typeof a === "string" ? a : "")).join(" ");
-            if (joined && !joined.includes("SCRIPT ERROR")) {
-              recordDebug("UNITY", joined);
-              scanTextForRoomAndZone(joined, "UNITY");
-            }
+            if (joined) scanUnityLogLine(joined);
           } catch (_) {}
           return orig.apply(this, args);
         };
       }
     });
 
-    // 2. Parse Photon PUN2 binary frames (0xF3 header) over WebSocket
-    function parsePhotonBytes(bytes, tag = "WS") {
-      if (!bytes || bytes.length < 4 || bytes[0] !== 0xF3) return;
-      const msgType = bytes[1] & 0x7F;
-      const opCode = bytes[2];
-      if (opCode === 254 && msgType === 2) { updateTelemetry("NONE", ""); recordDebug(tag, "LEAVE_ROOM"); return; }
-
-      if ((opCode === 225 || opCode === 226 || opCode === 227) && (msgType === 2 || msgType === 3)) {
-        for (let i = 3; i < bytes.length - 5; i++) {
-          if (bytes[i] === 0xFF && bytes[i + 1] === 0x73) {
-            const len = (bytes[i + 2] << 8) | bytes[i + 3];
-            if (len >= 1 && len <= 24 && i + 4 + len <= bytes.length) {
-              const roomStr = new TextDecoder("utf-8").decode(bytes.subarray(i + 4, i + 4 + len)).trim().toUpperCase();
-              if (/^[A-Z0-9_-]{1,20}$/.test(roomStr)) { updateTelemetry(roomStr, ""); recordDebug(tag, `JOIN:${roomStr}`); return; }
-            }
-          }
-        }
-        recordDebug(tag, `OP_${opCode}_T${msgType}_L${bytes.length}`);
-      }
-      if (opCode === 252 || opCode === 253) {
-        const text = new TextDecoder("latin1").decode(bytes).toUpperCase();
-        for (const z of ZONE_PATTERNS) { if (z.re.test(text)) { updateTelemetry("", z.name); recordDebug(tag, `ZONE:${z.name}`); break; } }
-      }
-    }
-
-    function handlePacketData(data, tag = "WS") {
-      try {
-        if (data instanceof ArrayBuffer) parsePhotonBytes(new Uint8Array(data), tag);
-        else if (ArrayBuffer.isView(data)) parsePhotonBytes(new Uint8Array(data.buffer, data.byteOffset, data.byteLength), tag);
-        else if (data instanceof Blob) data.arrayBuffer().then((b) => parsePhotonBytes(new Uint8Array(b), tag)).catch(() => {});
-      } catch (_) {}
-    }
-
-    window.setGorillaPhotonStatus = function (code, zone) {
-      updateTelemetry(code ? String(code).toUpperCase().slice(0, 12) : "", zone ? String(zone).toUpperCase().slice(0, 14) : "");
-    };
-
+    // Also detect Photon WebSocket Leave (OpCode 254) so leaving a room resets to NONE
     const OrigWS = window.WebSocket;
     if (OrigWS) {
       window.WebSocket = function (...args) {
         const ws = new OrigWS(...args), origSend = ws.send;
-        ws.send = function (data) { handlePacketData(data, "WS"); return origSend.apply(this, arguments); };
-        ws.addEventListener("message", (ev) => handlePacketData(ev.data, "WS"));
+        ws.send = function (data) {
+          try {
+            if (data instanceof ArrayBuffer) {
+              const b = new Uint8Array(data);
+              if (b.length >= 3 && b[0] === 0xF3 && (b[1] & 0x7F) === 2 && b[2] === 254) updateTelemetry("NONE", "");
+            }
+          } catch (_) {}
+          return origSend.apply(this, arguments);
+        };
         return ws;
       };
       window.WebSocket.prototype = OrigWS.prototype;
     }
 
-    // 3. Hook XHR (UnityWebRequest) for Photon / PlayFab room & zone calls
-    const OrigXHR = window.XMLHttpRequest;
-    if (OrigXHR) {
-      const origOpen = OrigXHR.prototype.open;
-      const origSend = OrigXHR.prototype.send;
-      OrigXHR.prototype.open = function (method, url) {
-        this.__reqUrl = String(url || "");
-        return origOpen.apply(this, arguments);
-      };
-      OrigXHR.prototype.send = function (body) {
-        try {
-          if (this.__reqUrl && /photon|playfab|room|match|lobby/i.test(this.__reqUrl)) {
-            const bodyStr = typeof body === "string" ? body : "";
-            if (bodyStr) scanTextForRoomAndZone(bodyStr, "XHR");
-          }
-        } catch (_) {}
-        return origSend.apply(this, arguments);
-      };
-    }
+    window.setGorillaPhotonStatus = function (code, zone) {
+      updateTelemetry(code ? String(code).toUpperCase().slice(0, 12) : "", zone ? String(zone).toUpperCase().slice(0, 14) : "");
+    };
   })();
 
   const onlinePlayers = new Map(), roomSeenEventIds = new Map(), customEmojiMap = new Map();
