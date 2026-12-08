@@ -38,7 +38,7 @@
     btn.textContent = on ? "ON" : "OFF";
     btn.classList.toggle("active", on);
   };
-      (function installPhotonTelemetryLogger() {
+    (function installPhotonTelemetryLogger() {
     const ZONE_PATTERNS = [
       { name: "MOUNTAINS", re: /\bMOUNTAINS?\b/ },
       { name: "CANYONS", re: /\bCANYONS?\b/ },
@@ -55,8 +55,10 @@
     function recordDebug(tag, msg) {
       const clean = String(msg || "").replace(/[^\x20-\x7E]/g, "").trim().slice(0, 95);
       if (!clean) return;
+      // Ignore noisy PlayFab daily/inventory/ping spam so real room/map logs stay visible
+      if (/GetUserInventory|until tomorrow|ping in region|retrieving user data/i.test(clean)) return;
       window.__photonDebugLines.unshift(`[${tag}] ${clean}`);
-      if (window.__photonDebugLines.length > 5) window.__photonDebugLines.pop();
+      if (window.__photonDebugLines.length > 6) window.__photonDebugLines.pop();
       const dbgEl = document.getElementById("about-photon-debug");
       if (dbgEl) dbgEl.textContent = window.__photonDebugLines.join(" | ");
     }
@@ -85,7 +87,7 @@
         recordDebug(sourceTag, rawStr);
         return;
       }
-      const roomMatch = up.match(/(?:JOINSPECIFICROOM|JOINROOM|JOINED ROOM|CREATING ROOM|ROOM NAME|CURRENT ROOM|ATTEMPTING TO JOIN|CUSTOMROOM)[^A-Z0-9]{0,6}([A-Z0-9]{2,14})/);
+      const roomMatch = up.match(/(?:JOINSPECIFICROOM|JOINROOM|JOINED ROOM|CREATING ROOM|ROOM NAME|CURRENT ROOM|ATTEMPTING TO JOIN|CUSTOMROOM|ROOMID|GAMENAME)[^A-Z0-9]{0,6}([A-Z0-9]{2,16})/);
       if (roomMatch && !["NONE", "NULL", "ROOM", "CODE", "JOIN", "GAME", "TRUE", "FALSE", "PUBLIC", "PRIVATE"].includes(roomMatch[1])) {
         updateTelemetry(roomMatch[1], "");
         recordDebug(sourceTag, rawStr);
@@ -99,7 +101,7 @@
       }
     }
 
-    // 1. Capture Unity Debug.Log output from Boolonx's build
+    // 1. Capture Unity Debug.Log output (filtered so room/zone logs don't get overwritten)
     ["log", "info", "warn", "error"].forEach((fnName) => {
       const orig = console[fnName];
       if (typeof orig === "function") {
@@ -116,7 +118,7 @@
       }
     });
 
-    // 2. Parse Photon PUN2 binary frames (0xF3 header) over WebSocket or WebRTC
+    // 2. Parse Photon PUN2 binary frames (0xF3 header) over WebSocket
     function parsePhotonBytes(bytes, tag = "WS") {
       if (!bytes || bytes.length < 4 || bytes[0] !== 0xF3) return;
       const msgType = bytes[1] & 0x7F;
@@ -164,22 +166,24 @@
       window.WebSocket.prototype = OrigWS.prototype;
     }
 
-    const OrigRTC = window.RTCPeerConnection;
-    if (OrigRTC) {
-      window.RTCPeerConnection = function (...args) {
-        const pc = new OrigRTC(...args), origCreateDC = pc.createDataChannel.bind(pc);
-        pc.createDataChannel = function (...dcArgs) {
-          const dc = origCreateDC(...dcArgs), origDcSend = dc.send.bind(dc);
-          dc.send = function (d) { handlePacketData(d, "RTC"); return origDcSend(d); };
-          dc.addEventListener("message", (ev) => handlePacketData(ev.data, "RTC"));
-          return dc;
-        };
-        pc.addEventListener("datachannel", (ev) => {
-          ev.channel.addEventListener("message", (m) => handlePacketData(m.data, "RTC"));
-        });
-        return pc;
+    // 3. Hook XHR (UnityWebRequest) for Photon / PlayFab room & zone calls
+    const OrigXHR = window.XMLHttpRequest;
+    if (OrigXHR) {
+      const origOpen = OrigXHR.prototype.open;
+      const origSend = OrigXHR.prototype.send;
+      OrigXHR.prototype.open = function (method, url) {
+        this.__reqUrl = String(url || "");
+        return origOpen.apply(this, arguments);
       };
-      window.RTCPeerConnection.prototype = OrigRTC.prototype;
+      OrigXHR.prototype.send = function (body) {
+        try {
+          if (this.__reqUrl && /photon|playfab|room|match|lobby/i.test(this.__reqUrl)) {
+            const bodyStr = typeof body === "string" ? body : "";
+            if (bodyStr) scanTextForRoomAndZone(bodyStr, "XHR");
+          }
+        } catch (_) {}
+        return origSend.apply(this, arguments);
+      };
     }
   })();
 
