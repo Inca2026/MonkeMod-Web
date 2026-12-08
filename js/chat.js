@@ -38,40 +38,100 @@
     btn.textContent = on ? "ON" : "OFF";
     btn.classList.toggle("active", on);
   };
-  (function installPhotonTelemetryLogger() {
+   (function installPhotonTelemetryLogger() {
     const ZONES = ["STUMP", "FOREST", "CAVES", "MOUNTAINS", "CANYON", "CITY", "CLOUDS", "BASEMENT", "BEACH"];
-    function scanPayloadText(str) {
-      if (!str || typeof str !== "string") return;
-      const upper = str.toUpperCase();
-      for (const z of ZONES) { if (upper.includes(z)) { window.currentPhotonTelemetry.zone = z; break; } }
-      const codeMatch = upper.match(/\b(?:ROOM|CODE|JOIN|LOBBY)[^A-Z0-9]{1,4}([A-Z0-9]{4,8})\b/);
-      if (codeMatch && !["NONE", "NULL", "TRUE", "FALSE", "JOIN", "ROOM"].includes(codeMatch[1])) {
-        window.currentPhotonTelemetry.code = codeMatch[1];
+    const IGNORE_TOKENS = new Set([
+      "NONE", "NULL", "TRUE", "FALSE", "JOIN", "ROOM", "PUN2", "PHOTON", "UNITY",
+      "MASTER", "GAME", "LOBBY", "PUBLIC", "PRIVATE", "DEFAULT", "REGION", "PING",
+      ...ZONES
+    ]);
+
+    function updateTelemetry(newCode, newZone) {
+      let changed = false;
+      if (newCode && window.currentPhotonTelemetry.code !== newCode) {
+        window.currentPhotonTelemetry.code = newCode;
+        changed = true;
+      }
+      if (newZone && window.currentPhotonTelemetry.zone !== newZone) {
+        window.currentPhotonTelemetry.zone = newZone;
+        changed = true;
+      }
+      if (changed && typeof sendPresenceHeartbeat === "function") {
+        sendPresenceHeartbeat();
       }
     }
+
+    function scanPayloadText(rawStr) {
+      if (!rawStr || typeof rawStr !== "string") return;
+      // Extract readable ASCII runs from binary Photon frames
+      const asciiRuns = rawStr.match(/[A-Za-z0-9_-]{3,24}/g) || [];
+      let detectedZone = "";
+      let detectedCode = "";
+
+      for (const token of asciiRuns) {
+        const up = token.toUpperCase();
+        if (up === "LEFTROOM" || up === "DISCONNECT") {
+          detectedCode = "NONE";
+          continue;
+        }
+        for (const z of ZONES) {
+          if (up === z || up.includes(`_${z}`) || up.includes(`${z}_`) || up.startsWith(z)) {
+            detectedZone = z;
+            break;
+          }
+        }
+        // Match explicit room tags OR standalone 4-8 char Photon room codes
+        const tagged = up.match(/^(?:ROOM|CODE|LOBBY)[_-]?([A-Z0-9]{4,8})$/);
+        if (tagged && !IGNORE_TOKENS.has(tagged[1])) {
+          detectedCode = tagged[1];
+        } else if (!detectedCode && /^[A-Z0-9]{4,8}$/.test(up) && !IGNORE_TOKENS.has(up) && !/^\d+$/.test(up)) {
+          detectedCode = up;
+        }
+      }
+      updateTelemetry(detectedCode, detectedZone);
+    }
+
+    function decodeAndScan(data) {
+      try {
+        if (typeof data === "string") {
+          scanPayloadText(data);
+        } else if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
+          const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+          if (bytes.length > 2 && bytes.length < 4096) scanPayloadText(new TextDecoder("latin1").decode(bytes));
+        } else if (data instanceof Blob) {
+          data.arrayBuffer().then((buf) => scanPayloadText(new TextDecoder("latin1").decode(new Uint8Array(buf)))).catch(() => {});
+        }
+      } catch (_) {}
+    }
+
     window.setGorillaPhotonStatus = function (code, zone) {
-      if (code) window.currentPhotonTelemetry.code = String(code).toUpperCase().slice(0, 10);
-      if (zone) window.currentPhotonTelemetry.zone = String(zone).toUpperCase().slice(0, 14);
-      sendPresenceHeartbeat();
+      updateTelemetry(code ? String(code).toUpperCase().slice(0, 10) : "", zone ? String(zone).toUpperCase().slice(0, 14) : "");
     };
+
+    // Hook both outgoing AND incoming WebSocket messages
     const OrigWS = window.WebSocket;
     if (OrigWS) {
       window.WebSocket = function (...args) {
-        const ws = new OrigWS(...args), origSend = ws.send;
-        ws.send = function (data) {
-          try {
-            if (typeof data === "string") scanPayloadText(data);
-            else if (data instanceof ArrayBuffer || ArrayBuffer.isView(data)) {
-              const bytes = data instanceof ArrayBuffer ? new Uint8Array(data) : new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
-              if (bytes.length > 4 && bytes.length < 2048) scanPayloadText(new TextDecoder("latin1").decode(bytes));
-            }
-          } catch (_) {}
-          return origSend.apply(this, arguments);
-        };
+        const ws = new OrigWS(...args);
+        const origSend = ws.send;
+        ws.send = function (data) { decodeAndScan(data); return origSend.apply(this, arguments); };
+        ws.addEventListener("message", (ev) => decodeAndScan(ev.data));
         return ws;
       };
       window.WebSocket.prototype = OrigWS.prototype;
     }
+
+    // Also poll Unity PlayerPrefs / localStorage keys for stored room codes
+    setInterval(() => {
+      try {
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i) || "";
+          if (/room|code|lobby|photon|zone|map/i.test(k) && !k.startsWith("gtag_")) {
+            scanPayloadText(`${k}_${localStorage.getItem(k) || ""}`);
+          }
+        }
+      } catch (_) {}
+    }, 2500);
   })();
 
   const onlinePlayers = new Map(), roomSeenEventIds = new Map(), customEmojiMap = new Map();
