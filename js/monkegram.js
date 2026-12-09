@@ -11,8 +11,8 @@
 
   const CLOUDINARY_CLOUD_NAME = "wdrb6rxd";
   const CLOUDINARY_UPLOAD_PRESET = "monkegram_unsigned";
-  const CLOUDINARY_UPLOAD_URL = "https://" + "https://cloudinary.com" + "/v1_1/" + CLOUDINARY_CLOUD_NAME + "/auto/upload";
-  const HIVEMQ_WSS_URL = "wss://" + "https://hivemq.com" + ":8884/mqtt";
+  const CLOUDINARY_UPLOAD_URL = ["https", "://https://cloudinary.com", CLOUDINARY_CLOUD_NAME, "/auto/upload"].join("");
+  const HIVEMQ_WSS_URL = ["wss", "://https://hivemq.com"].join("");
 
   let cachedDataRoomId = "";
   let allPosts = new Map(), allLikes = new Map(), allComments = new Map(), allSubs = new Map(), allDonos = new Map();
@@ -47,7 +47,7 @@
   function getAuth() {
     const auth = window.getGorillaSessionAuth?.() || {};
     return {
-      server: auth.server || ("https://" + "matrix.org"),
+      server: auth.server || ["https", "://matrix.org"].join(""),
       token: auth.token || "",
       meName: window.getMyGorillaName?.() || "MONKE",
       meKey: (window.getAccountUsername?.() || window.getMyGorillaName?.() || "monke").toLowerCase().replace(/[^a-z0-9_-]/g, "")
@@ -194,47 +194,36 @@
     return false;
   }
 
-  function uploadMediaToCloudinary(rawBlob) {
+  async function uploadMediaToCloudinary(rawBlob) {
     const sizeMb = (rawBlob.size / 1048576).toFixed(2);
     if (rawBlob.size > 95 * 1024 * 1024) {
-      return Promise.resolve({ url: "", err: `FILE TOO LARGE (${sizeMb} MB) — MAX 95 MB` });
+      return { url: "", err: `FILE TOO LARGE (${sizeMb} MB) — MAX 95 MB` };
     }
 
-    return new Promise((resolve) => {
-      updatePublishProgress("UPLOADING MEDIA...", 15, `SENDING ${sizeMb} MB (0%)...`);
+    try {
+      updatePublishProgress("UPLOADING MEDIA...", 35, `SENDING ${sizeMb} MB TO CLOUDINARY...`);
+
+      const ext = (rawBlob.type || "").includes("png") ? "png" : (rawBlob.type || "").includes("jpeg") ? "jpg" : "webm";
+      const namedFile = new File([rawBlob], `monkegram_${Date.now()}.${ext}`, { type: rawBlob.type || "video/webm" });
 
       const fd = new FormData();
-      fd.append("file", rawBlob);
+      fd.append("file", namedFile);
       fd.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
 
-      const xhr = new XMLHttpRequest();
-      xhr.open("POST", CLOUDINARY_UPLOAD_URL, true);
+      const res = await fetch(CLOUDINARY_UPLOAD_URL, {
+        method: "POST",
+        body: fd
+      });
 
-      xhr.upload.onprogress = (ev) => {
-        if (ev.lengthComputable) {
-          const rawPct = Math.round((ev.loaded / ev.total) * 100);
-          const barPct = 15 + Math.round(rawPct * 0.8);
-          updatePublishProgress("UPLOADING MEDIA...", barPct, `UPLOADING ${sizeMb} MB (${rawPct}%)`);
-        }
-      };
-
-      xhr.onload = () => {
-        try {
-          const data = JSON.parse(xhr.responseText || "{}");
-          if (xhr.status >= 200 && xhr.status < 300 && data.secure_url) {
-            updatePublishProgress("FINALIZING POST...", 96, "SAVING POST TO FEED...");
-            resolve({ url: data.secure_url, mimeType: rawBlob.type || "video/webm", err: "" });
-          } else {
-            resolve({ url: "", err: data.error?.message || `UPLOAD FAILED (HTTP ${xhr.status})` });
-          }
-        } catch (_) {
-          resolve({ url: "", err: "INVALID SERVER RESPONSE" });
-        }
-      };
-
-      xhr.onerror = () => resolve({ url: "", err: "NETWORK ERROR DURING UPLOAD" });
-      xhr.send(fd);
-    });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data.secure_url) {
+        updatePublishProgress("FINALIZING POST...", 96, "SAVING POST TO FEED...");
+        return { url: data.secure_url, mimeType: rawBlob.type || "video/webm", err: "" };
+      }
+      return { url: "", err: data.error?.message || `UPLOAD FAILED (HTTP ${res.status})` };
+    } catch (e) {
+      return { url: "", err: `NETWORK/CSP BLOCKED: ${e?.message || "CHECK CONSOLE"}` };
+    }
   }
   function paintLiveFrameToCanvas(frameUrl) {
     const canvas = document.getElementById("mg-live-viewer-canvas");
@@ -450,6 +439,17 @@
     if (changed) saveLocalSet("gtag_mg_notified_posts", notifiedPosts);
   }
 
+  let isPurgingOldChunks = false;
+  async function purgeHeavyMediaChunksInBackground(chunkKeys) {
+    if (isPurgingOldChunks || !chunkKeys.length) return;
+    isPurgingOldChunks = true;
+    for (const stateKey of chunkKeys) {
+      await putStateWithRetry(MEDIA_CHUNK_EVENT, stateKey, {});
+      await sleep(1200);
+    }
+    isPurgingOldChunks = false;
+  }
+
   window.syncAllMonkeGramData = async function () {
     initMonkeGramLiveMqtt();
     const { server, token, meKey } = getAuth(), roomId = await ensureDataRoom();
@@ -460,9 +460,13 @@
       const events = await res.json();
       allPosts.clear(); allLikes.clear(); allComments.clear(); allSubs.clear(); allDonos.clear();
       let claimedDonoBn = Number(localStorage.getItem("gtag_mg_claimed_dono_bn") || "0"), totalReceivedForMe = 0;
+      const heavyChunkKeys = [];
 
       events.forEach((ev) => {
-        if (ev.type === MEDIA_CHUNK_EVENT) return;
+        if (ev.type === MEDIA_CHUNK_EVENT) {
+          if (ev.content?.b64 && ev.state_key) heavyChunkKeys.push(ev.state_key);
+          return;
+        }
         const c = ev.content || {};
         if (ev.type === POST_EVENT && c.id && !c.deleted) allPosts.set(c.id, c);
         else if (ev.type === LIKE_EVENT && c.postId && c.userKey) {
@@ -479,6 +483,10 @@
           if (c.toKey === meKey) totalReceivedForMe += Number(c.amount || 0);
         }
       });
+
+      if (heavyChunkKeys.length > 0 && isModeratorUser()) {
+        purgeHeavyMediaChunksInBackground(heavyChunkKeys);
+      }
 
       if (totalReceivedForMe > claimedDonoBn) {
         const diff = totalReceivedForMe - claimedDonoBn;
@@ -613,7 +621,15 @@
     if (!root) return;
     initMonkeGramLiveMqtt();
     if (shortWatchTimer) { clearTimeout(shortWatchTimer); shortWatchTimer = null; }
-    if (!skipFetch) { root.innerHTML = `<div style="font-size:7px;color:#ff66cc;padding:14px;">SYNCING MONKEGRAM...</div>`; await window.syncAllMonkeGramData(); }
+
+    if (!skipFetch) {
+      if (allPosts.size === 0) {
+        root.innerHTML = `<div style="font-size:7px;color:#ff66cc;padding:14px;">SYNCING MONKEGRAM...</div>`;
+        await window.syncAllMonkeGramData();
+      } else {
+        window.syncAllMonkeGramData().then(() => window.renderMonkeGramApp(true));
+      }
+    }
 
     const { meKey } = getAuth(), mySubs = allSubs.get(meKey) || new Set(), { viewedPosts } = getLocalSets();
     const postsArr = Array.from(allPosts.values()).sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
@@ -637,7 +653,11 @@
       <div id="mg-main-body" style="height:calc(100% - 70px);overflow-y:auto;padding-right:2px;"></div>`;
 
     root.querySelectorAll("[data-mg-tab]").forEach((btn) => { btn.onclick = () => { activeMgTab = btn.dataset.mgTab; if (activeMgTab === "profile" && !selectedProfileUser) selectedProfileUser = meKey; window.renderMonkeGramApp(true); }; });
-    root.querySelector("#mg-refresh-btn").onclick = () => window.renderMonkeGramApp(false);
+    root.querySelector("#mg-refresh-btn").onclick = async () => {
+      root.querySelector("#mg-refresh-btn").textContent = "...";
+      await window.syncAllMonkeGramData();
+      window.renderMonkeGramApp(true);
+    };
 
     const strip = root.querySelector("#mg-sub-strip");
     if (!subCreators.length) strip.innerHTML = `<span style="font-size:5.5px;color:#f472b6;">SUBSCRIPTIONS // SUBSCRIBE TO CREATORS TO PIN THEIR LATEST POSTS HERE</span>`;
