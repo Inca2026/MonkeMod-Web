@@ -8,7 +8,7 @@
   const SUB_EVENT = "com.gorillaos.mg.sub";
   const DONO_EVENT = "com.gorillaos.mg.dono";
   const MEDIA_CHUNK_EVENT = "com.gorillaos.mg.chunk";
-  const BASE64_CHUNK_CHARS = 58000; // ~43.5 KB binary per state event (safe under Matrix's 65.5 KB limit)
+  const BASE64_CHUNK_CHARS = 62000; // ~46.5 KB binary per state event (max safe payload under 65.5 KB limit)
 
   let cachedDataRoomId = "";
   let allPosts = new Map(), allLikes = new Map(), allComments = new Map(), allSubs = new Map(), allDonos = new Map();
@@ -296,28 +296,23 @@
       const fullB64 = await blobToBase64Raw(blob);
       const totalChunks = Math.max(1, Math.ceil(fullB64.length / BASE64_CHUNK_CHARS));
       const prefix = `chk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      const batchSize = 3; // 3 concurrent chunks + 350ms pacing prevents Matrix burst throttling
 
-      for (let start = 0; start < totalChunks; start += batchSize) {
-        const end = Math.min(totalChunks, start + batchSize);
-        const pct = 15 + Math.round((start / totalChunks) * 78);
+      for (let i = 0; i < totalChunks; i++) {
+        const pct = 15 + Math.round((i / totalChunks) * 78);
         updatePublishProgress(
           "PUBLISHING MEDIA...",
           pct,
-          `UPLOADING CHUNKS ${start + 1}-${end} OF ${totalChunks} (${sizeMb} MB)`
+          `UPLOADING CHUNK ${i + 1} OF ${totalChunks} (${sizeMb} MB)`
         );
 
-        const batchPromises = [];
-        for (let i = start; i < end; i++) {
-          const slice = fullB64.slice(i * BASE64_CHUNK_CHARS, (i + 1) * BASE64_CHUNK_CHARS);
-          batchPromises.push(putStateWithRetry(MEDIA_CHUNK_EVENT, `${prefix}_${i}`, { b64: slice }));
+        const slice = fullB64.slice(i * BASE64_CHUNK_CHARS, (i + 1) * BASE64_CHUNK_CHARS);
+        const ok = await putStateWithRetry(MEDIA_CHUNK_EVENT, `${prefix}_${i}`, { b64: slice });
+        if (!ok) {
+          return { url: "", err: `FAILED SAVING CHUNK ${i + 1}/${totalChunks}` };
         }
 
-        const results = await Promise.all(batchPromises);
-        if (!results.every(Boolean)) {
-          return { url: "", err: `FAILED SAVING CHUNKS ${start + 1}-${end}/${totalChunks}` };
-        }
-        if (end < totalChunks) await sleep(350);
+        // 1.15s steady pacing stays right under matrix.org's sustained rate limit so 4.1s 429 pauses don't trigger
+        if (i < totalChunks - 1) await sleep(1150);
       }
 
       updatePublishProgress("FINALIZING POST...", 95, "WRITING POST METADATA...");
@@ -362,7 +357,6 @@
             const wasEmpty = !activeLiveStreams.has(msg.hostKey);
             activeLiveStreams.set(msg.hostKey, { ...msg, updatedAt: Date.now() });
 
-            // Update live badge count in header if open
             const liveTabBtn = document.querySelector('[data-mg-tab="live"]');
             if (liveTabBtn) liveTabBtn.textContent = `🔴 LIVE (${activeLiveStreams.size})`;
 
@@ -476,7 +470,6 @@
       const packet = { hostKey: meKey, hostName: meName, title: liveStreamTitle, frameUrl, updatedAt: Date.now() };
       activeLiveStreams.set(meKey, packet);
 
-      // Paint directly onto broadcaster's own preview canvas immediately
       if (activeMgTab === "live" && watchingHostKey === meKey) {
         paintLiveFrameToCanvas(frameUrl);
       }
