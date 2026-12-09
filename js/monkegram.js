@@ -7,6 +7,8 @@
   const COMMENT_EVENT = "com.gorillaos.mg.comment";
   const SUB_EVENT = "com.gorillaos.mg.sub";
   const DONO_EVENT = "com.gorillaos.mg.dono";
+  const MEDIA_CHUNK_EVENT = "com.gorillaos.mg.chunk";
+  const BASE64_CHUNK_CHARS = 44000; // ~33 KB binary per state event (safe under Matrix's 65 KB limit)
 
   let cachedDataRoomId = "";
   let allPosts = new Map(), allLikes = new Map(), allComments = new Map(), allSubs = new Map(), allDonos = new Map();
@@ -63,6 +65,8 @@
     viewedPosts.add(postId); saveLocalSet("gtag_mg_viewed_posts", viewedPosts);
     if (isShort) { watchedShorts.add(postId); saveLocalSet("gtag_mg_watched_shorts", watchedShorts); }
   }
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
   async function fetchSingleMxcBlob(mxcUri) {
     const { server, token } = getAuth();
     const parts = (mxcUri || "").slice(6).split("/");
@@ -80,10 +84,59 @@
   }
 
   async function resolvePostMediaUrl(post) {
-    if (post.mediaUrl) return post.mediaUrl;
-    const cacheKey = post.id || post.mxcUri;
+    if (post.mediaUrl && !post.mediaUrl.startsWith("mgchunk:")) return post.mediaUrl;
+
+    const cacheKey = post.id || post.mediaUrl || post.mxcUri;
     if (resolvedMediaCache.has(cacheKey)) return resolvedMediaCache.get(cacheKey);
 
+    // 1) Resolve Matrix State-Chunked Media in parallel batches of 6
+    if (post.mediaUrl && post.mediaUrl.startsWith("mgchunk:")) {
+      const [, prefix, totalStr] = post.mediaUrl.split(":");
+      const total = Number(totalStr) || 0;
+      const { server, token } = getAuth();
+      const roomId = await ensureDataRoom();
+
+      if (roomId && token && total > 0) {
+        const b64Parts = new Array(total).fill("");
+        const batchSize = 6;
+        for (let start = 0; start < total; start += batchSize) {
+          const batchIndices = [];
+          for (let j = start; j < Math.min(total, start + batchSize); j++) batchIndices.push(j);
+
+          const results = await Promise.all(batchIndices.map(async (idx) => {
+            const evUrl = `${server}/_matrix/client/v3/rooms/${encodeURIComponent(roomId)}/state/${encodeURIComponent(MEDIA_CHUNK_EVENT)}/${encodeURIComponent(`${prefix}_${idx}`)}`;
+            for (let tryNum = 0; tryNum < 3; tryNum++) {
+              try {
+                const res = await fetch(evUrl, { headers: { Authorization: `Bearer ${token}` } });
+                if (res.ok) {
+                  const data = await res.json();
+                  return { idx, b64: data.b64 || "" };
+                }
+                if (res.status === 429) await sleep(2000);
+              } catch (_) {}
+              await sleep(500);
+            }
+            return { idx, b64: "" };
+          }));
+
+          for (const r of results) {
+            if (!r.b64) return "";
+            b64Parts[r.idx] = r.b64;
+          }
+        }
+
+        const fullB64 = b64Parts.join("");
+        const byteChars = atob(fullB64);
+        const byteNums = new Uint8Array(byteChars.length);
+        for (let i = 0; i < byteChars.length; i++) byteNums[i] = byteChars.charCodeAt(i);
+        const blob = new Blob([byteNums], { type: post.mimeType || "video/webm" });
+        const url = URL.createObjectURL(blob);
+        resolvedMediaCache.set(cacheKey, url);
+        return url;
+      }
+    }
+
+    // 2) Legacy MXC fallback
     if (Array.isArray(post.mxcChunks) && post.mxcChunks.length > 0) {
       const blobs = await Promise.all(post.mxcChunks.map((u) => fetchSingleMxcBlob(u)));
       if (blobs.every(Boolean)) {
@@ -93,66 +146,120 @@
         return url;
       }
     }
-    if (post.mxcUri) {
-      const single = await fetchSingleMxcBlob(post.mxcUri);
-      if (single) {
-        const url = URL.createObjectURL(single);
-        resolvedMediaCache.set(cacheKey, url);
-        return url;
-      }
-    }
     return "";
   }
 
-  async function uploadToCatboxNoAccount(blob, baseName) {
-    const mime = blob.type || "video/webm";
-    const ext = mime.includes("mp4") ? "mp4" : mime.includes("png") ? "png" : mime.includes("jpeg") ? "jpg" : "webm";
-    const safeName = `${String(baseName || "monke_media").replace(/[^a-z0-9_-]/gi, "_")}.${ext}`;
-    const sizeMb = (blob.size / 1048576).toFixed(1);
+  function blobToBase64Raw(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => {
+        const res = String(reader.result || "");
+        const commaIdx = res.indexOf(",");
+        resolve(commaIdx >= 0 ? res.slice(commaIdx + 1) : res);
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
+  }
 
-    // 1) Try uguu.se (CORS-enabled, no account, up to 128 MB)
-    try {
-      window.triggerModToast?.("UPLOADING MEDIA", `TRYING UGUU.SE (${sizeMb} MB)...`);
-      const fd = new FormData();
-      fd.append("files[]", blob, safeName);
-      const res = await fetch("https://uguu.se", { method: "POST", body: fd });
-      if (res.ok) {
-        const data = await res.json();
-        const fileUrl = data?.files?.[0]?.url;
-        if (fileUrl) return { url: fileUrl, err: "" };
-      }
-    } catch (_) {}
+  async function optimizeWebmKeepQuality(blob) {
+    // Keep original untouched if it's already <= 5 MB
+    if (!blob.type.startsWith("video/") || blob.size <= 5 * 1024 * 1024) return blob;
+    window.triggerModToast?.("OPTIMIZING WEBM", "KEEPING 720P QUALITY, REDUCING BITRATE...");
 
-    // 2) Try tmpfiles.org (CORS-enabled, no account, up to 100 MB)
-    try {
-      window.triggerModToast?.("UPLOADING MEDIA", `TRYING TMPFILES (${sizeMb} MB)...`);
-      const fd = new FormData();
-      fd.append("file", blob, safeName);
-      const res = await fetch("https://tmpfiles.org", { method: "POST", body: fd });
-      if (res.ok) {
-        const data = await res.json();
-        const rawUrl = data?.data?.url;
-        if (rawUrl) {
-          const directUrl = rawUrl.replace("tmpfiles.org/", "tmpfiles.org/dl/");
-          return { url: directUrl, err: "" };
+    return new Promise((resolve) => {
+      const vid = document.createElement("video");
+      vid.src = URL.createObjectURL(blob);
+      vid.muted = true;
+      vid.playsInline = true;
+
+      vid.onloadedmetadata = () => {
+        const srcW = vid.videoWidth || 1280;
+        const srcH = vid.videoHeight || 720;
+        const scale = Math.min(1, 1280 / Math.max(srcW, srcH)); // Cap at 720p HD
+        const canvas = document.createElement("canvas");
+        canvas.width = Math.round(srcW * scale);
+        canvas.height = Math.round(srcH * scale);
+
+        const ctx = canvas.getContext("2d");
+        const stream = canvas.captureStream(30); // Smooth 30 FPS
+        const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
+          ? "video/webm;codecs=vp9"
+          : "video/webm;codecs=vp8";
+
+        const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 1400000 }); // 1.4 Mbps crisp HD
+        const chunks = [];
+        rec.ondataavailable = (e) => { if (e.data?.size) chunks.push(e.data); };
+        rec.onstop = () => {
+          URL.revokeObjectURL(vid.src);
+          const outBlob = new Blob(chunks, { type: "video/webm" });
+          resolve(outBlob.size < blob.size ? outBlob : blob);
+        };
+
+        rec.start();
+        vid.play();
+        const draw = () => {
+          if (vid.paused || vid.ended) { rec.stop(); return; }
+          ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
+          requestAnimationFrame(draw);
+        };
+        draw();
+      };
+      vid.onerror = () => resolve(blob);
+    });
+  }
+
+  async function putStateWithRetry(eventType, stateKey, contentObj) {
+    const { server, token } = getAuth(), roomId = await ensureDataRoom();
+    if (!token || !roomId) return false;
+    const url = `${server}/_matrix/client/v3/rooms/${encodeURIComponent(roomId)}/state/${encodeURIComponent(eventType)}/${encodeURIComponent(stateKey)}`;
+
+    for (let attempt = 1; attempt <= 5; attempt++) {
+      try {
+        const res = await fetch(url, {
+          method: "PUT",
+          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+          body: JSON.stringify(contentObj)
+        });
+        if (res.ok) return true;
+        if (res.status === 429) {
+          const errData = await res.json().catch(() => ({}));
+          const waitMs = Math.max(2500, (errData.retry_after_ms || 2500) + 500);
+          await sleep(waitMs);
+          continue;
         }
-      }
-    } catch (_) {}
+      } catch (_) {}
+      if (attempt < 5) await sleep(1200 * attempt);
+    }
+    return false;
+  }
 
-    // 3) Try qu.ax (CORS-enabled, no account, up to 256 MB)
+  async function uploadMediaViaMatrixState(rawBlob) {
+    const blob = await optimizeWebmKeepQuality(rawBlob);
+    const sizeMb = (blob.size / 1048576).toFixed(2);
+    if (blob.size > 8 * 1024 * 1024) {
+      return { url: "", err: `VIDEO TOO LARGE (${sizeMb} MB) — KEEP CLIPS UNDER 8 MB` };
+    }
+
     try {
-      window.triggerModToast?.("UPLOADING MEDIA", `TRYING QU.AX (${sizeMb} MB)...`);
-      const fd = new FormData();
-      fd.append("files[]", blob, safeName);
-      const res = await fetch("https://qu.ax", { method: "POST", body: fd });
-      if (res.ok) {
-        const data = await res.json();
-        const fileUrl = data?.files?.[0]?.url;
-        if (fileUrl) return { url: fileUrl, err: "" };
-      }
-    } catch (_) {}
+      const fullB64 = await blobToBase64Raw(blob);
+      const totalChunks = Math.max(1, Math.ceil(fullB64.length / BASE64_CHUNK_CHARS));
+      const prefix = `chk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
 
-    return { url: "", err: "ALL CORS MEDIA HOSTS BLOCKED" };
+      for (let i = 0; i < totalChunks; i++) {
+        const slice = fullB64.slice(i * BASE64_CHUNK_CHARS, (i + 1) * BASE64_CHUNK_CHARS);
+        if (i === 0 || (i + 1) % 5 === 0 || i === totalChunks - 1) {
+          window.triggerModToast?.("SAVING WEBM", `CHUNK ${i + 1} OF ${totalChunks} (${sizeMb} MB)...`);
+        }
+        const ok = await putStateWithRetry(MEDIA_CHUNK_EVENT, `${prefix}_${i}`, { b64: slice });
+        if (!ok) return { url: "", err: `FAILED SAVING CHUNK ${i + 1}/${totalChunks}` };
+        if (i < totalChunks - 1) await sleep(220);
+      }
+
+      return { url: `mgchunk:${prefix}:${totalChunks}`, mimeType: blob.type || "video/webm", err: "" };
+    } catch (_) {
+      return { url: "", err: "FAILED ENCODING WEBM" };
+    }
   }
   function initMonkeGramLiveMqtt() {
     if (liveMqttClient || typeof window.mqtt === "undefined") return;
@@ -322,14 +429,7 @@
   }
 
   async function putPermanentState(eventType, stateKey, contentObj) {
-    const { server, token } = getAuth(), roomId = await ensureDataRoom();
-    if (!token || !roomId) return false;
-    try {
-      const res = await fetch(`${server}/_matrix/client/v3/rooms/${encodeURIComponent(roomId)}/state/${encodeURIComponent(eventType)}/${encodeURIComponent(stateKey)}`, {
-        method: "PUT", headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" }, body: JSON.stringify(contentObj)
-      });
-      return res.ok;
-    } catch (_) { return false; }
+    return putStateWithRetry(eventType, stateKey, contentObj);
   }
 
   function processNewPostNotifications(postsList) {
@@ -363,6 +463,7 @@
       let claimedDonoBn = Number(localStorage.getItem("gtag_mg_claimed_dono_bn") || "0"), totalReceivedForMe = 0;
 
       events.forEach((ev) => {
+        if (ev.type === MEDIA_CHUNK_EVENT) return; // Skip raw video chunks during feed sync
         const c = ev.content || {};
         if (ev.type === POST_EVENT && c.id && !c.deleted) allPosts.set(c.id, c);
         else if (ev.type === LIKE_EVENT && c.postId && c.userKey) {
@@ -465,9 +566,9 @@
     if (galleryItemId) {
       const item = await window.getGalleryItemById?.(galleryItemId);
       if (item?.blob) {
-        const up = await uploadToCatboxNoAccount(item.blob, item.title || "post");
+        const up = await uploadMediaViaMatrixState(item.blob);
         if (!up.url) { window.triggerModToast?.("UPLOAD ERROR", up.err || "UPLOAD FAILED"); return; }
-        mediaUrl = up.url; mediaType = item.type; mimeType = item.mime || item.blob.type; duration = item.duration || 0;
+        mediaUrl = up.url; mediaType = item.type; mimeType = up.mimeType || item.mime || item.blob.type; duration = item.duration || 0;
       }
     }
     if (mediaType === "text" && !bodyText.trim()) { window.triggerModToast?.("EMPTY POST", "WRITE A BLOG OR PICK MEDIA."); return; }
@@ -690,7 +791,7 @@
   async function renderCreatePostTab(container) {
     const galleryItems = (await window.getAllGalleryItems?.()) || [];
     const opts = [`<option value="">TEXT BLOG ONLY (NO MEDIA)</option>`].concat(galleryItems.map((g) => `<option value="${g.id}" ${g.id === composerMediaId ? "selected" : ""}>${g.title} (${g.type.toUpperCase()})</option>`)).join("");
-    container.innerHTML = `<div style="border:1.5px solid #ff66cc;background:rgba(16,6,14,0.94);padding:10px;display:flex;flex-direction:column;gap:7px;"><div style="font-size:7.5px;color:#ff66cc;">CREATE GLOBAL MONKEGRAM POST (NO ACCOUNT NEEDED)</div><input id="mg-new-title" type="text" maxlength="48" placeholder="POST OR VIDEO TITLE..." style="background:#050205;border:1px solid #831843;color:#fff;font-family:inherit;font-size:6.5px;padding:6px;" /><textarea id="mg-new-body" rows="3" maxlength="600" placeholder="WRITE BLOG TEXT OR VIDEO CAPTION..." style="background:#050205;border:1px solid #831843;color:#fff;font-family:inherit;font-size:6.5px;padding:6px;resize:none;"></textarea><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;"><select id="mg-media-sel" class="gtag-select" style="flex:1;font-size:6px;">${opts}</select><label id="mg-short-wrap" style="font-size:6px;color:#ffe135;display:flex;align-items:center;gap:4px;"><input id="mg-is-short" type="checkbox" /> SHOW IN SHORTS</label></div><button id="mg-publish-btn" class="gtag-btn vip-tab-btn" style="font-size:7px;padding:7px;">🚀 PUBLISH PERMANENTLY</button></div>`;
+    container.innerHTML = `<div style="border:1.5px solid #ff66cc;background:rgba(16,6,14,0.94);padding:10px;display:flex;flex-direction:column;gap:7px;"><div style="font-size:7.5px;color:#ff66cc;">CREATE GLOBAL MONKEGRAM POST (HD WEBM • NO QUOTA)</div><input id="mg-new-title" type="text" maxlength="48" placeholder="POST OR VIDEO TITLE..." style="background:#050205;border:1px solid #831843;color:#fff;font-family:inherit;font-size:6.5px;padding:6px;" /><textarea id="mg-new-body" rows="3" maxlength="600" placeholder="WRITE BLOG TEXT OR VIDEO CAPTION..." style="background:#050205;border:1px solid #831843;color:#fff;font-family:inherit;font-size:6.5px;padding:6px;resize:none;"></textarea><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;"><select id="mg-media-sel" class="gtag-select" style="flex:1;font-size:6px;">${opts}</select><label id="mg-short-wrap" style="font-size:6px;color:#ffe135;display:flex;align-items:center;gap:4px;"><input id="mg-is-short" type="checkbox" /> SHOW IN SHORTS</label></div><button id="mg-publish-btn" class="gtag-btn vip-tab-btn" style="font-size:7px;padding:7px;">🚀 PUBLISH PERMANENTLY</button></div>`;
     const mediaSel = container.querySelector("#mg-media-sel"), shortChk = container.querySelector("#mg-is-short"), shortWrap = container.querySelector("#mg-short-wrap");
     const syncShortBox = () => { const chosen = galleryItems.find((g) => g.id === mediaSel.value); const isVid = chosen?.type === "video"; shortChk.checked = isVid; shortChk.disabled = !isVid; shortWrap.style.opacity = isVid ? "1" : "0.4"; };
     mediaSel.onchange = syncShortBox; syncShortBox();
