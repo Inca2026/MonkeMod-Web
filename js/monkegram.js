@@ -89,7 +89,6 @@
     const cacheKey = post.id || post.mediaUrl || post.mxcUri;
     if (resolvedMediaCache.has(cacheKey)) return resolvedMediaCache.get(cacheKey);
 
-    // 1) Resolve Matrix State-Chunked Media in parallel batches of 6
     if (post.mediaUrl && post.mediaUrl.startsWith("mgchunk:")) {
       const [, prefix, totalStr] = post.mediaUrl.split(":");
       const total = Number(totalStr) || 0;
@@ -136,7 +135,6 @@
       }
     }
 
-    // 2) Legacy MXC fallback
     if (Array.isArray(post.mxcChunks) && post.mxcChunks.length > 0) {
       const blobs = await Promise.all(post.mxcChunks.map((u) => fetchSingleMxcBlob(u)));
       if (blobs.every(Boolean)) {
@@ -163,49 +161,78 @@
   }
 
   async function optimizeWebmKeepQuality(blob) {
-    // Keep original untouched if it's already <= 5 MB
-    if (!blob.type.startsWith("video/") || blob.size <= 5 * 1024 * 1024) return blob;
+    // Skip re-encoding if already <= 7 MB so it uploads immediately without stalling
+    if (!blob.type.startsWith("video/") || blob.size <= 7 * 1024 * 1024) return blob;
     window.triggerModToast?.("OPTIMIZING WEBM", "KEEPING 720P QUALITY, REDUCING BITRATE...");
 
     return new Promise((resolve) => {
+      let settled = false;
       const vid = document.createElement("video");
-      vid.src = URL.createObjectURL(blob);
+      const objUrl = URL.createObjectURL(blob);
+      vid.src = objUrl;
       vid.muted = true;
       vid.playsInline = true;
+      vid.style.cssText = "position:fixed;width:1px;height:1px;opacity:0;pointer-events:none;left:-9999px;";
+      document.body.appendChild(vid);
 
-      vid.onloadedmetadata = () => {
-        const srcW = vid.videoWidth || 1280;
-        const srcH = vid.videoHeight || 720;
-        const scale = Math.min(1, 1280 / Math.max(srcW, srcH)); // Cap at 720p HD
-        const canvas = document.createElement("canvas");
-        canvas.width = Math.round(srcW * scale);
-        canvas.height = Math.round(srcH * scale);
-
-        const ctx = canvas.getContext("2d");
-        const stream = canvas.captureStream(30); // Smooth 30 FPS
-        const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
-          ? "video/webm;codecs=vp9"
-          : "video/webm;codecs=vp8";
-
-        const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 1400000 }); // 1.4 Mbps crisp HD
-        const chunks = [];
-        rec.ondataavailable = (e) => { if (e.data?.size) chunks.push(e.data); };
-        rec.onstop = () => {
-          URL.revokeObjectURL(vid.src);
-          const outBlob = new Blob(chunks, { type: "video/webm" });
-          resolve(outBlob.size < blob.size ? outBlob : blob);
-        };
-
-        rec.start();
-        vid.play();
-        const draw = () => {
-          if (vid.paused || vid.ended) { rec.stop(); return; }
-          ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
-          requestAnimationFrame(draw);
-        };
-        draw();
+      const finish = (resultBlob) => {
+        if (settled) return;
+        settled = true;
+        try { vid.pause(); } catch (_) {}
+        try { vid.remove(); } catch (_) {}
+        URL.revokeObjectURL(objUrl);
+        resolve(resultBlob);
       };
-      vid.onerror = () => resolve(blob);
+
+      const safetyTimer = setTimeout(() => finish(blob), 25000);
+
+      vid.onloadedmetadata = async () => {
+        try {
+          const srcW = vid.videoWidth || 1280;
+          const srcH = vid.videoHeight || 720;
+          const scale = Math.min(1, 1280 / Math.max(srcW, srcH));
+          const canvas = document.createElement("canvas");
+          canvas.width = Math.round(srcW * scale);
+          canvas.height = Math.round(srcH * scale);
+
+          const ctx = canvas.getContext("2d");
+          const stream = canvas.captureStream(30);
+          const mime = MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
+            ? "video/webm;codecs=vp9"
+            : "video/webm;codecs=vp8";
+
+          const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 1400000 });
+          const chunks = [];
+          rec.ondataavailable = (e) => { if (e.data?.size) chunks.push(e.data); };
+          rec.onstop = () => {
+            clearTimeout(safetyTimer);
+            const outBlob = new Blob(chunks, { type: "video/webm" });
+            finish(outBlob.size > 0 && outBlob.size < blob.size ? outBlob : blob);
+          };
+
+          await vid.play();
+          rec.start(250);
+
+          const draw = () => {
+            if (settled) return;
+            if (vid.paused || vid.ended) {
+              if (rec.state !== "inactive") rec.stop();
+              return;
+            }
+            ctx.drawImage(vid, 0, 0, canvas.width, canvas.height);
+            requestAnimationFrame(draw);
+          };
+          draw();
+        } catch (_) {
+          clearTimeout(safetyTimer);
+          finish(blob);
+        }
+      };
+
+      vid.onerror = () => {
+        clearTimeout(safetyTimer);
+        finish(blob);
+      };
     });
   }
 
