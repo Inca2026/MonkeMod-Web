@@ -5,6 +5,7 @@
   let cctvStreamActive = false, cctvPublicBroadcast = false, cctvSelfLoopActive = false;
   const cctvActiveTargets = new Set();
   const cctvLatestFrames = new Map();
+  const cctvCellCache = new Map();
   let mqttClient = null, mqttConnected = false;
   const cctvSubscribedTopics = new Set();
 
@@ -13,12 +14,86 @@
   captureCanvas.height = 135;
   const captureCtx = captureCanvas.getContext("2d", { alpha: false, desynchronized: true });
 
-  function getMyName() { return window.getMyGorillaName?.() || "MONKE"; }
-  function getMyAccount() { return window.getAccountUsername?.() || "MONKE"; }
+  function getMyName() { return window.getMyGorillaName?.() || localStorage.getItem("gtag_normal_user") || "MONKE"; }
+  function getMyAccount() { return window.getAccountUsername?.() || localStorage.getItem("gtag_normal_user") || "MONKE"; }
   function getTelemetry() {
     const menu = window.currentGorillaActiveMenu || "IN-GAME";
     if (window.isRoomStatusEnabled && !window.isRoomStatusEnabled()) return { menu, room: "HIDDEN", zone: "HIDDEN" };
     return { menu, room: window.currentPhotonTelemetry?.code || "NONE", zone: window.currentPhotonTelemetry?.zone || "STUMP" };
+  }
+
+  function drawHudOverlayOntoCanvas() {
+    const vw = window.innerWidth || 1280, vh = window.innerHeight || 720;
+    const sx = captureCanvas.width / vw, sy = captureCanvas.height / vh;
+
+    function drawBox(el, borderCol = "#33ff33", bgCol = "rgba(5, 16, 5, 0.82)") {
+      if (!el || el.classList.contains("gtag-hidden")) return null;
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0) return null;
+      const x = r.left * sx, y = r.top * sy, w = r.width * sx, h = r.height * sy;
+      captureCtx.fillStyle = bgCol;
+      captureCtx.fillRect(x, y, w, h);
+      captureCtx.strokeStyle = borderCol;
+      captureCtx.lineWidth = 0.8;
+      captureCtx.strokeRect(x, y, w, h);
+      return { x, y, w, h };
+    }
+
+    const lb = drawBox(document.getElementById("gtag-leaderboard"));
+    if (lb) {
+      captureCtx.fillStyle = "#33ff33";
+      captureCtx.font = "bold 5px monospace";
+      captureCtx.fillText("ONLINE MONKES", lb.x + 2, lb.y + 6);
+      document.querySelectorAll("#lb-list .lb-row").forEach((row, i) => {
+        if (i > 5) return;
+        captureCtx.fillStyle = "#b8ffb8";
+        captureCtx.font = "4.5px monospace";
+        captureCtx.fillText(row.innerText.replace(/\s+/g, " ").slice(0, 22), lb.x + 2, lb.y + 12 + i * 5.5);
+      });
+    }
+    const ks = document.getElementById("gtag-keystrokes");
+    if (ks && !ks.classList.contains("gtag-hidden")) {
+      ks.querySelectorAll(".gtag-key-cap").forEach((cap) => {
+        const active = cap.classList.contains("active") || cap.classList.contains("pressed");
+        const b = drawBox(cap, "#33ff33", active ? "rgba(51, 255, 51, 0.75)" : "rgba(5, 16, 5, 0.8)");
+        if (b) {
+          captureCtx.fillStyle = active ? "#041004" : "#33ff33";
+          captureCtx.font = "bold 5px monospace";
+          captureCtx.fillText(cap.textContent.trim(), b.x + b.w * 0.32, b.y + b.h * 0.68);
+        }
+      });
+    }
+
+    const ch = document.getElementById("gtag-crosshair");
+    if (ch && !ch.classList.contains("gtag-hidden")) {
+      const r = ch.getBoundingClientRect();
+      captureCtx.fillStyle = "#33ff33";
+      captureCtx.font = "bold 7px monospace";
+      captureCtx.fillText(ch.textContent.trim() || "+", r.left * sx, (r.top + r.height * 0.8) * sy);
+    }
+
+    const hint = drawBox(document.getElementById("gtag-hud-hint"));
+    if (hint) {
+      captureCtx.fillStyle = "#33ff33";
+      captureCtx.font = "4px monospace";
+      captureCtx.fillText(document.getElementById("gtag-hud-hint").innerText.slice(0, 34), hint.x + 2, hint.y + hint.h * 0.7);
+    }
+
+    document.querySelectorAll("#gtag-custom-hud-layer > div").forEach((panel) => {
+      const box = drawBox(panel, "#4cc9f0");
+      if (box) {
+        captureCtx.fillStyle = "#b8f0ff";
+        captureCtx.font = "4.5px monospace";
+        captureCtx.fillText(panel.innerText.replace(/\s+/g, " ").slice(0, 24), box.x + 2, box.y + 6);
+      }
+    });
+
+    const osTerm = drawBox(document.querySelector("#gtag-overlay:not(.gtag-hidden) .gtag-terminal"), "#33ff33", "rgba(4, 14, 4, 0.90)");
+    if (osTerm) {
+      captureCtx.fillStyle = "#33ff33";
+      captureCtx.font = "bold 6px monospace";
+      captureCtx.fillText(`GORILLA OS // ${window.currentGorillaActiveMenu || "HOME"}`, osTerm.x + 6, osTerm.y + 12);
+    }
   }
 
   function captureWebpBlob() {
@@ -34,15 +109,15 @@
       captureCtx.fillText(`MENU: ${window.currentGorillaActiveMenu || "IN-GAME"}`, 8, 42);
       captureCtx.fillText(`ROOM: ${window.currentPhotonTelemetry?.code || "NONE"}`, 8, 60);
     }
+    drawHudOverlayOntoCanvas();
     return new Promise((resolve) => captureCanvas.toBlob(resolve, "image/webp", 0.30));
   }
-
   function pushIncomingFrame(senderName, blob, meta = {}) {
     if (!senderName || !blob) return;
     const low = senderName.toLowerCase();
     if (!cctvActiveTargets.has(low)) return;
     const prev = cctvLatestFrames.get(low);
-    if (prev?.blobUrl) URL.revokeObjectURL(prev.blobUrl);
+    const oldUrl = prev?.blobUrl ? prev.imgData : null;
     const rosterInfo = window.GorillaOnlinePlayers?.get(low) || {};
     cctvLatestFrames.set(low, {
       player: rosterInfo.name || senderName,
@@ -54,6 +129,7 @@
       time: "30FPS"
     });
     window.renderCctvGrid();
+    if (oldUrl) setTimeout(() => URL.revokeObjectURL(oldUrl), 150);
   }
 
   const localBus = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("gorilla_os_cctv_bin") : null;
@@ -80,6 +156,7 @@
       await new Promise((r) => setTimeout(r, Math.max(10, 33 - (performance.now() - t0))));
     }
   }
+
   function ensureMqttBroker(onStatus) {
     return new Promise((resolve) => {
       if (mqttClient && mqttConnected) { resolve(mqttClient); return; }
@@ -124,7 +201,6 @@
       tryConnect();
     });
   }
-
   async function startMqttBinaryBroadcast() {
     const client = await ensureMqttBroker();
     if (!client || !mqttConnected || cctvStreamActive) return;
@@ -143,37 +219,76 @@
     stopAllBroadcasts();
   }
 
-  function stopAllBroadcasts() {
-    cctvStreamActive = false;
-  }
+  function stopAllBroadcasts() { cctvStreamActive = false; }
 
   window.renderCctvGrid = function () {
     const grid = document.getElementById("cctv-multi-grid"), phEl = document.getElementById("cctv-placeholder");
     const lbl = document.getElementById("cctv-feed-label");
-    const entries = Array.from(cctvLatestFrames.values());
-    if (lbl) lbl.textContent = entries.length ? `● REC // ${entries.length} CAM(S) 30FPS` : "● REC // STANDBY";
+    const activeKeys = Array.from(cctvActiveTargets);
+    if (lbl) lbl.textContent = activeKeys.length ? `● REC // ${activeKeys.length} CAM(S) 30FPS` : "● REC // STANDBY";
     if (!grid) return;
-    if (!entries.length) {
-      grid.classList.add("gtag-hidden"); grid.innerHTML = ""; phEl?.classList.remove("gtag-hidden");
+
+    if (!activeKeys.length) {
+      grid.classList.add("gtag-hidden"); grid.innerHTML = ""; cctvCellCache.clear();
+      phEl?.classList.remove("gtag-hidden");
       const mi = document.getElementById("cctv-mini-img"), mp = document.getElementById("cctv-mini-placeholder");
       if (mi) { mi.src = ""; mi.classList.add("gtag-hidden"); }
       mp?.classList.remove("gtag-hidden");
       return;
     }
+
     phEl?.classList.add("gtag-hidden"); grid.classList.remove("gtag-hidden");
-    grid.classList.toggle("single-cam", entries.length === 1);
-    grid.innerHTML = "";
-    entries.forEach((cam) => {
-      const cell = document.createElement("div"); cell.className = "cctv-grid-cell";
-      const roomTxt = cam.room && cam.room !== "HIDDEN" ? `${cam.room} • ${cam.zone}` : "PRIVATE";
-      cell.innerHTML = `<img src="${cam.imgData}" alt="CAM-${cam.player}" /><div class="cctv-forced-crt"></div><div class="cctv-cell-top"><span>CAM-${cam.player.toUpperCase()}</span><span class="cctv-menu-pill">${cam.menu}</span></div><div class="cctv-hud-stamp">${roomTxt} // ${cam.time}</div>`;
-      grid.appendChild(cell);
+    grid.classList.toggle("single-cam", activeKeys.length === 1);
+
+    for (const [key, cached] of cctvCellCache.entries()) {
+      if (!cctvActiveTargets.has(key)) { cached.cell.remove(); cctvCellCache.delete(key); }
+    }
+
+    activeKeys.forEach((lowKey) => {
+      const cam = cctvLatestFrames.get(lowKey);
+      const rosterInfo = window.GorillaOnlinePlayers?.get(lowKey) || {};
+      const dispName = cam?.player || rosterInfo.name || lowKey.toUpperCase();
+      const menuTxt = cam?.menu || rosterInfo.menu || "CONNECTING";
+      const roomVal = cam?.room || rosterInfo.room || "NONE";
+      const zoneVal = cam?.zone || rosterInfo.zone || "STUMP";
+      const roomTxt = roomVal && roomVal !== "HIDDEN" ? `${roomVal} • ${zoneVal}` : "PRIVATE";
+
+      let cached = cctvCellCache.get(lowKey);
+      if (!cached) {
+        const cell = document.createElement("div"); cell.className = "cctv-grid-cell";
+        const img = document.createElement("img"); img.alt = `CAM-${dispName}`;
+        const waitEl = document.createElement("div"); waitEl.className = "cctv-placeholder"; waitEl.style.fontSize = "6px";
+        const crt = document.createElement("div"); crt.className = "cctv-forced-crt";
+        const top = document.createElement("div"); top.className = "cctv-cell-top";
+        const nameEl = document.createElement("span");
+        const pillEl = document.createElement("span"); pillEl.className = "cctv-menu-pill";
+        top.append(nameEl, pillEl);
+        const stampEl = document.createElement("div"); stampEl.className = "cctv-hud-stamp";
+        cell.append(img, waitEl, crt, top, stampEl);
+        grid.appendChild(cell);
+        cached = { cell, img, waitEl, nameEl, pillEl, stampEl };
+        cctvCellCache.set(lowKey, cached);
+      }
+
+      if (cam?.imgData) {
+        cached.img.classList.remove("gtag-hidden");
+        cached.waitEl.classList.add("gtag-hidden");
+        if (cached.img.src !== cam.imgData) cached.img.src = cam.imgData;
+      } else {
+        cached.img.classList.add("gtag-hidden");
+        cached.waitEl.classList.remove("gtag-hidden");
+        cached.waitEl.textContent = `DIALING ${dispName.toUpperCase()}...`;
+      }
+      cached.nameEl.textContent = `CAM-${dispName.toUpperCase()}`;
+      cached.pillEl.textContent = menuTxt;
+      cached.stampEl.textContent = `${roomTxt} // ${cam?.time || "WAIT"}`;
     });
-    const latest = entries[entries.length - 1];
+
+    const frames = Array.from(cctvLatestFrames.values());
+    const latest = frames[frames.length - 1];
     const miniImg = document.getElementById("cctv-mini-img"), miniPh = document.getElementById("cctv-mini-placeholder");
     const miniTitle = document.getElementById("cctv-mini-title"), miniStamp = document.getElementById("cctv-mini-stamp");
-    if (miniImg && latest) { miniImg.src = latest.imgData; miniImg.classList.remove("gtag-hidden"); }
-    miniPh?.classList.add("gtag-hidden");
+    if (miniImg && latest) { miniImg.src = latest.imgData; miniImg.classList.remove("gtag-hidden"); miniPh?.classList.add("gtag-hidden"); }
     if (miniTitle && latest) miniTitle.textContent = `● CCTV // ${latest.player.toUpperCase()} (${latest.menu})`;
     if (miniStamp && latest) miniStamp.textContent = `${latest.room} • ${latest.zone} // ${latest.time}`;
   };
@@ -212,9 +327,22 @@
     else { stopAllBroadcasts(); await window.sendGorillaRelayPacket?.("[CCTV_STOP|PUBLIC]"); }
   };
 
+  async function startSelfPreviewLoop(targetLow) {
+    if (cctvSelfLoopActive) return;
+    cctvSelfLoopActive = true;
+    while (cctvSelfLoopActive && cctvActiveTargets.has(targetLow)) {
+      const t0 = performance.now();
+      const blob = await captureWebpBlob();
+      if (blob && cctvSelfLoopActive) pushIncomingFrame(getMyName(), blob, getTelemetry());
+      await new Promise((r) => setTimeout(r, Math.max(10, 33 - (performance.now() - t0))));
+    }
+    cctvSelfLoopActive = false;
+  }
+
   window.requestCctvStream = async function () {
-    const target = window.getSelectedModTarget?.() || "ALL";
-    if (!window.isModPortalUnlocked?.() || !target || target === "ALL") {
+    const target = window.getSelectedModTarget?.() || document.getElementById("modfeatures-selected-label")?.textContent?.replace("TARGET:", "").trim() || "ALL";
+    const unlocked = window.isModPortalUnlocked ? window.isModPortalUnlocked() : localStorage.getItem("gtag_mod_portal_unlocked") === "1";
+    if (!unlocked || !target || target.toUpperCase() === "ALL") {
       window.triggerModToast?.("CCTV ERROR", "SELECT A SPECIFIC PLAYER FIRST.");
       return;
     }
@@ -222,35 +350,24 @@
     const isSelf = targetLow === getMyName().toLowerCase() || targetLow === getMyAccount().toLowerCase();
     cctvActiveTargets.add(targetLow);
     window.renderModFeaturesTargetList?.();
+    window.renderCctvGrid();
 
     if (isSelf) {
-      if (cctvSelfLoopActive) return;
-      cctvSelfLoopActive = true;
-      while (cctvSelfLoopActive && cctvActiveTargets.has(targetLow)) {
-        const t0 = performance.now();
-        const blob = await captureWebpBlob();
-        if (blob && cctvSelfLoopActive) pushIncomingFrame(getMyName(), blob, getTelemetry());
-        await new Promise((r) => setTimeout(r, Math.max(10, 33 - (performance.now() - t0))));
-      }
-      cctvSelfLoopActive = false;
+      startSelfPreviewLoop(targetLow);
       return;
     }
 
-    const ph = document.getElementById("cctv-placeholder");
-    const setStatus = (txt) => { if (ph && !cctvLatestFrames.size) { ph.textContent = txt; ph.classList.remove("gtag-hidden"); } };
-    setStatus(`DIALING ${target.toUpperCase()}...`);
     localBus?.postMessage({ cmd: "START", target, from: getMyName() });
-
-    const client = await ensureMqttBroker(setStatus);
-    if (!client || !mqttConnected) {
-      setStatus("MQTT BLOCKED BY SCHOOL WIFI // LOCAL BUS ONLY");
-      return;
+    const client = await ensureMqttBroker((txt) => {
+      const cached = cctvCellCache.get(targetLow);
+      if (cached && !cctvLatestFrames.has(targetLow)) cached.waitEl.textContent = txt;
+    });
+    if (client && mqttConnected) {
+      const frameTopic = `${MQTT_TOPIC_PREFIX}/bin/${targetLow}`;
+      cctvSubscribedTopics.add(frameTopic);
+      client.subscribe(frameTopic);
+      client.publish(`${MQTT_TOPIC_PREFIX}/ctrl/${targetLow}`, JSON.stringify({ cmd: "START", from: getMyName() }));
     }
-    setStatus(`BROKER CONNECTED! WAITING FOR ${target.toUpperCase()}...`);
-    const frameTopic = `${MQTT_TOPIC_PREFIX}/bin/${targetLow}`;
-    cctvSubscribedTopics.add(frameTopic);
-    client.subscribe(frameTopic);
-    client.publish(`${MQTT_TOPIC_PREFIX}/ctrl/${targetLow}`, JSON.stringify({ cmd: "START", from: getMyName() }));
     await window.sendGorillaRelayPacket?.(`[CCTV_REQ|${getMyName()}|${target}]`);
   };
 
