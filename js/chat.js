@@ -592,24 +592,27 @@
 
   function buildCctvCaptureStream() {
     const unityCanvas = document.getElementById("unity-canvas");
-    if (!window.gorillaOsOnlyMode && unityCanvas && unityCanvas.width > 0 && typeof unityCanvas.captureStream === "function") {
-      return unityCanvas.captureStream(30);
-    }
-    const fb = document.createElement("canvas");
-    fb.width = 480; fb.height = 270;
-    const ctx = fb.getContext("2d");
+    const cap = document.createElement("canvas");
+    cap.width = 480;
+    cap.height = 270;
+    const ctx = cap.getContext("2d");
     clearInterval(cctvFallbackTimer);
     cctvFallbackTimer = setInterval(() => {
-      ctx.fillStyle = "#081208"; ctx.fillRect(0, 0, fb.width, fb.height);
-      ctx.fillStyle = "#33ff33"; ctx.font = "16px monospace";
-      ctx.fillText(`PLAYER: ${window.getMyGorillaName()}`, 16, 42);
-      ctx.fillText(`MENU: ${window.currentGorillaActiveMenu || "IN-GAME"}`, 16, 74);
-      ctx.fillText(`ROOM: ${window.currentPhotonTelemetry?.code || "NONE"}`, 16, 106);
-      ctx.fillText(`BANANAS: ${localStorage.getItem("gtag_bananas") || 0} BN`, 16, 138);
+      ctx.fillStyle = "#081208";
+      ctx.fillRect(0, 0, cap.width, cap.height);
+      if (!window.gorillaOsOnlyMode && unityCanvas && unityCanvas.width > 0) {
+        try { ctx.drawImage(unityCanvas, 0, 0, cap.width, cap.height); } catch (_) {}
+      } else {
+        ctx.fillStyle = "#33ff33";
+        ctx.font = "16px monospace";
+        ctx.fillText(`PLAYER: ${window.getMyGorillaName()}`, 16, 42);
+        ctx.fillText(`MENU: ${window.currentGorillaActiveMenu || "IN-GAME"}`, 16, 74);
+        ctx.fillText(`ROOM: ${window.currentPhotonTelemetry?.code || "NONE"}`, 16, 106);
+        ctx.fillText(`BANANAS: ${localStorage.getItem("gtag_bananas") || 0} BN`, 16, 138);
+      }
     }, 33);
-    return fb.captureStream(30);
+    return cap.captureStream(30);
   }
-
   async function startPeerCctvBroadcast(viewerPeerId, requesterName) {
     const peer = await ensureCctvPeer();
     if (!peer || !viewerPeerId) return;
@@ -637,6 +640,7 @@
       if (cctvLocalStream) { cctvLocalStream.getTracks().forEach((t) => t.stop()); cctvLocalStream = null; }
     }
   }
+
   window.renderCctvGrid = function () {
     const grid = document.getElementById("cctv-multi-grid"), phEl = document.getElementById("cctv-placeholder");
     const lbl = document.getElementById("cctv-feed-label");
@@ -660,23 +664,23 @@
       vid.autoplay = true; vid.muted = true; vid.playsInline = true;
       vid.style.cssText = "width:100%; height:100%; object-fit:cover; display:block;";
       vid.srcObject = cam.stream;
-      vid.play().catch(() => {});
       const roomTxt = info.room && info.room !== "HIDDEN" ? `${info.room} • ${info.zone}` : "PRIVATE";
       const overlay = document.createElement("div");
       overlay.innerHTML = `<div class="cctv-forced-crt"></div><div class="cctv-cell-top"><span>CAM-${cam.player.toUpperCase()}</span><span class="cctv-menu-pill">${info.menu || "LIVE"}</span></div><div class="cctv-hud-stamp">${roomTxt} // 30FPS</div>`;
       cell.append(vid, overlay);
       grid.appendChild(cell);
+      vid.play().catch(() => {});
     });
     const latest = entries[entries.length - 1];
     const latestInfo = onlinePlayers.get(latest.player.toLowerCase()) || latest;
     const miniVid = document.getElementById("cctv-mini-video"), miniPh = document.getElementById("cctv-mini-placeholder");
     const miniTitle = document.getElementById("cctv-mini-title"), miniStamp = document.getElementById("cctv-mini-stamp");
+    miniPh?.classList.add("gtag-hidden");
     if (miniVid && latest) {
-      if (miniVid.srcObject !== latest.stream) miniVid.srcObject = latest.stream;
       miniVid.classList.remove("gtag-hidden");
+      if (miniVid.srcObject !== latest.stream) miniVid.srcObject = latest.stream;
       miniVid.play().catch(() => {});
     }
-    miniPh?.classList.add("gtag-hidden");
     if (miniTitle && latest) miniTitle.textContent = `● CCTV // ${latest.player.toUpperCase()} (${latestInfo.menu || "LIVE"})`;
     if (miniStamp && latest) miniStamp.textContent = `${latestInfo.room} • ${latestInfo.zone} // 30FPS`;
   };
@@ -698,7 +702,6 @@
   }
 
   function startTempBanWatchdog() { applyTempBanState(); if (!tempBanInterval) tempBanInterval = setInterval(applyTempBanState, 1000); }
-
   function handleRelayPacket(senderUserId, body, tsMs = Date.now()) {
     const isStalePacket = (tsMs && tsMs < PAGE_BOOT_TIME - 2000) || (Date.now() - tsMs > 12000);
     const me = window.getMyGorillaName().toLowerCase(), rawUser = window.getAccountUsername().toLowerCase();
@@ -770,7 +773,6 @@
     }
     if (body.startsWith("[BANANA_SET|")) window.handleBananaRelayPacket?.(body);
   }
-
   function processTimelineEvent(roomId, ev, isHistory = false) {
     if (!ev || ev.type !== "m.room.message" || !ev.content?.body) return;
     const seen = getRoomSeenSet(roomId);
@@ -824,6 +826,7 @@
     }
     isSyncRunning = false;
   }
+
   async function enterConnectedSession() {
     window.isMatrixConnected = true;
     document.getElementById("matrix-login-box")?.classList.add("gtag-hidden");
@@ -852,7 +855,6 @@
     updateAccountStatusUI(); window.renderFriendsList?.(); sendPresenceHeartbeat();
     clearInterval(heartbeatTimer); heartbeatTimer = setInterval(sendPresenceHeartbeat, 20000); startMatrixSyncLoop();
   }
-
   window.sendVipBroadcastFlare = async () => {
     if (!isNormalAccount && activeToken && relayRoomId) {
       const i = document.getElementById("vip-flare-input"), m = (i?.value || "").trim(); if (!m) return;
@@ -953,7 +955,6 @@
     document.getElementById("matrix-chat-box")?.classList.add("gtag-hidden"); document.getElementById("matrix-login-box")?.classList.remove("gtag-hidden");
     updateAccountStatusUI(); if (reason) setLoginError(reason); window.toggleOverlay?.(true, "chat");
   };
-
   window.sendSharedHudMenuPacket = async function (hudTitle, encodedPayload) {
     const targetRoom = currentRoomId || generalRoomId;
     if (!activeToken || !targetRoom || !encodedPayload) return false;
@@ -992,6 +993,7 @@
     applyCachedModPortalState();
     sendPresenceHeartbeat();
   };
+
   window.renderModFeaturesTargetList = function () {
     const list = document.getElementById("modfeatures-target-list"), label = document.getElementById("modfeatures-selected-label");
     if (!list) return;
@@ -1013,8 +1015,11 @@
     mini.classList.toggle("gtag-hidden", !show);
     const btn = document.getElementById("mp-cctv-mini-btn");
     if (btn) { btn.textContent = show ? "MINIPLAYER: ON" : "MINIPLAYER: OFF"; btn.classList.toggle("active", show); }
+    if (show) {
+      const miniVid = document.getElementById("cctv-mini-video");
+      if (miniVid && miniVid.srcObject) miniVid.play().catch(() => {});
+    }
   };
-
   window.toggleCctvPublicBroadcast = async function () {
     cctvPublicBroadcast = !cctvPublicBroadcast;
     const btn1 = document.getElementById("mp-cctv-pub-btn"), btn2 = document.getElementById("cctv-mini-pub-btn");
@@ -1058,6 +1063,7 @@
     window.renderModFeaturesTargetList();
     window.toggleCctvMiniplayer(false);
   };
+
   window.sendModTargetAction = async (act) => { if (modFeaturesUnlocked && relayRoomId) { await sendRoomText(relayRoomId, `[MOD_ACT|${act}|${selectedModTarget}|${window.getMyGorillaName()}]`); window.triggerModToast?.("ACTION SENT", `${act.toUpperCase()} -> ${selectedModTarget.toUpperCase()}`); } };
   window.triggerTempBan = async function () {
     if (!modFeaturesUnlocked || !relayRoomId) return;
@@ -1070,7 +1076,6 @@
   window.triggerTempUnban = async () => { if (modFeaturesUnlocked && relayRoomId) { await sendRoomText(relayRoomId, `[TEMPUNBAN|${selectedModTarget}]`); window.triggerModToast?.("UNBAN SENT", `UNBANNED ${selectedModTarget.toUpperCase()}.`); } };
   window.setMyBananaCount = () => { if (modFeaturesUnlocked) { const amt = Math.max(0, parseInt(document.getElementById("mod-bn-amt")?.value || "0", 10) || 0); localStorage.setItem("gtag_bananas", String(amt)); window.handleBananaRelayPacket?.(`[BANANA_SET|${window.getMyGorillaName()}|${amt}]`); } };
   window.setTargetBananaCount = async () => { if (modFeaturesUnlocked && relayRoomId) { const amt = Math.max(0, parseInt(document.getElementById("mod-bn-amt")?.value || "0", 10) || 0); await sendRoomText(relayRoomId, `[BANANA_SET|${selectedModTarget}|${amt}]`); window.triggerModToast?.("BANANAS SET", `${selectedModTarget.toUpperCase()} -> ${amt} BN`); } };
-
   function getFriendsData() { try { const d = JSON.parse(localStorage.getItem("gtag_friends") || "{}"); return { friends: Array.isArray(d.friends) ? d.friends : [], incoming: Array.isArray(d.incoming) ? d.incoming : [] }; } catch (_) { return { friends: [], incoming: [] }; } }
   function saveFriendsData(d) { localStorage.setItem("gtag_friends", JSON.stringify(d)); window.renderFriendsList?.(); }
   window.sendFriendRequest = async () => { const inp = document.getElementById("friend-add-input"), t = (inp?.value || "").replace(/[\[\]|]/g, "").trim(), me = window.getMyGorillaName(); if (t && activeToken && relayRoomId && t.toLowerCase() !== me.toLowerCase()) { inp.value = ""; await sendRoomText(relayRoomId, `[FRIEND_REQ|${me}|${t}]`); window.triggerModToast?.("FRIEND REQUEST", `SENT TO ${t.toUpperCase()}.`); } };
