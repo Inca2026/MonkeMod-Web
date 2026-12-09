@@ -106,42 +106,47 @@
 
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-  async function uploadSingleChunk(blobSlice, filename) {
+  async function uploadSingleChunk(blobSlice, filename, mimeType) {
     const { server, token } = getAuth();
-    const url = `${server}/_matrix/media/v3/upload?filename=${encodeURIComponent(filename)}`;
+    const endpoints = [
+      `${server}/_matrix/client/v1/media/upload`,
+      `${server}/_matrix/media/v3/upload`
+    ];
     let lastStatus = "NET_ERR";
 
     for (let attempt = 1; attempt <= 5; attempt++) {
-      try {
-        const res = await fetch(url, {
-          method: "POST",
-          headers: {
-            Authorization: `Bearer ${token}`,
-            "Content-Type": "application/octet-stream"
-          },
-          body: blobSlice
-        });
-        lastStatus = `HTTP ${res.status}`;
+      for (const ep of endpoints) {
+        try {
+          const res = await fetch(`${ep}?filename=${encodeURIComponent(filename)}`, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "Content-Type": mimeType || "video/webm"
+            },
+            body: blobSlice
+          });
+          lastStatus = `HTTP ${res.status}`;
 
-        if (res.status === 429) {
-          const retryData = await res.json().catch(() => ({}));
-          const waitMs = Math.max(4000, (retryData.retry_after_ms || 4000) + 1000);
-          window.triggerModToast?.("RATE LIMITED (429)", `WAITING ${(waitMs / 1000).toFixed(1)}S...`);
-          await sleep(waitMs);
-          continue;
-        }
+          if (res.status === 429) {
+            const retryData = await res.json().catch(() => ({}));
+            const waitMs = Math.max(4000, (retryData.retry_after_ms || 4000) + 1000);
+            window.triggerModToast?.("RATE LIMITED (429)", `WAITING ${(waitMs / 1000).toFixed(1)}S...`);
+            await sleep(waitMs);
+            continue;
+          }
 
-        if (res.ok) {
-          const data = await res.json();
-          if (data.content_uri) return { uri: data.content_uri, err: "" };
+          if (res.ok) {
+            const data = await res.json();
+            if (data.content_uri) return { uri: data.content_uri, err: "" };
+          }
+        } catch (_) {
+          lastStatus = "NETWORK ERROR";
         }
-      } catch (_) {
-        lastStatus = "NETWORK ERROR";
       }
 
       if (attempt < 5) {
         const backoff = attempt * 3000;
-        window.triggerModToast?.("RETRYING UPLOAD", `ATTEMPT ${attempt + 1}/5 IN ${backoff / 1000}S...`);
+        window.triggerModToast?.("RETRYING UPLOAD", `${lastStatus} — RETRY ${attempt + 1}/5 IN ${backoff / 1000}S...`);
         await sleep(backoff);
       }
     }
@@ -151,10 +156,13 @@
   async function uploadUnlimitedMediaBlob(blob, baseName) {
     const totalChunks = Math.max(1, Math.ceil(blob.size / CHUNK_BYTES));
     const uris = [];
+    const mime = blob.type || "video/webm";
+    const ext = mime.includes("mp4") ? "mp4" : mime.includes("png") ? "png" : mime.includes("jpeg") ? "jpg" : "webm";
+
     for (let i = 0; i < totalChunks; i++) {
       const slice = blob.slice(i * CHUNK_BYTES, Math.min(blob.size, (i + 1) * CHUNK_BYTES));
       window.triggerModToast?.("UPLOADING MEDIA", `CHUNK ${i + 1} OF ${totalChunks} (${(blob.size / 1048576).toFixed(1)} MB)...`);
-      const res = await uploadSingleChunk(slice, `${baseName}_part${i + 1}.bin`);
+      const res = await uploadSingleChunk(slice, `${baseName}_part${i + 1}.${ext}`, mime);
       if (!res.uri) return { uris: [], err: `FAILED ON CHUNK ${i + 1}/${totalChunks} (${res.err})` };
       uris.push(res.uri);
       if (i < totalChunks - 1) await sleep(4000);
