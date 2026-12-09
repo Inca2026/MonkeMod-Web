@@ -7,7 +7,7 @@
   const COMMENT_EVENT = "com.gorillaos.mg.comment";
   const SUB_EVENT = "com.gorillaos.mg.sub";
   const DONO_EVENT = "com.gorillaos.mg.dono";
-  const CHUNK_BYTES = 4 * 1024 * 1024; // 4 MB chunks = unlimited total video size!
+  const CHUNK_BYTES = 1.5 * 1024 * 1024; // 1.5 MB chunks prevent Matrix 413/429 rejections
 
   let cachedDataRoomId = "";
   let allPosts = new Map(), allLikes = new Map(), allComments = new Map(), allSubs = new Map(), allDonos = new Map();
@@ -21,9 +21,14 @@
   let isBroadcastingLive = false;
   let liveBroadcastTimer = null;
   let liveStreamTitle = "";
-  let activeLiveStreams = new Map(); // hostKey -> { hostKey, hostName, title, frameUrl, viewers, updatedAt }
+  let activeLiveStreams = new Map(); // hostKey -> { hostKey, hostName, title, frameUrl, updatedAt }
   let watchingHostKey = "";
   let liveStreamChat = new Map(); // hostKey -> [{ author, text, isTip }]
+
+  // Live Mic Audio State
+  let liveMicEnabled = false;
+  let liveMicStream = null;
+  let liveMicRecorder = null;
 
   function getAuth() {
     const auth = window.getGorillaSessionAuth?.() || {};
@@ -63,7 +68,10 @@
     const { server, token } = getAuth();
     const parts = (mxcUri || "").slice(6).split("/");
     if (parts.length < 2) return null;
-    for (const url of [`${server}/_matrix/client/v1/media/download/${parts[0]}/${parts[1]}`, `${server}/_matrix/media/v3/download/${parts[0]}/${parts[1]}`]) {
+    for (const url of [
+      `${server}/_matrix/client/v1/media/download/${parts[0]}/${parts[1]}`,
+      `${server}/_matrix/media/v3/download/${parts[0]}/${parts[1]}`
+    ]) {
       try {
         const res = await fetch(url, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
         if (res.ok) return await res.blob();
@@ -96,20 +104,37 @@
     return "";
   }
 
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
   async function uploadSingleChunk(blobSlice, filename) {
     const { server, token } = getAuth();
-    for (const ep of [`${server}/_matrix/media/v3/upload`, `${server}/_matrix/media/r0/upload`]) {
-      try {
-        const res = await fetch(`${ep}?filename=${encodeURIComponent(filename)}`, {
-          method: "POST",
-          headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/octet-stream" },
-          body: blobSlice
-        });
-        if (res.ok) {
-          const data = await res.json();
-          if (data.content_uri) return data.content_uri;
-        }
-      } catch (_) {}
+    const endpoints = [`${server}/_matrix/media/v3/upload`, `${server}/_matrix/media/r0/upload`];
+
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      for (const ep of endpoints) {
+        try {
+          const res = await fetch(`${ep}?filename=${encodeURIComponent(filename)}`, {
+            method: "POST",
+            headers: {
+              Authorization: `Bearer ${token}`,
+              "Content-Type": "application/octet-stream"
+            },
+            body: blobSlice
+          });
+          if (res.status === 429) {
+            const retryData = await res.json().catch(() => ({}));
+            const waitMs = (retryData.retry_after_ms || 3000) + 500;
+            window.triggerModToast?.("RATE LIMITED", `WAITING ${(waitMs / 1000).toFixed(1)}S...`);
+            await sleep(waitMs);
+            continue;
+          }
+          if (res.ok) {
+            const data = await res.json();
+            if (data.content_uri) return data.content_uri;
+          }
+        } catch (_) {}
+      }
+      if (attempt < 3) await sleep(1500 * attempt);
     }
     return "";
   }
@@ -123,6 +148,7 @@
       const uri = await uploadSingleChunk(slice, `${baseName}_part${i + 1}.bin`);
       if (!uri) return { uris: [], err: `FAILED ON CHUNK ${i + 1}/${totalChunks}` };
       uris.push(uri);
+      if (i < totalChunks - 1) await sleep(1200);
     }
     return { uris, err: "" };
   }
@@ -130,22 +156,40 @@
     if (liveMqttClient || typeof window.mqtt === "undefined") return;
     try {
       const cid = `mg_live_${Math.random().toString(36).slice(2, 9)}`;
-      liveMqttClient = window.mqtt.connect("wss://https://hivemq.com", { clientId: cid, clean: true, reconnectPeriod: 4000 });
+      liveMqttClient = window.mqtt.connect("wss://https://hivemq.com", {
+        clientId: cid,
+        clean: true,
+        reconnectPeriod: 4000
+      });
+
       liveMqttClient.on("connect", () => {
         liveMqttClient.subscribe("gorillaos/monkegram/live/#");
       });
+
       liveMqttClient.on("message", (topic, payload) => {
         try {
           const msg = JSON.parse(payload.toString());
           if (topic === "gorillaos/monkegram/live/frame" && msg.hostKey) {
+            const wasEmpty = !activeLiveStreams.has(msg.hostKey);
             activeLiveStreams.set(msg.hostKey, { ...msg, updatedAt: Date.now() });
-            if (watchingHostKey === msg.hostKey) {
+            if (wasEmpty && activeMgTab === "live") {
+              window.renderMonkeGramApp?.(true);
+            } else if (watchingHostKey === msg.hostKey) {
               const imgEl = document.getElementById("mg-live-viewer-img");
               if (imgEl && msg.frameUrl) imgEl.src = msg.frameUrl;
             }
+          } else if (topic === "gorillaos/monkegram/live/audio" && msg.hostKey) {
+            if (watchingHostKey === msg.hostKey && msg.hostKey !== getAuth().meKey && msg.audioDataUrl) {
+              const audio = new Audio(msg.audioDataUrl);
+              audio.volume = 0.85;
+              audio.play().catch(() => {});
+            }
           } else if (topic === "gorillaos/monkegram/live/end" && msg.hostKey) {
             activeLiveStreams.delete(msg.hostKey);
-            if (watchingHostKey === msg.hostKey) { watchingHostKey = ""; window.renderMonkeGramApp?.(true); }
+            if (watchingHostKey === msg.hostKey) {
+              watchingHostKey = "";
+              window.renderMonkeGramApp?.(true);
+            }
           } else if (topic === "gorillaos/monkegram/live/chat" && msg.hostKey) {
             if (!liveStreamChat.has(msg.hostKey)) liveStreamChat.set(msg.hostKey, []);
             liveStreamChat.get(msg.hostKey).push(msg);
@@ -158,13 +202,65 @@
     } catch (_) {}
   }
 
-  function startGoingLive(title) {
+  async function startLiveMicCapture() {
+    if (liveMicRecorder || !navigator.mediaDevices?.getUserMedia) return;
+    try {
+      liveMicStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
+      const mime = MediaRecorder.isTypeSupported("audio/webm;codecs=opus") ? "audio/webm;codecs=opus" : "audio/webm";
+      liveMicRecorder = new MediaRecorder(liveMicStream, { mimeType: mime, audioBitsPerSecond: 24000 });
+
+      liveMicRecorder.ondataavailable = (ev) => {
+        if (!isBroadcastingLive || !liveMicEnabled || !ev.data || ev.data.size === 0) return;
+        const reader = new FileReader();
+        reader.onloadend = () => {
+          if (reader.result && liveMqttClient?.connected) {
+            liveMqttClient.publish("gorillaos/monkegram/live/audio", JSON.stringify({
+              hostKey: getAuth().meKey,
+              audioDataUrl: reader.result
+            }));
+          }
+        };
+        reader.readAsDataURL(ev.data);
+      };
+
+      liveMicRecorder.start(800);
+      window.triggerModToast?.("🎤 MIC LIVE", "STREAMING MICROPHONE AUDIO!");
+    } catch (_) {
+      liveMicEnabled = false;
+      window.triggerModToast?.("MIC ERROR", "MICROPHONE PERMISSION DENIED.");
+      window.renderMonkeGramApp?.(true);
+    }
+  }
+
+  function stopLiveMicCapture() {
+    try {
+      if (liveMicRecorder && liveMicRecorder.state !== "inactive") liveMicRecorder.stop();
+    } catch (_) {}
+    liveMicRecorder = null;
+    if (liveMicStream) {
+      liveMicStream.getTracks().forEach((t) => t.stop());
+      liveMicStream = null;
+    }
+  }
+
+  async function toggleLiveMic() {
+    liveMicEnabled = !liveMicEnabled;
+    if (isBroadcastingLive) {
+      if (liveMicEnabled) await startLiveMicCapture();
+      else stopLiveMicCapture();
+    }
+    window.renderMonkeGramApp?.(true);
+  }
+
+  async function startGoingLive(title) {
     initMonkeGramLiveMqtt();
     const { meKey, meName } = getAuth();
     if (!liveMqttClient) { window.triggerModToast?.("LIVE STREAM", "CONNECTING TO STREAM SERVER, TRY AGAIN IN 2S."); return; }
     liveStreamTitle = String(title || `${meName}'S LIVE STREAM`).trim().slice(0, 44);
     isBroadcastingLive = true;
     watchingHostKey = meKey;
+
+    if (liveMicEnabled) await startLiveMicCapture();
 
     const snapCanvas = document.createElement("canvas");
     snapCanvas.width = 480; snapCanvas.height = 270;
@@ -185,8 +281,10 @@
       const frameUrl = snapCanvas.toDataURL("image/jpeg", 0.55);
       const packet = { hostKey: meKey, hostName: meName, title: liveStreamTitle, frameUrl, updatedAt: Date.now() };
       activeLiveStreams.set(meKey, packet);
-      liveMqttClient.publish("gorillaos/monkegram/live/frame", JSON.stringify(packet));
-    }, 120);
+      if (liveMqttClient?.connected) {
+        liveMqttClient.publish("gorillaos/monkegram/live/frame", JSON.stringify(packet));
+      }
+    }, 150);
 
     window.playMonkeSound?.("roundstart");
     window.triggerModToast?.("🔴 YOU ARE LIVE!", `STREAMING "${liveStreamTitle}"!`);
@@ -197,6 +295,7 @@
     if (!isBroadcastingLive) return;
     isBroadcastingLive = false;
     clearInterval(liveBroadcastTimer);
+    stopLiveMicCapture();
     const { meKey } = getAuth();
     activeLiveStreams.delete(meKey);
     liveMqttClient?.publish("gorillaos/monkegram/live/end", JSON.stringify({ hostKey: meKey }));
@@ -441,16 +540,29 @@
     const activeStream = activeLiveStreams.get(watchingHostKey) || streams[0] || null;
     if (activeStream) watchingHostKey = activeStream.hostKey;
 
+    const streamSwitcherHtml = streams.length > 0 ? `
+      <div style="display:flex;gap:4px;overflow-x:auto;margin-bottom:6px;padding-bottom:2px;">
+        ${streams.map((s) => `
+          <button class="gtag-btn lv-switch-btn ${s.hostKey === watchingHostKey ? "active" : ""}" data-host="${s.hostKey}" style="font-size:5.5px;padding:3px 6px;white-space:nowrap;border-color:${s.hostKey === watchingHostKey ? "#ff4444" : "#831843"};">
+            🔴 @${s.hostName}
+          </button>
+        `).join("")}
+      </div>` : "";
+
     container.innerHTML = `
       <div style="display:flex;gap:5px;margin-bottom:6px;align-items:center;flex-wrap:wrap;">
+        <button id="mg-mic-toggle" class="gtag-btn" style="font-size:6px;padding:5px 7px;border-color:${liveMicEnabled ? "#33ff33" : "#4b5563"};color:${liveMicEnabled ? "#33ff33" : "#9ca3af"};">
+          🎤 MIC: ${liveMicEnabled ? "ON" : "OFF"}
+        </button>
         ${isBroadcastingLive
           ? `<button id="mg-stop-live" class="gtag-btn modfeat-tab-btn" style="font-size:6.5px;padding:5px 8px;">⏹ END MY LIVE STREAM</button>`
           : `<input id="mg-live-title-in" type="text" maxlength="40" placeholder="LIVE STREAM TITLE..." style="flex:1;background:#090308;border:1px solid #ff4444;color:#fff;font-size:6px;padding:5px;" /><button id="mg-go-live" class="gtag-btn modfeat-tab-btn" style="font-size:6.5px;padding:5px 8px;">🔴 GO LIVE NOW</button>`}
       </div>
+      ${streamSwitcherHtml}
       ${activeStream ? `
-        <div style="display:grid;grid-template-columns:1.35fr 1fr;gap:8px;height:calc(100% - 34px);">
+        <div style="display:grid;grid-template-columns:1.35fr 1fr;gap:8px;height:calc(100% - ${streams.length > 0 ? "62px" : "34px"});">
           <div style="background:#000;border:1.5px solid #ff4444;padding:5px;display:flex;flex-direction:column;justify-content:space-between;">
-            <img id="mg-live-viewer-img" src="${activeStream.frameUrl || ""}" style="width:100%;max-height:155px;object-fit:contain;background:#050505;" />
+            <img id="mg-live-viewer-img" src="${activeStream.frameUrl || ""}" style="width:100%;max-height:145px;object-fit:contain;background:#050505;" />
             <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
               <span style="font-size:6px;color:#ff6666;">🔴 @${activeStream.hostName} — ${activeStream.title}</span>
               ${activeStream.hostKey !== meKey ? `<div style="display:flex;gap:3px;"><button class="gtag-btn vip-tab-btn lv-tip" data-amt="5" style="font-size:5px;padding:2px 4px;">🍌5</button><button class="gtag-btn vip-tab-btn lv-tip" data-amt="25" style="font-size:5px;padding:2px 4px;">🍌25</button></div>` : ""}
@@ -462,8 +574,13 @@
           </div>
         </div>` : `<div style="font-size:6.5px;color:#f9a8d4;padding:12px;text-align:center;">NO ONE IS LIVE RIGHT NOW — ENTER A TITLE ABOVE AND CLICK 🔴 GO LIVE NOW!</div>`}`;
 
+    container.querySelector("#mg-mic-toggle")?.addEventListener("click", toggleLiveMic);
     container.querySelector("#mg-go-live")?.addEventListener("click", () => startGoingLive(container.querySelector("#mg-live-title-in")?.value));
     container.querySelector("#mg-stop-live")?.addEventListener("click", stopGoingLive);
+    container.querySelectorAll(".lv-switch-btn").forEach((btn) => {
+      btn.onclick = () => { watchingHostKey = btn.dataset.host; window.renderMonkeGramApp(true); };
+    });
+
     if (activeStream) {
       renderLiveChatMessages(activeStream.hostKey);
       container.querySelectorAll(".lv-tip").forEach((b) => { b.onclick = () => donateBananasToCreator(activeStream.hostKey, activeStream.hostName, Number(b.dataset.amt)); });
