@@ -267,6 +267,7 @@ html, body {
 .monkecord-composer { background: #1a1d29; border: 1.5px solid #3b426e; border-radius: 8px; padding: 4px 6px; }
 .chat-flare-vip { border: 1.5px solid #ffaa00 !important; background: rgba(255, 170, 0, 0.14) !important; color: #ffdd44; }
 .chat-flare-mod { border: 2px solid #ff3333 !important; background: rgba(255, 42, 42, 0.18) !important; color: #ff6666; }
+
 /* === MONKE MOD PORTAL & RED-BORDERED CCTV MINIPLAYER === */
 .mp-lock-card { border: 2px solid #ff4444; border-radius: 14px; background: radial-gradient(circle at top, #260909 0%, #100303 100%); padding: 20px 16px; text-align: center; box-shadow: 0 0 24px rgba(255, 68, 68, 0.22); }
 .mp-lock-icon { font-size: 22px; margin-bottom: 8px; }
@@ -298,13 +299,12 @@ html, body {
 .mp-action-tile:hover { border-color: #ff4444; background: #2b0909; }
 .mp-action-tile strong { font-size: 6.5px; color: #fff; }
 .mp-action-tile small { font-size: 5.5px; color: #aa7777; }
-
 .mp-input, .mp-select { background: #0a0202; border: 1.5px solid #ff4444; border-radius: 6px; color: #ffbbbb; font-family: 'Press Start 2P', monospace; font-size: 6.5px; padding: 5px 6px; outline: none; }
 .mp-cctv-panel { border: 2px solid #551a1a; border-radius: 10px; background: #090202; padding: 8px; gap: 6px; }
 .cctv-topbar { display: flex; justify-content: space-between; align-items: center; font-size: 6px; color: #ff5555; }
 .cctv-rec-dot { animation: modFlarePulse 1s infinite alternate; }
 .cctv-viewport { position: relative; flex: 1; border: 2px solid #ff3333; border-radius: 8px; background: radial-gradient(circle, #180808 0%, #050202 100%); display: flex; align-items: center; justify-content: center; overflow: hidden; min-height: 150px; }
-#cctv-live-img, #cctv-mini-img { width: 100%; height: 100%; object-fit: contain; filter: contrast(125%) saturate(90%); }
+#cctv-mini-video, .cctv-grid-cell video { width: 100%; height: 100%; object-fit: cover; display: block; filter: contrast(125%) saturate(90%); }
 .cctv-placeholder { font-size: 6.5px; color: #cc6666; text-align: center; padding: 12px; line-height: 1.6; }
 .cctv-hud-stamp { position: absolute; bottom: 5px; left: 7px; background: rgba(0, 0, 0, 0.82); color: #ff5555; font-size: 5.5px; padding: 3px 5px; border-radius: 4px; z-index: 4; }
 
@@ -375,7 +375,6 @@ input[type="range"] { accent-color: #33ff33; cursor: pointer; }
 .gtag-mod-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; max-height: 190px; overflow-y: auto; padding-right: 4px; }
 .gtag-about-line { font-size: 8px; line-height: 1.8; margin-bottom: 8px; color: #ccc; }
 .gtag-about-highlight { color: #ffaa00; }
-
 .banana-shop-header { display: flex; justify-content: space-between; align-items: center; border: 2px solid #ffe135; border-radius: 10px; background: #1d1a08; padding: 10px; margin-bottom: 10px; font-size: 9px; color: #ffe135; }
 .banana-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; max-height: 230px; overflow-y: auto; padding-right: 4px; }
 .banana-card { border: 2px solid #3a3512; border-radius: 10px; background: #111007; padding: 10px; display: flex; flex-direction: column; justify-content: space-between; gap: 6px; }
@@ -404,6 +403,7 @@ input[type="range"] { accent-color: #33ff33; cursor: pointer; }
 .chat-emoji-cat-btn.active, .chat-emoji-cat-btn:hover { background: #33ff33; color: #0b110b; border-color: #33ff33; }
 .chat-emoji-pick-btn.locked { opacity: 0.45; border-color: #ffe135; color: #ffe135; }
 .banana-emoji-preview { width: 34px; height: 34px; object-fit: contain; margin-bottom: 4px; }
+
 /* === GORILLA RADIO (VINTAGE WOOD & BRASS AM/FM TUNER) === */
 .icon-radio { border-color: #ff9f1c; background: linear-gradient(145deg, #362109, #170e04); }
 .gr-wood-chassis { background: linear-gradient(180deg, #3b2313 0%, #241409 100%); border: 3px solid #9c6b30; border-radius: 14px; padding: 11px; box-shadow: inset 0 0 18px rgba(0, 0, 0, 0.85); display: flex; flex-direction: column; gap: 9px; color: #f5d6a1; }
@@ -442,94 +442,17 @@ input[type="range"] { accent-color: #33ff33; cursor: pointer; }
 .gr-preset-strip { display: flex; flex-wrap: wrap; gap: 4px; max-height: 46px; overflow-y: auto; }
 .gr-preset-chip { background: #1a0e06; border: 1px solid #8c5d27; color: #f5c97b; border-radius: 4px; font-family: 'Press Start 2P', monospace; font-size: 5.5px; padding: 3px 5px; cursor: pointer; }
 .gr-preset-chip:hover { background: #ffae34; color: #1a0d04; }
+
 /* === COD FLASHBANG OVERLAY === */
-#gtag-flashbang-layer {
-  position: fixed;
-  inset: 0;
-  background: #ffffff;
-  z-index: 10050;
-  pointer-events: none;
-  opacity: 0;
-}
-#gtag-flashbang-layer.flash-fading {
-  transition: opacity 2.8s cubic-bezier(0.22, 1, 0.36, 1);
-}
-#gtag-flashbang-afterimage {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  mix-blend-mode: multiply;
-  filter: grayscale(100%) contrast(180%);
-  transition: opacity 2.6s ease-out;
-}
+#gtag-flashbang-layer { position: fixed; inset: 0; background: #ffffff; z-index: 10050; pointer-events: none; opacity: 0; }
+#gtag-flashbang-layer.flash-fading { transition: opacity 2.8s cubic-bezier(0.22, 1, 0.36, 1); }
+#gtag-flashbang-afterimage { width: 100%; height: 100%; object-fit: cover; mix-blend-mode: multiply; filter: grayscale(100%) contrast(180%); transition: opacity 2.6s ease-out; }
 
 /* === MULTI-CCTV GRID & NO-CROP MENU FIT === */
-.mp-cctv-panel {
-  height: 100%;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
-}
-.cctv-viewport {
-  flex: 1;
-  min-height: 145px;
-  max-height: 185px;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.cctv-multi-grid {
-  width: 100%;
-  height: 100%;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 5px;
-  padding: 4px;
-  box-sizing: border-box;
-  overflow-y: auto;
-}
-.cctv-multi-grid.single-cam {
-  grid-template-columns: 1fr;
-}
-.cctv-grid-cell {
-  position: relative;
-  width: 100%;
-  height: 100%;
-  min-height: 82px;
-  aspect-ratio: 16 / 9;
-  background: #040101;
-  border: 1.5px solid #ff3333;
-  border-radius: 6px;
-  overflow: hidden;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.cctv-grid-cell img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  display: block;
-}
-.cctv-cell-top {
-  position: absolute;
-  top: 4px;
-  left: 5px;
-  right: 5px;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  font-size: 5px;
-  color: #ff8888;
-  background: rgba(0, 0, 0, 0.78);
-  padding: 2px 4px;
-  border-radius: 4px;
-  z-index: 4;
-}
-.cctv-menu-pill {
-  background: #ff4444;
-  color: #120202;
-  padding: 1px 4px;
-  border-radius: 3px;
-}
+.mp-cctv-panel { height: 100%; min-height: 0; display: flex; flex-direction: column; }
+.cctv-viewport { flex: 1; min-height: 145px; max-height: 185px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.cctv-multi-grid { width: 100%; height: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 5px; padding: 4px; box-sizing: border-box; overflow-y: auto; }
+.cctv-multi-grid.single-cam { grid-template-columns: 1fr; }
+.cctv-grid-cell { position: relative; width: 100%; height: 100%; min-height: 82px; aspect-ratio: 16 / 9; background: #040101; border: 1.5px solid #ff3333; border-radius: 6px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
+.cctv-cell-top { position: absolute; top: 4px; left: 5px; right: 5px; display: flex; justify-content: space-between; align-items: center; font-size: 5px; color: #ff8888; background: rgba(0, 0, 0, 0.78); padding: 2px 4px; border-radius: 4px; z-index: 4; }
+.cctv-menu-pill { background: #ff4444; color: #120202; padding: 1px 4px; border-radius: 3px; }
