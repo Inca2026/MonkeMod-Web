@@ -17,7 +17,9 @@
   let modFeaturesUnlocked = localStorage.getItem(MOD_CACHE_KEY) === "1", selectedModTarget = "ALL";
   let cctvStreamActive = false, cctvPublicBroadcast = false;
   const cctvActiveTargets = new Set();
-  const cctvLatestFrames = new Map();
+  const cctvActiveStreams = new Map();
+  let cctvPeer = null, cctvPeerId = "", cctvLocalStream = null, cctvFallbackTimer = null;
+  const cctvOutgoingCalls = new Map(), cctvIncomingCalls = new Map();
 
   window.currentGorillaActiveMenu = "IN-GAME";
   window.currentPhotonTelemetry = { code: "NONE", zone: "STUMP" };
@@ -38,7 +40,8 @@
     btn.textContent = on ? "ON" : "OFF";
     btn.classList.toggle("active", on);
   };
-    (function installPhotonTelemetryLogger() {
+
+  (function installPhotonTelemetryLogger() {
     let lastHeartbeatAt = 0;
     let lastDebugNote = "";
 
@@ -74,7 +77,6 @@
         sendPresenceHeartbeat();
       }
     }
-
     function scanUnityLogLine(rawStr) {
       if (!rawStr || typeof rawStr !== "string") return;
       const up = rawStr.toUpperCase();
@@ -164,7 +166,6 @@
       window.WebSocket.prototype = OrigWS.prototype;
     }
   })();
-
   const onlinePlayers = new Map(), roomSeenEventIds = new Map(), customEmojiMap = new Map();
   let emojiCatalog = [], activeEmojiCategory = "All";
   window.isMatrixConnected = false;
@@ -193,6 +194,7 @@
     } catch (_) {}
     return tokenConfig;
   };
+
   function canUseCustomEmoji(name) {
     const entry = emojiCatalog.find((e) => e.name === name);
     if (!entry) return false;
@@ -312,6 +314,7 @@
     input.value = `${input.value}${input.value && !input.value.endsWith(" ") ? " " : ""}${clean} `;
     document.getElementById("chat-mention-popup")?.classList.add("gtag-hidden"); input.focus();
   };
+
   function updateMentionAutocomplete() {
     const input = document.getElementById("chat-input"), popup = document.getElementById("chat-mention-popup");
     if (!input || !popup) return;
@@ -345,7 +348,6 @@
   };
 
   window.getGorillaSessionAuth = () => ({ server: activeServer, token: activeToken, userId: activeUserId, isNormalAccount, accountUsername: window.getAccountUsername(), displayName: window.getMyGorillaName() });
-
   async function hashAccountPassword(username, password) {
     const raw = `stump_os_v25_${username.toLowerCase().trim()}:${password}`;
     if (window.crypto?.subtle) {
@@ -368,6 +370,7 @@
     if (activeToken) inactivityTimer = setTimeout(() => window.logoutMatrixSession("DISCONNECTED AFTER 10 MIN INACTIVITY."), 10 * 60 * 1000);
   }
   ["pointerdown", "keydown", "mousemove"].forEach((evt) => window.addEventListener(evt, resetInactivityTimer, { passive: true }));
+
   function setLoginError(msg, isSuccess = false) {
     const el = document.getElementById("matrix-login-error");
     if (el) { el.textContent = msg || ""; el.style.color = !msg ? "#33ff33" : isSuccess ? "#33ff33" : "#ff4444"; }
@@ -494,6 +497,7 @@
     line.append(header, msgSpan); box.appendChild(line); box.scrollTop = box.scrollHeight;
     if (!isHistory && window.gtagMods?.chatnotify && typeof playTerminalSfx === "function") playTerminalSfx("click");
   }
+
   function appendSharedHudCard(sender, hudTitle, encodedPayload, isVip = false, nameColor = "", tsMs = Date.now(), isMod = false) {
     const box = document.getElementById("chat-messages");
     if (!box) return;
@@ -516,12 +520,11 @@
     if (!window.isRoomStatusEnabled()) return { menu, room: "HIDDEN", zone: "HIDDEN" };
     return { menu, room: window.currentPhotonTelemetry?.code || "NONE", zone: window.currentPhotonTelemetry?.zone || "STUMP" };
   }
-
   function refreshLeaderboardAndTargets() {
     const now = Date.now(), me = window.getMyGorillaName(), myTel = getMyTelemetryPayload();
     onlinePlayers.set(me.toLowerCase(), {
       name: me, isVip: Boolean(activeToken && !isNormalAccount), isMod: Boolean(modFeaturesUnlocked),
-      menu: myTel.menu, room: myTel.room, zone: myTel.zone, lastSeen: now
+      menu: myTel.menu, room: myTel.room, zone: myTel.zone, peerId: cctvPeerId || "", lastSeen: now
     });
     for (const [key, info] of onlinePlayers.entries()) { if (now - info.lastSeen > 65000 && key !== me.toLowerCase()) onlinePlayers.delete(key); }
     const lbList = document.getElementById("lb-list"), lbCount = document.getElementById("lb-count");
@@ -551,58 +554,131 @@
   function sendPresenceHeartbeat() {
     if (!activeToken || !relayRoomId) return;
     const t = getMyTelemetryPayload();
-    sendRoomText(relayRoomId, `[PRESENCE|${window.getMyGorillaName()}|${!isNormalAccount ? "1" : "0"}|${modFeaturesUnlocked ? "1" : "0"}|${t.menu}|${t.room}|${t.zone}]`).catch(() => {});
+    sendRoomText(relayRoomId, `[PRESENCE|${window.getMyGorillaName()}|${!isNormalAccount ? "1" : "0"}|${modFeaturesUnlocked ? "1" : "0"}|${t.menu}|${t.room}|${t.zone}|${cctvPeerId || ""}]`).catch(() => {});
     refreshLeaderboardAndTargets();
   }
-  async function runFastCctvCaptureLoop(requesterName) {
-    cctvStreamActive = false; await new Promise((r) => setTimeout(r, 40)); cctvStreamActive = true;
-    const canvas = document.getElementById("unity-canvas"), offscreen = document.createElement("canvas");
-    offscreen.width = 240; offscreen.height = 135;
-    const ctx = offscreen.getContext("2d"), startedAt = Date.now();
-    while (cctvStreamActive && activeToken && relayRoomId && Date.now() - startedAt < 90000) {
-      const t0 = performance.now();
+
+  function ensureCctvPeer() {
+    return new Promise((resolve) => {
+      if (cctvPeer && !cctvPeer.destroyed && cctvPeerId) { resolve(cctvPeer); return; }
+      if (typeof window.Peer !== "function") { resolve(null); return; }
       try {
-        ctx.fillStyle = "#081208"; ctx.fillRect(0, 0, offscreen.width, offscreen.height);
-        if (!window.gorillaOsOnlyMode && canvas && canvas.width > 0) ctx.drawImage(canvas, 0, 0, offscreen.width, offscreen.height);
-        else {
-          ctx.fillStyle = "#33ff33"; ctx.font = "10px monospace";
-          ctx.fillText(`PLAYER: ${window.getMyGorillaName()}`, 8, 22);
-          ctx.fillText(`MENU: ${window.currentGorillaActiveMenu || "IN-GAME"}`, 8, 38);
-          ctx.fillText(`ROOM: ${window.currentPhotonTelemetry?.code || "NONE"} (${window.currentPhotonTelemetry?.zone || "STUMP"})`, 8, 54);
-          ctx.fillText(`BANANAS: ${localStorage.getItem("gtag_bananas") || 0} BN`, 8, 70);
-        }
-        const t = getMyTelemetryPayload();
-        const dest = cctvPublicBroadcast ? "PUBLIC" : requesterName;
-        await sendRoomText(relayRoomId, `[CCTV_FRAME|${window.getMyGorillaName()}|${dest}|${t.menu}|${t.room}|${t.zone}|${offscreen.toDataURL("image/jpeg", 0.34)}]`);
-      } catch (_) {}
-      await new Promise((r) => setTimeout(r, Math.max(130, 190 - (performance.now() - t0))));
-    }
-    cctvStreamActive = false;
+        const peer = new window.Peer({ debug: 0 });
+        cctvPeer = peer;
+        peer.on("open", (id) => { cctvPeerId = id; sendPresenceHeartbeat(); resolve(peer); });
+        peer.on("call", (call) => {
+          const callerKey = String(call.metadata?.player || call.peer || "CAM").toLowerCase();
+          call.answer();
+          cctvIncomingCalls.set(callerKey, call);
+          call.on("stream", (remoteStream) => {
+            const pInfo = onlinePlayers.get(callerKey);
+            cctvActiveStreams.set(callerKey, {
+              player: call.metadata?.player || pInfo?.name || callerKey.toUpperCase(),
+              stream: remoteStream,
+              menu: pInfo?.menu || "LIVE",
+              room: pInfo?.room || "NONE",
+              zone: pInfo?.zone || "STUMP"
+            });
+            window.renderCctvGrid();
+          });
+          const cleanup = () => { cctvIncomingCalls.delete(callerKey); cctvActiveStreams.delete(callerKey); window.renderCctvGrid(); };
+          call.on("close", cleanup);
+          call.on("error", cleanup);
+        });
+        peer.on("error", () => resolve(null));
+      } catch (_) { resolve(null); }
+    });
   }
 
+  function buildCctvCaptureStream() {
+    const unityCanvas = document.getElementById("unity-canvas");
+    if (!window.gorillaOsOnlyMode && unityCanvas && unityCanvas.width > 0 && typeof unityCanvas.captureStream === "function") {
+      return unityCanvas.captureStream(30);
+    }
+    const fb = document.createElement("canvas");
+    fb.width = 480; fb.height = 270;
+    const ctx = fb.getContext("2d");
+    clearInterval(cctvFallbackTimer);
+    cctvFallbackTimer = setInterval(() => {
+      ctx.fillStyle = "#081208"; ctx.fillRect(0, 0, fb.width, fb.height);
+      ctx.fillStyle = "#33ff33"; ctx.font = "16px monospace";
+      ctx.fillText(`PLAYER: ${window.getMyGorillaName()}`, 16, 42);
+      ctx.fillText(`MENU: ${window.currentGorillaActiveMenu || "IN-GAME"}`, 16, 74);
+      ctx.fillText(`ROOM: ${window.currentPhotonTelemetry?.code || "NONE"}`, 16, 106);
+      ctx.fillText(`BANANAS: ${localStorage.getItem("gtag_bananas") || 0} BN`, 16, 138);
+    }, 33);
+    return fb.captureStream(30);
+  }
+
+  async function startPeerCctvBroadcast(viewerPeerId, requesterName) {
+    const peer = await ensureCctvPeer();
+    if (!peer || !viewerPeerId) return;
+    cctvStreamActive = true;
+    if (!cctvLocalStream) cctvLocalStream = buildCctvCaptureStream();
+    const call = peer.call(viewerPeerId, cctvLocalStream, { metadata: { player: window.getMyGorillaName() } });
+    if (call) {
+      cctvOutgoingCalls.set(String(requesterName || viewerPeerId).toLowerCase(), call);
+      call.on("close", () => stopPeerCctvBroadcast(requesterName));
+    }
+  }
+
+  function stopPeerCctvBroadcast(requesterName = "") {
+    if (requesterName) {
+      const k = requesterName.toLowerCase();
+      cctvOutgoingCalls.get(k)?.close();
+      cctvOutgoingCalls.delete(k);
+    } else {
+      cctvOutgoingCalls.forEach((c) => c.close());
+      cctvOutgoingCalls.clear();
+    }
+    if (cctvOutgoingCalls.size === 0) {
+      cctvStreamActive = false;
+      clearInterval(cctvFallbackTimer);
+      if (cctvLocalStream) { cctvLocalStream.getTracks().forEach((t) => t.stop()); cctvLocalStream = null; }
+    }
+  }
   window.renderCctvGrid = function () {
     const grid = document.getElementById("cctv-multi-grid"), phEl = document.getElementById("cctv-placeholder");
     const lbl = document.getElementById("cctv-feed-label");
-    const entries = Array.from(cctvLatestFrames.values());
-    if (lbl) lbl.textContent = entries.length ? `● REC // ${entries.length} CAM(S)` : "● REC // STANDBY";
+    const entries = Array.from(cctvActiveStreams.values());
+    if (lbl) lbl.textContent = entries.length ? `● REC // ${entries.length} CAM(S) 30FPS` : "● REC // PEERJS STANDBY";
     if (!grid) return;
-    if (!entries.length) { grid.classList.add("gtag-hidden"); grid.innerHTML = ""; phEl?.classList.remove("gtag-hidden"); return; }
+    if (!entries.length) {
+      grid.classList.add("gtag-hidden"); grid.innerHTML = ""; phEl?.classList.remove("gtag-hidden");
+      const mv = document.getElementById("cctv-mini-video"), mp = document.getElementById("cctv-mini-placeholder");
+      if (mv) { mv.srcObject = null; mv.classList.add("gtag-hidden"); }
+      mp?.classList.remove("gtag-hidden");
+      return;
+    }
     phEl?.classList.add("gtag-hidden"); grid.classList.remove("gtag-hidden");
     grid.classList.toggle("single-cam", entries.length === 1);
     grid.innerHTML = "";
     entries.forEach((cam) => {
+      const info = onlinePlayers.get(cam.player.toLowerCase()) || cam;
       const cell = document.createElement("div"); cell.className = "cctv-grid-cell";
-      const roomTxt = cam.room && cam.room !== "HIDDEN" ? `${cam.room} • ${cam.zone}` : "PRIVATE";
-      cell.innerHTML = `<img src="${cam.imgData}" alt="CAM-${cam.player}" /><div class="cctv-forced-crt"></div><div class="cctv-cell-top"><span>CAM-${cam.player.toUpperCase()}</span><span class="cctv-menu-pill">${cam.menu}</span></div><div class="cctv-hud-stamp">${roomTxt} // ${cam.time}</div>`;
+      const vid = document.createElement("video");
+      vid.autoplay = true; vid.muted = true; vid.playsInline = true;
+      vid.style.cssText = "width:100%; height:100%; object-fit:cover; display:block;";
+      vid.srcObject = cam.stream;
+      vid.play().catch(() => {});
+      const roomTxt = info.room && info.room !== "HIDDEN" ? `${info.room} • ${info.zone}` : "PRIVATE";
+      const overlay = document.createElement("div");
+      overlay.innerHTML = `<div class="cctv-forced-crt"></div><div class="cctv-cell-top"><span>CAM-${cam.player.toUpperCase()}</span><span class="cctv-menu-pill">${info.menu || "LIVE"}</span></div><div class="cctv-hud-stamp">${roomTxt} // 30FPS</div>`;
+      cell.append(vid, overlay);
       grid.appendChild(cell);
     });
     const latest = entries[entries.length - 1];
-    const miniImg = document.getElementById("cctv-mini-img"), miniPh = document.getElementById("cctv-mini-placeholder");
+    const latestInfo = onlinePlayers.get(latest.player.toLowerCase()) || latest;
+    const miniVid = document.getElementById("cctv-mini-video"), miniPh = document.getElementById("cctv-mini-placeholder");
     const miniTitle = document.getElementById("cctv-mini-title"), miniStamp = document.getElementById("cctv-mini-stamp");
-    if (miniImg && latest) { miniImg.src = latest.imgData; miniImg.classList.remove("gtag-hidden"); }
+    if (miniVid && latest) {
+      if (miniVid.srcObject !== latest.stream) miniVid.srcObject = latest.stream;
+      miniVid.classList.remove("gtag-hidden");
+      miniVid.play().catch(() => {});
+    }
     miniPh?.classList.add("gtag-hidden");
-    if (miniTitle && latest) miniTitle.textContent = `● CCTV // ${latest.player.toUpperCase()} (${latest.menu})`;
-    if (miniStamp && latest) miniStamp.textContent = `${latest.room} • ${latest.zone} // ${latest.time}`;
+    if (miniTitle && latest) miniTitle.textContent = `● CCTV // ${latest.player.toUpperCase()} (${latestInfo.menu || "LIVE"})`;
+    if (miniStamp && latest) miniStamp.textContent = `${latestInfo.room} • ${latestInfo.zone} // 30FPS`;
   };
 
   function applyTempBanState() {
@@ -622,19 +698,23 @@
   }
 
   function startTempBanWatchdog() { applyTempBanState(); if (!tempBanInterval) tempBanInterval = setInterval(applyTempBanState, 1000); }
+
   function handleRelayPacket(senderUserId, body, tsMs = Date.now()) {
     const isStalePacket = (tsMs && tsMs < PAGE_BOOT_TIME - 2000) || (Date.now() - tsMs > 12000);
     const me = window.getMyGorillaName().toLowerCase(), rawUser = window.getAccountUsername().toLowerCase();
     const isMeTarget = (t) => { const low = (t || "").toLowerCase(); return low === me || low === rawUser; };
 
     if (body.startsWith("[PRESENCE|") && body.endsWith("]")) {
-      const [name, vipFlag, modFlag, menu, room, zone] = body.slice(10, -1).split("|");
+      const [name, vipFlag, modFlag, menu, room, zone, peerId] = body.slice(10, -1).split("|");
       if (name) {
         onlinePlayers.set(name.toLowerCase(), {
           name, isVip: vipFlag === "1", isMod: modFlag === "1",
-          menu: menu || "IN-GAME", room: room || "NONE", zone: zone || "STUMP", lastSeen: tsMs || Date.now()
+          menu: menu || "IN-GAME", room: room || "NONE", zone: zone || "STUMP", peerId: peerId || "", lastSeen: tsMs || Date.now()
         });
         refreshLeaderboardAndTargets();
+        if (cctvPublicBroadcast && peerId && name.toLowerCase() !== me && !cctvOutgoingCalls.has(name.toLowerCase())) {
+          startPeerCctvBroadcast(peerId, name);
+        }
       }
       return;
     }
@@ -643,23 +723,15 @@
     if (body.startsWith("[SFX|") && body.endsWith("]")) { const s = body.slice(5, -1).trim(); if (s) window.playMonkeSound?.(s, true); return; }
     if (body.startsWith("[FRIEND_REQ|") && body.endsWith("]")) { const [f, t] = body.slice(12, -1).split("|"); if (f && isMeTarget(t)) window.receiveFriendRequest?.(f); return; }
     if (body.startsWith("[FRIEND_ACC|") && body.endsWith("]")) { const [f, t] = body.slice(12, -1).split("|"); if (f && isMeTarget(t)) window.receiveFriendAccept?.(f); return; }
-    if (body.startsWith("[CCTV_REQ|") && body.endsWith("]")) { const [req, t] = body.slice(10, -1).split("|"); if (t && isMeTarget(t)) runFastCctvCaptureLoop(req); return; }
-    if (body.startsWith("[CCTV_STOP|") && body.endsWith("]")) {
-      const t = body.slice(11, -1);
-      if (t === "PUBLIC") { cctvStreamActive = false; window.toggleCctvMiniplayer(false); }
-      else if (t && isMeTarget(t)) cctvStreamActive = false;
+    if (body.startsWith("[CCTV_PEER_REQ|") && body.endsWith("]")) {
+      const [reqName, targetName, viewerPeerId] = body.slice(15, -1).split("|");
+      if (targetName && isMeTarget(targetName) && viewerPeerId) startPeerCctvBroadcast(viewerPeerId, reqName);
       return;
     }
-    if (body.startsWith("[CCTV_FRAME|") && body.endsWith("]")) {
-      const parts = body.slice(12, -1).split("|");
-      let fromP, dest, menu = "IN-GAME", room = "NONE", zone = "STUMP", imgData = "";
-      if (parts.length >= 6 && parts[5].startsWith("data:image/")) { [fromP, dest, menu, room, zone, ...parts] = parts; imgData = parts.join("|"); }
-      else { [fromP, dest, ...parts] = parts; imgData = parts.join("|"); }
-      const isPub = dest === "PUBLIC", isPriv = isMeTarget(dest) && cctvActiveTargets.has((fromP || "").toLowerCase());
-      if ((isPub || isPriv) && imgData.startsWith("data:image/")) {
-        cctvLatestFrames.set(fromP.toLowerCase(), { player: fromP, imgData, menu, room, zone, time: new Date().toLocaleTimeString() });
-        window.renderCctvGrid();
-      }
+    if (body.startsWith("[CCTV_STOP|") && body.endsWith("]")) {
+      const t = body.slice(11, -1);
+      if (t === "PUBLIC") { stopPeerCctvBroadcast(); window.toggleCctvMiniplayer(false); }
+      else if (t && isMeTarget(t)) stopPeerCctvBroadcast();
       return;
     }
     if (body.startsWith("[MOD_ACT|") && body.endsWith("]")) {
@@ -698,6 +770,7 @@
     }
     if (body.startsWith("[BANANA_SET|")) window.handleBananaRelayPacket?.(body);
   }
+
   function processTimelineEvent(roomId, ev, isHistory = false) {
     if (!ev || ev.type !== "m.room.message" || !ev.content?.body) return;
     const seen = getRoomSeenSet(roomId);
@@ -725,7 +798,7 @@
       const prev = onlinePlayers.get(displaySender.toLowerCase());
       onlinePlayers.set(displaySender.toLowerCase(), {
         name: displaySender, isVip: isVip || Boolean(prev?.isVip), isMod: isMod || Boolean(prev?.isMod),
-        menu: prev?.menu || "IN-GAME", room: prev?.room || "NONE", zone: prev?.zone || "STUMP", lastSeen: Date.now()
+        menu: prev?.menu || "IN-GAME", room: prev?.room || "NONE", zone: prev?.zone || "STUMP", peerId: prev?.peerId || "", lastSeen: Date.now()
       });
       refreshLeaderboardAndTargets();
     }
@@ -735,6 +808,7 @@
     if (hudShareMatch) { appendSharedHudCard(displaySender, hudShareMatch[1], hudShareMatch[2], isVip, nameColor, tsMs, isMod); return; }
     appendChatLine(displaySender, displayText, isVip, nameColor, tsMs, "", isHistory, isMod);
   }
+
   async function startMatrixSyncLoop() {
     if (isSyncRunning || !activeToken) return;
     isSyncRunning = true;
@@ -750,12 +824,12 @@
     }
     isSyncRunning = false;
   }
-
   async function enterConnectedSession() {
     window.isMatrixConnected = true;
     document.getElementById("matrix-login-box")?.classList.add("gtag-hidden");
     document.getElementById("matrix-chat-box")?.classList.remove("gtag-hidden");
     resetInactivityTimer();
+    await ensureCctvPeer();
     relayRoomId = await resolveAndJoinRoom(RELAY_ROOM_ALIAS);
     dataRoomId = await resolveAndJoinRoom(DATA_ROOM_ALIAS);
     joinedRooms = [];
@@ -806,6 +880,7 @@
     const outbound = modFeaturesUnlocked ? `[MOD|${window.getMyGorillaName()}|${nameCol}] ${formattedMsg}` : isNormalAccount ? `[STUMP|${window.getMyGorillaName()}|${nameCol}] ${formattedMsg}` : formattedMsg;
     await sendRoomText(currentRoomId, outbound);
   };
+
   window.registerNormalAccount = async function () {
     await window.loadGorillaTokens();
     const relayToken = tokenConfig.guestRelayToken, relayUser = tokenConfig.guestRelayUser || "@meebo:matrix.org";
@@ -829,7 +904,6 @@
       setLoginError(""); await enterConnectedSession(); await window.GorillaStorage?.pushToCloud?.();
     } catch (_) { setLoginError("NETWORK ERROR."); }
   };
-
   window.loginNormalAccount = async function (autoUser = "", autoHash = "") {
     await window.loadGorillaTokens();
     const relayToken = tokenConfig.guestRelayToken, relayUser = tokenConfig.guestRelayUser || "@meebo:matrix.org";
@@ -870,6 +944,7 @@
 
   window.logoutMatrixSession = async function (reason = "") {
     isSyncRunning = false; syncAbortCtrl?.abort(); clearInterval(heartbeatTimer); clearTimeout(inactivityTimer);
+    window.stopCctvStream?.(); stopPeerCctvBroadcast();
     const tok = activeToken, srv = activeServer, wasVip = Boolean(tok && !isNormalAccount);
     activeToken = ""; activeUserId = ""; isNormalAccount = false; accountUsername = ""; syncSinceToken = ""; roomSeenEventIds.clear(); window.isMatrixConnected = false;
     ["gtag_mx_token", "gtag_mx_user", "gtag_mx_device_id", "gtag_normal_user", "gtag_normal_hash"].forEach((k) => localStorage.removeItem(k));
@@ -886,6 +961,7 @@
     const outbound = modFeaturesUnlocked ? `[MOD|${window.getMyGorillaName()}|${window.getPremiumNameColor?.() || ""}] ${packet}` : isNormalAccount ? `[STUMP|${window.getMyGorillaName()}|${window.getPremiumNameColor?.() || ""}] ${packet}` : packet;
     return await sendRoomText(targetRoom, outbound);
   };
+
   function applyCachedModPortalState() {
     modFeaturesUnlocked = localStorage.getItem(MOD_CACHE_KEY) === "1";
     document.getElementById("modfeatures-locked-view")?.classList.toggle("gtag-hidden", modFeaturesUnlocked);
@@ -916,7 +992,6 @@
     applyCachedModPortalState();
     sendPresenceHeartbeat();
   };
-
   window.renderModFeaturesTargetList = function () {
     const list = document.getElementById("modfeatures-target-list"), label = document.getElementById("modfeatures-selected-label");
     if (!list) return;
@@ -940,11 +1015,18 @@
     if (btn) { btn.textContent = show ? "MINIPLAYER: ON" : "MINIPLAYER: OFF"; btn.classList.toggle("active", show); }
   };
 
-  window.toggleCctvPublicBroadcast = function () {
+  window.toggleCctvPublicBroadcast = async function () {
     cctvPublicBroadcast = !cctvPublicBroadcast;
     const btn1 = document.getElementById("mp-cctv-pub-btn"), btn2 = document.getElementById("cctv-mini-pub-btn");
     if (btn1) { btn1.textContent = `PUBLIC: ${cctvPublicBroadcast ? "ON" : "OFF"}`; btn1.classList.toggle("active", cctvPublicBroadcast); }
     if (btn2) { btn2.textContent = cctvPublicBroadcast ? "PUB: ON" : "PUB: OFF"; btn2.classList.toggle("active", cctvPublicBroadcast); }
+    if (cctvPublicBroadcast) {
+      await ensureCctvPeer();
+      onlinePlayers.forEach((info, key) => { if (info.peerId && key !== window.getMyGorillaName().toLowerCase()) startPeerCctvBroadcast(info.peerId, info.name); });
+    } else {
+      stopPeerCctvBroadcast();
+      if (relayRoomId) await sendRoomText(relayRoomId, "[CCTV_STOP|PUBLIC]").catch(() => {});
+    }
   };
 
   window.requestCctvStream = async function () {
@@ -952,11 +1034,13 @@
       window.triggerModToast?.("CCTV ERROR", "SELECT A SPECIFIC PLAYER FIRST.");
       return;
     }
+    const peer = await ensureCctvPeer();
+    if (!peer || !cctvPeerId) { window.triggerModToast?.("PEERJS ERROR", "WEBRTC NOT READY YET."); return; }
     cctvActiveTargets.add(selectedModTarget.toLowerCase());
     window.renderModFeaturesTargetList();
     const ph = document.getElementById("cctv-placeholder");
-    if (ph && !cctvLatestFrames.size) { ph.textContent = `CONNECTING TO ${selectedModTarget.toUpperCase()}...`; ph.classList.remove("gtag-hidden"); }
-    await sendRoomText(relayRoomId, `[CCTV_REQ|${window.getMyGorillaName()}|${selectedModTarget}]`);
+    if (ph && !cctvActiveStreams.size) { ph.textContent = `DIALING ${selectedModTarget.toUpperCase()} VIA PEERJS...`; ph.classList.remove("gtag-hidden"); }
+    await sendRoomText(relayRoomId, `[CCTV_PEER_REQ|${window.getMyGorillaName()}|${selectedModTarget}|${cctvPeerId}]`);
   };
 
   window.stopCctvStream = async function () {
@@ -964,13 +1048,15 @@
       if (cctvPublicBroadcast) await sendRoomText(relayRoomId, "[CCTV_STOP|PUBLIC]").catch(() => {});
       for (const t of cctvActiveTargets) await sendRoomText(relayRoomId, `[CCTV_STOP|${t}]`).catch(() => {});
     }
+    cctvIncomingCalls.forEach((c) => c.close());
+    cctvIncomingCalls.clear();
+    cctvActiveStreams.clear();
     cctvActiveTargets.clear();
-    cctvLatestFrames.clear();
-    cctvStreamActive = false;
+    cctvPublicBroadcast = false;
+    stopPeerCctvBroadcast();
     window.renderCctvGrid();
     window.renderModFeaturesTargetList();
     window.toggleCctvMiniplayer(false);
-    ["cctv-live-img", "cctv-mini-img"].forEach((id) => document.getElementById(id)?.classList.add("gtag-hidden"));
   };
   window.sendModTargetAction = async (act) => { if (modFeaturesUnlocked && relayRoomId) { await sendRoomText(relayRoomId, `[MOD_ACT|${act}|${selectedModTarget}|${window.getMyGorillaName()}]`); window.triggerModToast?.("ACTION SENT", `${act.toUpperCase()} -> ${selectedModTarget.toUpperCase()}`); } };
   window.triggerTempBan = async function () {
