@@ -1,7 +1,7 @@
 (function initGorillaKeybindsAndHudStudio() {
   "use strict";
 
-  const DEFAULT_KEYBINDS = { toggle: "Tab", chat: "t", sounds: "b", flashbang: "f" };
+  const DEFAULT_KEYBINDS = { toggle: "Tab", chat: "t", sounds: "b", flashbang: "f", screenshot: "p", record: "r" };
   let keybinds = { ...DEFAULT_KEYBINDS };
   let listeningForBind = null;
   let isEditingHud = false;
@@ -250,7 +250,6 @@
     });
     card.appendChild(body);
   }
-
   function renderStudioVariables() {
     const listEl = document.getElementById("hudstudio-var-list");
     if (!listEl) return;
@@ -265,6 +264,7 @@
       chip.appendChild(del); listEl.appendChild(chip);
     });
   }
+
   function renderStudioCanvas() {
     const canvasEl = document.getElementById("hudstudio-drop-canvas");
     if (!canvasEl) return;
@@ -325,6 +325,7 @@
     panel.querySelector("#hs-prop-max")?.addEventListener("change", (e) => { blk.max = Number(e.target.value); saveStudioProject(); });
     panel.querySelector("#hs-prop-step")?.addEventListener("change", (e) => { blk.step = Number(e.target.value) || 1; saveStudioProject(); });
   }
+
   window.renderHudStudioWorkspace = function () {
     studioProject = loadStudioProject();
     if (!studioProject.blocks.some((b) => b.id === selectedBlockId)) selectedBlockId = studioProject.blocks[0]?.id || null;
@@ -371,7 +372,6 @@
     a.href = url; a.download = `${slug}.hud.json`; document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
     window.playTerminalSfx?.("open"); window.triggerModToast?.("HUD DOWNLOADED", `SAVED ${slug}.hud.json!`);
   };
-
   window.shareHudStudioMenuToChat = async function () {
     const compact = { title: studioProject.title, accent: studioProject.accent, variables: studioProject.variables, blocks: studioProject.blocks };
     const encoded = btoa(unescape(encodeURIComponent(JSON.stringify(compact))));
@@ -456,21 +456,20 @@
     document.getElementById("hudstudio-menu-name")?.addEventListener("input", (e) => { studioProject.title = (e.target.value || "MY CUSTOM HUD").slice(0, 22); saveStudioProject(); });
     document.getElementById("hudstudio-accent-color")?.addEventListener("input", (e) => { studioProject.accent = e.target.value || "#4cc9f0"; saveStudioProject(); });
   }
-
   setInterval(() => { if (studioProject.liveEnabled && studioProject.blocks.some((b) => b.type === "stat_clock" || b.type === "stat_bn")) renderLiveCustomHud(); }, 1000);
 
   function updateKeybindUI() {
-    ["toggle", "chat", "sounds", "flashbang"].forEach((action) => {
+    ["toggle", "chat", "sounds", "flashbang", "screenshot", "record"].forEach((action) => {
       const btn = document.getElementById(`bind-btn-${action}`);
       if (btn) { btn.textContent = listeningForBind === action ? "PRESS ANY KEY..." : `[${(keybinds[action] || "").toUpperCase()}]`; btn.classList.toggle("active", listeningForBind === action); }
     });
     const hintEl = document.getElementById("gtag-hud-hint");
-    if (hintEl) hintEl.textContent = `[${keybinds.toggle.toUpperCase()}] HOME | [${keybinds.chat.toUpperCase()}] MONKECORD | [${(keybinds.flashbang || "f").toUpperCase()}] FLASH`;
+    if (hintEl) hintEl.textContent = `[${keybinds.toggle.toUpperCase()}] HOME | [${keybinds.chat.toUpperCase()}] CHAT | [${(keybinds.screenshot || "p").toUpperCase()}] SNAP | [${(keybinds.record || "r").toUpperCase()}] REC`;
     if (typeof syncModUI === "function") syncModUI();
   }
 
   window.startRebind = function (action) { listeningForBind = action; window.playTerminalSfx?.("click"); updateKeybindUI(); };
-  window.resetKeybinds = function () { keybinds = { ...DEFAULT_KEYBINDS }; listeningForBind = null; localStorage.removeItem("gtag_keybinds"); updateKeybindUI(); window.triggerModToast?.("KEYBINDS RESET", "RESTORED [TAB], [T], [B], AND [F]."); };
+  window.resetKeybinds = function () { keybinds = { ...DEFAULT_KEYBINDS }; listeningForBind = null; localStorage.removeItem("gtag_keybinds"); updateKeybindUI(); window.triggerModToast?.("KEYBINDS RESET", "RESTORED [TAB], [T], [B], [F], [P], AND [R]."); };
   const DRAGGABLE_IDS = ["gtag-keystrokes", "gtag-leaderboard", "gtag-hud-hint", "gtag-stats-hud"];
   function initDraggableModules() {
     try {
@@ -512,7 +511,6 @@
     DRAGGABLE_IDS.forEach((id) => { const el = document.getElementById(id); if (el) { el.style.left = ""; el.style.top = ""; el.style.right = ""; el.style.bottom = ""; } });
     window.triggerModToast?.("HUD RESET", "ALL HUD MODULES RETURNED TO DEFAULT CORNERS.");
   };
-
   function isTerminalOpen() { const overlay = document.getElementById("gtag-overlay"); return Boolean(overlay && !overlay.classList.contains("gtag-hidden")); }
   window.switchTab = function (tabName) { updateKeybindUI(); window.openGorillaApp?.(tabName || "home"); };
 
@@ -534,6 +532,7 @@
       document.activeElement?.blur(); unityCanvas?.focus(); if (unityCanvas?.requestPointerLock) unityCanvas.requestPointerLock();
     }
   };
+
   let uiPrefs = { shiftLock: false, hudScale: 100, crtMode: "animated" };
   try { const savedPrefs = JSON.parse(localStorage.getItem("gtag_ui_prefs") || "null"); if (savedPrefs) uiPrefs = { ...uiPrefs, ...savedPrefs }; } catch (_) {}
   window.getCrtOverlayMode = () => uiPrefs.crtMode || "animated";
@@ -587,6 +586,8 @@
       if (e.key.toLowerCase() === keybinds.chat.toLowerCase()) { e.preventDefault(); e.stopImmediatePropagation(); window.toggleOverlay(true, "chat"); }
       else if (e.key.toLowerCase() === keybinds.sounds.toLowerCase()) { e.preventDefault(); e.stopImmediatePropagation(); window.toggleOverlay(true, "sounds"); }
       else if (e.key.toLowerCase() === (keybinds.flashbang || "f").toLowerCase()) { e.preventDefault(); e.stopImmediatePropagation(); window.triggerCodFlashbang?.(1.0); }
+      else if (e.key.toLowerCase() === (keybinds.screenshot || "p").toLowerCase() && !e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); window.takeCleanScreenshot?.(); }
+      else if (e.key.toLowerCase() === (keybinds.record || "r").toLowerCase() && !e.repeat) { e.preventDefault(); e.stopImmediatePropagation(); window.toggleCleanScreenRecord?.(); }
     }
   }, true);
 
