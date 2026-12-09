@@ -18,9 +18,7 @@
         const req = indexedDB.open(DB_NAME, 1);
         req.onupgradeneeded = () => {
           const db = req.result;
-          if (!db.objectStoreNames.contains(STORE_NAME)) {
-            db.createObjectStore(STORE_NAME, { keyPath: "id" });
-          }
+          if (!db.objectStoreNames.contains(STORE_NAME)) db.createObjectStore(STORE_NAME, { keyPath: "id" });
         };
         req.onsuccess = () => { dbInstance = req.result; resolve(dbInstance); };
         req.onerror = () => resolve(null);
@@ -56,7 +54,6 @@
       } catch (_) { resolve([]); }
     });
   };
-
   window.getGalleryItemById = async function (id) {
     const db = await openGalleryDB();
     if (!db || !id) return null;
@@ -68,6 +65,7 @@
       } catch (_) { resolve(null); }
     });
   };
+
   async function deleteGalleryItem(id) {
     const db = await openGalleryDB();
     if (!db) return;
@@ -86,8 +84,7 @@
     const w = unityCanvas && unityCanvas.width > 0 ? Math.min(1280, unityCanvas.width) : 960;
     const h = unityCanvas && unityCanvas.height > 0 ? Math.min(720, unityCanvas.height) : 540;
     const c = document.createElement("canvas");
-    c.width = w;
-    c.height = h;
+    c.width = w; c.height = h;
     const ctx = c.getContext("2d", { alpha: false });
     ctx.fillStyle = "#081208";
     ctx.fillRect(0, 0, w, h);
@@ -96,8 +93,7 @@
     } else {
       const player = window.getMyGorillaName?.() || "MONKE";
       const room = window.currentPhotonTelemetry?.code || "NONE";
-      ctx.fillStyle = "#33ff33";
-      ctx.font = "bold 28px monospace";
+      ctx.fillStyle = "#33ff33"; ctx.font = "bold 28px monospace";
       ctx.fillText(`GORILLA OS // ${player}`, 40, 80);
       ctx.font = "20px monospace";
       ctx.fillText(`ROOM: ${room} | ${new Date().toLocaleTimeString()}`, 40, 125);
@@ -107,29 +103,18 @@
 
   window.takeCleanScreenshot = async function () {
     const flash = document.getElementById("gtag-shutter-flash");
-    if (flash) {
-      flash.classList.remove("gtag-hidden");
-      setTimeout(() => flash.classList.add("gtag-hidden"), 90);
-    }
+    if (flash) { flash.classList.remove("gtag-hidden"); setTimeout(() => flash.classList.add("gtag-hidden"), 90); }
     window.playTerminalSfx?.("click");
-    const snapCanvas = createCleanFrameCanvas();
-    const blob = await new Promise((resolve) => snapCanvas.toBlob(resolve, "image/webp", 0.92));
+    const blob = await new Promise((resolve) => createCleanFrameCanvas().toBlob(resolve, "image/webp", 0.92));
     if (!blob) return;
-
     const id = `img_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
     await saveCaptureItem({
-      id,
-      type: "image",
+      id, type: "image",
       title: `SNAP_${new Date().toLocaleTimeString([], { hour12: false }).replace(/:/g, "")}`,
-      blob,
-      mime: "image/webp",
-      createdAt: Date.now(),
-      room: window.currentPhotonTelemetry?.code || "NONE"
+      blob, mime: "image/webp", createdAt: Date.now(), room: window.currentPhotonTelemetry?.code || "NONE"
     });
     window.triggerModToast?.("CLEAN SNAPSHOT", "SAVED TO GALLERY (NO CRT SCANLINES).");
-    if (!document.getElementById("tab-gallery")?.classList.contains("gtag-hidden")) {
-      window.renderGalleryApp?.();
-    }
+    if (!document.getElementById("tab-gallery")?.classList.contains("gtag-hidden")) window.renderGalleryApp?.();
   };
   window.toggleCleanScreenRecord = async function () {
     const recPill = document.getElementById("gtag-rec-indicator");
@@ -150,36 +135,25 @@
 
     try {
       const stream = unityCanvas.captureStream(30);
-      const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp9")
-        ? "video/webm;codecs=vp9"
-        : "video/webm";
+      const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp9") ? "video/webm;codecs=vp9" : "video/webm";
       recordingChunks = [];
       activeRecorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 1800000 });
 
-      activeRecorder.ondataavailable = (ev) => {
-        if (ev.data && ev.data.size > 0) recordingChunks.push(ev.data);
-      };
-
+      activeRecorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) recordingChunks.push(ev.data); };
       activeRecorder.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
         const durationSec = Math.max(1, Math.round((Date.now() - recordStartTime) / 1000));
         const blob = new Blob(recordingChunks, { type: "video/webm" });
         const id = `vid_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
         await saveCaptureItem({
-          id,
-          type: "video",
+          id, type: "video",
           title: `CLIP_${new Date().toLocaleTimeString([], { hour12: false }).replace(/:/g, "")}`,
-          blob,
-          mime: "video/webm",
-          duration: durationSec,
-          createdAt: Date.now(),
+          blob, mime: "video/webm", duration: durationSec, createdAt: Date.now(),
           room: window.currentPhotonTelemetry?.code || "NONE"
         });
         window.playTerminalSfx?.("open");
         window.triggerModToast?.("CLIP SAVED", `RECORDED ${durationSec}S VIDEO TO GALLERY!`);
-        if (!document.getElementById("tab-gallery")?.classList.contains("gtag-hidden")) {
-          window.renderGalleryApp?.();
-        }
+        if (!document.getElementById("tab-gallery")?.classList.contains("gtag-hidden")) window.renderGalleryApp?.();
       };
 
       recordStartTime = Date.now();
@@ -189,13 +163,10 @@
       clearInterval(recordTimerInterval);
       recordTimerInterval = setInterval(() => {
         const sec = Math.floor((Date.now() - recordStartTime) / 1000);
-        if (recTimer) {
-          recTimer.textContent = `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
-        }
-        if (sec >= 30 && activeRecorder?.state === "recording") window.toggleCleanScreenRecord();
+        if (recTimer) recTimer.textContent = `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
       }, 500);
       window.playTerminalSfx?.("open");
-      window.triggerModToast?.("RECORDING STARTED", "CLEAN CAPTURE (NO CRT) • MAX 30S");
+      window.triggerModToast?.("RECORDING STARTED", "CLEAN CAPTURE (NO CRT) • PRESS [R] TO STOP");
     } catch (_) {
       window.triggerModToast?.("RECORD ERROR", "FAILED TO START SCREEN RECORDER.");
     }
@@ -203,11 +174,8 @@
   function downloadBlob(blob, filename) {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
-    a.href = url;
-    a.download = filename;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
+    a.href = url; a.download = filename;
+    document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
@@ -236,9 +204,7 @@
         <div id="gal-preview-col" style="border:1px solid #38bdf8;background:rgba(4,14,22,0.88);padding:8px;display:flex;flex-direction:column;justify-content:space-between;"></div>
       </div>`;
 
-    root.querySelectorAll("[data-gal-filter]").forEach((btn) => {
-      btn.onclick = () => { activeFilter = btn.dataset.galFilter; window.renderGalleryApp(); };
-    });
+    root.querySelectorAll("[data-gal-filter]").forEach((btn) => { btn.onclick = () => { activeFilter = btn.dataset.galFilter; window.renderGalleryApp(); }; });
     root.querySelector("#gal-btn-snap").onclick = () => window.takeCleanScreenshot();
     root.querySelector("#gal-btn-rec").onclick = () => window.toggleCleanScreenRecord();
 
@@ -258,10 +224,7 @@
     }
 
     const prevCol = root.querySelector("#gal-preview-col");
-    if (!selected) {
-      prevCol.innerHTML = `<div style="font-size:6.5px;color:#7dd3fc;margin:auto;">SELECT A CAPTURE TO PREVIEW, EDIT, OR POST</div>`;
-      return;
-    }
+    if (!selected) { prevCol.innerHTML = `<div style="font-size:6.5px;color:#7dd3fc;margin:auto;">SELECT A CAPTURE TO PREVIEW, EDIT, OR POST</div>`; return; }
 
     const mediaUrl = URL.createObjectURL(selected.blob);
     const mediaHtml = selected.type === "video"
@@ -279,16 +242,8 @@
         <button id="gal-act-del" class="gtag-btn modfeat-tab-btn" style="font-size:6.5px;">DEL</button>
       </div>`;
 
-    prevCol.querySelector("#gal-act-edit").onclick = () => {
-      window.openMediaInStudioEditor?.(selected.id);
-    };
-    prevCol.querySelector("#gal-act-dl").onclick = () => {
-      downloadBlob(selected.blob, `${selected.title}.${selected.type === "video" ? "webm" : "webp"}`);
-    };
-    prevCol.querySelector("#gal-act-del").onclick = async () => {
-      await deleteGalleryItem(selected.id);
-      previewItemId = null;
-      window.renderGalleryApp();
-    };
+    prevCol.querySelector("#gal-act-edit").onclick = () => window.openMediaInStudioEditor?.(selected.id);
+    prevCol.querySelector("#gal-act-dl").onclick = () => downloadBlob(selected.blob, `${selected.title}.${selected.type === "video" ? "webm" : "webp"}`);
+    prevCol.querySelector("#gal-act-del").onclick = async () => { await deleteGalleryItem(selected.id); previewItemId = null; window.renderGalleryApp(); };
   };
 })();
