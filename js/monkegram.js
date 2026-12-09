@@ -263,7 +263,7 @@
     if (!token || !roomId) return false;
     const url = `${server}/_matrix/client/v3/rooms/${encodeURIComponent(roomId)}/state/${encodeURIComponent(eventType)}/${encodeURIComponent(stateKey)}`;
 
-    for (let attempt = 1; attempt <= 5; attempt++) {
+    for (let attempt = 1; attempt <= 8; attempt++) {
       try {
         const res = await fetch(url, {
           method: "PUT",
@@ -273,12 +273,13 @@
         if (res.ok) return true;
         if (res.status === 429) {
           const errData = await res.json().catch(() => ({}));
-          const waitMs = Math.max(1500, (errData.retry_after_ms || 1500) + 250);
+          const waitMs = Math.max(2500, (errData.retry_after_ms || 2500) + 500);
+          updatePublishProgress("RATE LIMITED — WAITING...", publishingState.percent, `PAUSING ${(waitMs / 1000).toFixed(1)}S FOR MATRIX...`);
           await sleep(waitMs);
           continue;
         }
       } catch (_) {}
-      if (attempt < 5) await sleep(800 * attempt);
+      if (attempt < 8) await sleep(1000 * attempt);
     }
     return false;
   }
@@ -295,7 +296,7 @@
       const fullB64 = await blobToBase64Raw(blob);
       const totalChunks = Math.max(1, Math.ceil(fullB64.length / BASE64_CHUNK_CHARS));
       const prefix = `chk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      const batchSize = 6; // Upload 6 chunks simultaneously with zero artificial delay
+      const batchSize = 3; // 3 concurrent chunks + 350ms pacing prevents Matrix burst throttling
 
       for (let start = 0; start < totalChunks; start += batchSize) {
         const end = Math.min(totalChunks, start + batchSize);
@@ -316,6 +317,7 @@
         if (!results.every(Boolean)) {
           return { url: "", err: `FAILED SAVING CHUNKS ${start + 1}-${end}/${totalChunks}` };
         }
+        if (end < totalChunks) await sleep(350);
       }
 
       updatePublishProgress("FINALIZING POST...", 95, "WRITING POST METADATA...");
@@ -324,6 +326,21 @@
       return { url: "", err: "FAILED ENCODING WEBM" };
     }
   }
+  function paintLiveFrameToCanvas(frameUrl) {
+    const canvas = document.getElementById("mg-live-viewer-canvas");
+    if (!canvas || !frameUrl) return;
+    const ctx = canvas.getContext("2d");
+    const img = new Image();
+    img.onload = () => {
+      if (canvas.width !== img.naturalWidth && img.naturalWidth > 0) {
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+      }
+      ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+    };
+    img.src = frameUrl;
+  }
+
   function initMonkeGramLiveMqtt() {
     if (liveMqttClient || typeof window.mqtt === "undefined") return;
     try {
@@ -331,7 +348,7 @@
       liveMqttClient = window.mqtt.connect("wss://https://hivemq.com", {
         clientId: cid,
         clean: true,
-        reconnectPeriod: 4000
+        reconnectPeriod: 3000
       });
 
       liveMqttClient.on("connect", () => {
@@ -344,11 +361,16 @@
           if (topic === "gorillaos/monkegram/live/frame" && msg.hostKey) {
             const wasEmpty = !activeLiveStreams.has(msg.hostKey);
             activeLiveStreams.set(msg.hostKey, { ...msg, updatedAt: Date.now() });
+
+            // Update live badge count in header if open
+            const liveTabBtn = document.querySelector('[data-mg-tab="live"]');
+            if (liveTabBtn) liveTabBtn.textContent = `🔴 LIVE (${activeLiveStreams.size})`;
+
             if (wasEmpty && activeMgTab === "live") {
               window.renderMonkeGramApp?.(true);
-            } else if (watchingHostKey === msg.hostKey) {
-              const imgEl = document.getElementById("mg-live-viewer-img");
-              if (imgEl && msg.frameUrl) imgEl.src = msg.frameUrl;
+            } else if (activeMgTab === "live" && (watchingHostKey === msg.hostKey || !watchingHostKey)) {
+              watchingHostKey = msg.hostKey;
+              paintLiveFrameToCanvas(msg.frameUrl);
             }
           } else if (topic === "gorillaos/monkegram/live/audio" && msg.hostKey) {
             if (watchingHostKey === msg.hostKey && msg.hostKey !== getAuth().meKey && msg.audioDataUrl) {
@@ -360,7 +382,7 @@
             activeLiveStreams.delete(msg.hostKey);
             if (watchingHostKey === msg.hostKey) {
               watchingHostKey = "";
-              window.renderMonkeGramApp?.(true);
+              if (activeMgTab === "live") window.renderMonkeGramApp?.(true);
             }
           } else if (topic === "gorillaos/monkegram/live/chat" && msg.hostKey) {
             if (!liveStreamChat.has(msg.hostKey)) liveStreamChat.set(msg.hostKey, []);
@@ -453,6 +475,12 @@
       const frameUrl = snapCanvas.toDataURL("image/jpeg", 0.55);
       const packet = { hostKey: meKey, hostName: meName, title: liveStreamTitle, frameUrl, updatedAt: Date.now() };
       activeLiveStreams.set(meKey, packet);
+
+      // Paint directly onto broadcaster's own preview canvas immediately
+      if (activeMgTab === "live" && watchingHostKey === meKey) {
+        paintLiveFrameToCanvas(frameUrl);
+      }
+
       if (liveMqttClient?.connected) {
         liveMqttClient.publish("gorillaos/monkegram/live/frame", JSON.stringify(packet));
       }
@@ -756,7 +784,7 @@
       ${activeStream ? `
         <div style="display:grid;grid-template-columns:1.35fr 1fr;gap:8px;height:calc(100% - ${streams.length > 0 ? "62px" : "34px"});">
           <div style="background:#000;border:1.5px solid #ff4444;padding:5px;display:flex;flex-direction:column;justify-content:space-between;">
-            <img id="mg-live-viewer-img" src="${activeStream.frameUrl || ""}" style="width:100%;max-height:145px;object-fit:contain;background:#050505;" />
+            <canvas id="mg-live-viewer-canvas" width="480" height="270" style="width:100%;max-height:145px;object-fit:contain;background:#050505;"></canvas>
             <div style="display:flex;justify-content:space-between;align-items:center;margin-top:4px;">
               <span style="font-size:6px;color:#ff6666;">🔴 @${activeStream.hostName} — ${activeStream.title}</span>
               ${activeStream.hostKey !== meKey ? `<div style="display:flex;gap:3px;"><button class="gtag-btn vip-tab-btn lv-tip" data-amt="5" style="font-size:5px;padding:2px 4px;">🍌5</button><button class="gtag-btn vip-tab-btn lv-tip" data-amt="25" style="font-size:5px;padding:2px 4px;">🍌25</button></div>` : ""}
@@ -776,6 +804,7 @@
     });
 
     if (activeStream) {
+      if (activeStream.frameUrl) paintLiveFrameToCanvas(activeStream.frameUrl);
       renderLiveChatMessages(activeStream.hostKey);
       container.querySelectorAll(".lv-tip").forEach((b) => { b.onclick = () => donateBananasToCreator(activeStream.hostKey, activeStream.hostName, Number(b.dataset.amt)); });
       container.querySelector("#mg-lv-send").onclick = () => {
