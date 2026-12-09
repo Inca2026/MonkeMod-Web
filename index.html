@@ -7,7 +7,7 @@
   <link rel="preconnect" href="https://googleapis.com" />
   <link rel="preconnect" href="https://gstatic.com" crossorigin />
   <link href="https://googleapis.com" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=42" />
+  <link rel="stylesheet" href="css/style.css?v=43" />
   <script>
     window.addEventListener('error', function(e) {
       console.error('SCRIPT ERROR:', e.message, e.filename, e.lineno);
@@ -120,7 +120,7 @@
     <div id="gtag-toast-body"></div>
   </div>
 
-  <!-- OPTIONAL FLOATING CCTV MINIPLAYER (RED BORDER + FORCED ANIMATED CRT) -->
+  <!-- OPTIONAL FLOATING CCTV MINIPLAYER (PEERJS 30FPS WEBRTC) -->
   <div id="gtag-cctv-miniplayer" class="cctv-miniplayer gtag-hidden" title="Drag header to move">
     <div id="cctv-mini-drag" class="cctv-mini-header">
       <span id="cctv-mini-title" class="cctv-rec-dot">● CCTV // LIVE</span>
@@ -130,8 +130,8 @@
       </div>
     </div>
     <div class="cctv-mini-screen">
-      <img id="cctv-mini-img" class="gtag-hidden" alt="CCTV Mini Feed" />
-      <div id="cctv-mini-placeholder" class="cctv-placeholder" style="font-size:6px;">AWAITING SIGNAL...</div>
+      <video id="cctv-mini-video" class="gtag-hidden" autoplay muted playsinline style="width:100%; height:100%; object-fit:cover; display:block;"></video>
+      <div id="cctv-mini-placeholder" class="cctv-placeholder" style="font-size:6px;">AWAITING PEERJS SIGNAL...</div>
       <div class="cctv-forced-crt"></div>
       <div id="cctv-mini-stamp" class="cctv-hud-stamp">CAM-01 // LIVE</div>
     </div>
@@ -177,7 +177,6 @@
             </div>
             <span class="ios-app-label">SOUNDS</span>
           </button>
-
           <button class="ios-app-tile" onclick="openGorillaApp('radio')">
             <div class="ios-app-icon icon-radio">
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ff9f1c" stroke-width="2.2" stroke-linecap="square"><rect x="3" y="7" width="18" height="13" rx="2" fill="rgba(255,159,28,0.18)" /><line x1="6" y1="7" x2="17" y2="2" /><circle cx="8.5" cy="14" r="2.5" /><line x1="14" y1="12" x2="18" y2="12" /><line x1="14" y1="15.5" x2="18" y2="15.5" /></svg>
@@ -345,7 +344,6 @@
           <button class="gtag-btn" onclick="playMonkeSound('shinyrock')">[★] SHINY ROCK CHIME</button>
         </div>
       </div>
-
       <!-- APP: GORILLA RADIO (VINTAGE AM/FM TUNER) -->
       <div id="tab-radio" class="ios-app-view gtag-hidden">
         <div id="gr-radio-chassis" class="gr-wood-chassis">
@@ -432,7 +430,6 @@
           <button class="gtag-btn" onclick="clearUnityCosmetics()">UNSTUCK HAT</button>
         </div>
       </div>
-
       <!-- APP 4: VIP VAULT -->
       <div id="tab-vip" class="ios-app-view gtag-hidden">
         <div id="vip-locked-view" class="gtag-vip-lock-card">
@@ -611,7 +608,7 @@
 
               <div id="mp-sub-cctv" class="mp-subpanel mp-cctv-panel gtag-hidden">
                 <div class="cctv-topbar" style="flex-wrap:wrap; gap:5px;">
-                  <span id="cctv-feed-label" class="cctv-rec-dot">● REC // STANDBY</span>
+                  <span id="cctv-feed-label" class="cctv-rec-dot">● REC // PEERJS STANDBY</span>
                   <div style="display:flex; gap:4px; flex-wrap:wrap;">
                     <button type="button" class="gtag-btn modfeat-tab-btn" style="font-size:6px; padding:4px 6px;" onclick="requestCctvStream()">+ ADD CAM</button>
                     <button id="mp-cctv-mini-btn" type="button" class="gtag-btn" style="font-size:6px; padding:4px 6px;" onclick="toggleCctvMiniplayer()">MINIPLAYER: OFF</button>
@@ -628,7 +625,6 @@
           </div>
         </div>
       </div>
-
       <!-- APP 9: SETTINGS & FRIENDS -->
       <div id="tab-settings" class="ios-app-view gtag-hidden">
         <div style="font-size:8px; margin-bottom:8px; color:#ffaa00;">ACCOUNT, CRT OVERLAY, SHIFT LOCK &amp; FRIENDS</div>
@@ -697,7 +693,7 @@
     })();
   </script>
   <script>
-    (function loadJSZip() {
+    (function loadCoreLibs() {
       var s = document.createElement("script");
       s.src = ["https://", "cdn", "js.", "cloud", "flare", ".com", "/ajax/libs/jszip/3.10.1/jszip.min.js"].join("");
       s.onerror = function () {
@@ -706,14 +702,23 @@
         document.head.appendChild(fb);
       };
       document.head.appendChild(s);
+
+      var p = document.createElement("script");
+      p.src = ["https://", "un", "pkg", ".com", "/peerjs@1.5.4/dist/peerjs.min.js"].join("");
+      p.onerror = function () {
+        var pfb = document.createElement("script");
+        pfb.src = ["https://", "cdn.", "js", "delivr", ".net", "/npm/peerjs@1.5.4/dist/peerjs.min.js"].join("");
+        document.head.appendChild(pfb);
+      };
+      document.head.appendChild(p);
     })();
   </script>
-  <script src="js/gorilla-radio.js?v=42"></script>
-  <script src="js/soundboard.js?v=42"></script>
-  <script src="js/ui-keybinds.js?v=42"></script>
-  <script src="js/storage.js?v=42"></script>
-  <script src="js/chat.js?v=42"></script>
-  <script src="js/banana-shop.js?v=42"></script>
+  <script src="js/gorilla-radio.js?v=43"></script>
+  <script src="js/soundboard.js?v=43"></script>
+  <script src="js/ui-keybinds.js?v=43"></script>
+  <script src="js/storage.js?v=43"></script>
+  <script src="js/chat.js?v=43"></script>
+  <script src="js/banana-shop.js?v=43"></script>
   <!-- DUAL-MODE BOOT LOADER (GTAG WEB OR GORILLA OS ONLY) -->
   <script>
     window.gorillaOsOnlyMode = false;
@@ -762,4 +767,3 @@
   </script>
 </body>
 </html>
-
