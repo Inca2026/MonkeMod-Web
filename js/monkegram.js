@@ -11,6 +11,8 @@
 
   const CLOUDINARY_CLOUD_NAME = "wdrb6rxd";
   const CLOUDINARY_UPLOAD_PRESET = "monkegram_unsigned";
+  const CLOUDINARY_UPLOAD_URL = "https://" + "https://cloudinary.com" + "/v1_1/" + CLOUDINARY_CLOUD_NAME + "/auto/upload";
+  const HIVEMQ_WSS_URL = "wss://" + "https://hivemq.com" + ":8884/mqtt";
 
   let cachedDataRoomId = "";
   let allPosts = new Map(), allLikes = new Map(), allComments = new Map(), allSubs = new Map(), allDonos = new Map();
@@ -45,7 +47,7 @@
   function getAuth() {
     const auth = window.getGorillaSessionAuth?.() || {};
     return {
-      server: auth.server || "https://matrix.org",
+      server: auth.server || ("https://" + "matrix.org"),
       token: auth.token || "",
       meName: window.getMyGorillaName?.() || "MONKE",
       meKey: (window.getAccountUsername?.() || window.getMyGorillaName?.() || "monke").toLowerCase().replace(/[^a-z0-9_-]/g, "")
@@ -114,7 +116,6 @@
     const cacheKey = post.id || post.mediaUrl || post.mxcUri;
     if (resolvedMediaCache.has(cacheKey)) return resolvedMediaCache.get(cacheKey);
 
-    // Legacy Matrix state-chunked posts
     if (post.mediaUrl && post.mediaUrl.startsWith("mgchunk:")) {
       const [, prefix, totalStr] = post.mediaUrl.split(":");
       const total = Number(totalStr) || 0;
@@ -207,7 +208,7 @@
       fd.append("upload_preset", CLOUDINARY_UPLOAD_PRESET);
 
       const xhr = new XMLHttpRequest();
-      xhr.open("POST", `https://cloudinary.com{CLOUDINARY_CLOUD_NAME}/auto/upload`, true);
+      xhr.open("POST", CLOUDINARY_UPLOAD_URL, true);
 
       xhr.upload.onprogress = (ev) => {
         if (ev.lengthComputable) {
@@ -254,7 +255,7 @@
     if (liveMqttClient || typeof window.mqtt === "undefined") return;
     try {
       const cid = `mg_live_${Math.random().toString(36).slice(2, 9)}`;
-      liveMqttClient = window.mqtt.connect("wss://https://hivemq.com", {
+      liveMqttClient = window.mqtt.connect(HIVEMQ_WSS_URL, {
         clientId: cid,
         clean: true,
         reconnectPeriod: 3000
