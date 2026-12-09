@@ -95,6 +95,39 @@
   }
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+  function detectMediaExtension(blob) {
+    const rawName = String(blob?.name || "");
+    const dotIdx = rawName.lastIndexOf(".");
+    if (dotIdx > 0 && dotIdx < rawName.length - 1) {
+      const cleanExt = rawName.slice(dotIdx + 1).toLowerCase().replace(/[^a-z0-9]/g, "");
+      if (cleanExt) return cleanExt;
+    }
+    const mime = String(blob?.type || "").toLowerCase();
+    const mimeMap = {
+      "video/mp4": "mp4",
+      "video/quicktime": "mov",
+      "video/webm": "webm",
+      "video/x-matroska": "mkv",
+      "video/x-msvideo": "avi",
+      "video/ogg": "ogv",
+      "image/png": "png",
+      "image/jpeg": "jpg",
+      "image/jpg": "jpg",
+      "image/gif": "gif",
+      "image/webp": "webp",
+      "image/svg+xml": "svg",
+      "audio/mpeg": "mp3",
+      "audio/mp3": "mp3",
+      "audio/wav": "wav",
+      "audio/ogg": "ogg",
+      "audio/webm": "weba"
+    };
+    if (mimeMap[mime]) return mimeMap[mime];
+    if (mime.startsWith("image/")) return "png";
+    if (mime.startsWith("audio/")) return "mp3";
+    return "mp4";
+  }
+
   async function fetchSingleMxcBlob(mxcUri) {
     const { server, token } = getAuth();
     const parts = (mxcUri || "").slice(6).split("/");
@@ -202,10 +235,12 @@
     }
 
     try {
-      updatePublishProgress("UPLOADING MEDIA...", 35, `SENDING ${sizeMb} MB TO CLOUDINARY...`);
+      const ext = detectMediaExtension(rawBlob);
+      updatePublishProgress("UPLOADING MEDIA...", 35, `SENDING ${sizeMb} MB (.${ext.toUpperCase()})...`);
 
-      const ext = (rawBlob.type || "").includes("png") ? "png" : (rawBlob.type || "").includes("jpeg") ? "jpg" : "webm";
-      const namedFile = new File([rawBlob], `monkegram_${Date.now()}.${ext}`, { type: rawBlob.type || "video/webm" });
+      const namedFile = new File([rawBlob], `monkegram_${Date.now()}.${ext}`, {
+        type: rawBlob.type || "application/octet-stream"
+      });
 
       const fd = new FormData();
       fd.append("file", namedFile);
@@ -219,7 +254,7 @@
       const data = await res.json().catch(() => ({}));
       if (res.ok && data.secure_url) {
         updatePublishProgress("FINALIZING POST...", 96, "SAVING POST TO FEED...");
-        return { url: data.secure_url, mimeType: rawBlob.type || "video/webm", err: "" };
+        return { url: data.secure_url, mimeType: rawBlob.type || "", err: "" };
       }
       return { url: "", err: data.error?.message || `UPLOAD FAILED (HTTP ${res.status})` };
     } catch (e) {
@@ -589,7 +624,10 @@
             window.renderMonkeGramApp(true);
             return;
           }
-          mediaUrl = up.url; mediaType = item.type; mimeType = up.mimeType || item.mime || item.blob.type; duration = item.duration || 0;
+          mediaUrl = up.url;
+          mimeType = up.mimeType || item.mime || item.blob.type || "";
+          mediaType = item.type || (mimeType.startsWith("audio/") ? "audio" : mimeType.startsWith("image/") ? "image" : "video");
+          duration = item.duration || 0;
         }
       }
 
@@ -755,11 +793,17 @@
       markPostViewed(post.id, post.isShort);
       const likesSet = allLikes.get(post.id) || new Set(), cmts = allComments.get(post.id) || [], isSubbed = mySubs.has(post.authorKey), donoTotal = allDonos.get(post.id) || 0;
       const mediaUrl = (post.mediaUrl || post.mxcChunks?.length || post.mxcUri) ? await resolvePostMediaUrl(post) : "";
-      const tagBadge = post.mediaType === "video" ? "VIDEO" : post.mediaType === "image" ? "PHOTO" : "BLOG";
+      const tagBadge = post.mediaType === "video" ? "VIDEO" : post.mediaType === "image" ? "PHOTO" : post.mediaType === "audio" ? "AUDIO" : "BLOG";
 
       const card = document.createElement("div");
       card.style.cssText = `border:1.5px solid ${post.isModPost ? "#ff4444" : isNewSub ? "#ffe135" : "#db2777"};background:linear-gradient(180deg,rgba(26,8,20,0.95),rgba(12,4,10,0.96));padding:9px;margin-bottom:9px;`;
-      const mediaHtml = post.mediaType === "image" && mediaUrl ? `<img src="${mediaUrl}" style="width:100%;max-height:185px;object-fit:contain;background:#000;border:1px solid #831843;margin:6px 0;" />` : post.mediaType === "video" && mediaUrl ? `<video src="${mediaUrl}" controls loop playsinline style="width:100%;max-height:185px;background:#000;border:1px solid #831843;margin:6px 0;"></video>` : "";
+      const mediaHtml = post.mediaType === "image" && mediaUrl
+        ? `<img src="${mediaUrl}" style="width:100%;max-height:185px;object-fit:contain;background:#000;border:1px solid #831843;margin:6px 0;" />`
+        : post.mediaType === "video" && mediaUrl
+        ? `<video src="${mediaUrl}" controls loop playsinline style="width:100%;max-height:185px;background:#000;border:1px solid #831843;margin:6px 0;"></video>`
+        : post.mediaType === "audio" && mediaUrl
+        ? `<audio src="${mediaUrl}" controls style="width:100%;margin:6px 0;"></audio>`
+        : "";
 
       card.innerHTML = `
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:5px;gap:6px;flex-wrap:wrap;">
@@ -861,7 +905,7 @@
 
     const galleryItems = (await window.getAllGalleryItems?.()) || [];
     const opts = [`<option value="">TEXT BLOG ONLY (NO MEDIA)</option>`].concat(galleryItems.map((g) => `<option value="${g.id}" ${g.id === composerMediaId ? "selected" : ""}>${g.title} (${g.type.toUpperCase()})</option>`)).join("");
-    container.innerHTML = `<div style="border:1.5px solid #ff66cc;background:rgba(16,6,14,0.94);padding:10px;display:flex;flex-direction:column;gap:7px;"><div style="font-size:7.5px;color:#ff66cc;">CREATE GLOBAL MONKEGRAM POST (FAST CLOUDINARY HD)</div><input id="mg-new-title" type="text" maxlength="48" placeholder="POST OR VIDEO TITLE..." style="background:#050205;border:1px solid #831843;color:#fff;font-family:inherit;font-size:6.5px;padding:6px;" /><textarea id="mg-new-body" rows="3" maxlength="600" placeholder="WRITE BLOG TEXT OR VIDEO CAPTION..." style="background:#050205;border:1px solid #831843;color:#fff;font-family:inherit;font-size:6.5px;padding:6px;resize:none;"></textarea><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;"><select id="mg-media-sel" class="gtag-select" style="flex:1;font-size:6px;">${opts}</select><label id="mg-short-wrap" style="font-size:6px;color:#ffe135;display:flex;align-items:center;gap:4px;"><input id="mg-is-short" type="checkbox" /> SHOW IN SHORTS</label></div><button id="mg-publish-btn" class="gtag-btn vip-tab-btn" style="font-size:7px;padding:7px;">🚀 PUBLISH PERMANENTLY</button></div>`;
+    container.innerHTML = `<div style="border:1.5px solid #ff66cc;background:rgba(16,6,14,0.94);padding:10px;display:flex;flex-direction:column;gap:7px;"><div style="font-size:7.5px;color:#ff66cc;">CREATE GLOBAL MONKEGRAM POST (VIDEO, PHOTO, GIF &amp; AUDIO)</div><input id="mg-new-title" type="text" maxlength="48" placeholder="POST OR VIDEO TITLE..." style="background:#050205;border:1px solid #831843;color:#fff;font-family:inherit;font-size:6.5px;padding:6px;" /><textarea id="mg-new-body" rows="3" maxlength="600" placeholder="WRITE BLOG TEXT OR VIDEO CAPTION..." style="background:#050205;border:1px solid #831843;color:#fff;font-family:inherit;font-size:6.5px;padding:6px;resize:none;"></textarea><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;"><select id="mg-media-sel" class="gtag-select" style="flex:1;font-size:6px;">${opts}</select><label id="mg-short-wrap" style="font-size:6px;color:#ffe135;display:flex;align-items:center;gap:4px;"><input id="mg-is-short" type="checkbox" /> SHOW IN SHORTS</label></div><button id="mg-publish-btn" class="gtag-btn vip-tab-btn" style="font-size:7px;padding:7px;">🚀 PUBLISH PERMANENTLY</button></div>`;
     const mediaSel = container.querySelector("#mg-media-sel"), shortChk = container.querySelector("#mg-is-short"), shortWrap = container.querySelector("#mg-short-wrap");
     const syncShortBox = () => { const chosen = galleryItems.find((g) => g.id === mediaSel.value); const isVid = chosen?.type === "video"; shortChk.checked = isVid; shortChk.disabled = !isVid; shortWrap.style.opacity = isVid ? "1" : "0.4"; };
     mediaSel.onchange = syncShortBox; syncShortBox();
