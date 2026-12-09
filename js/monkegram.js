@@ -8,7 +8,7 @@
   const SUB_EVENT = "com.gorillaos.mg.sub";
   const DONO_EVENT = "com.gorillaos.mg.dono";
   const MEDIA_CHUNK_EVENT = "com.gorillaos.mg.chunk";
-  const BASE64_CHUNK_CHARS = 44000; // ~33 KB binary per state event (safe under Matrix's 65 KB limit)
+  const BASE64_CHUNK_CHARS = 58000; // ~43.5 KB binary per state event (safe under Matrix's 65.5 KB limit)
 
   let cachedDataRoomId = "";
   let allPosts = new Map(), allLikes = new Map(), allComments = new Map(), allSubs = new Map(), allDonos = new Map();
@@ -97,7 +97,7 @@
 
       if (roomId && token && total > 0) {
         const b64Parts = new Array(total).fill("");
-        const batchSize = 6;
+        const batchSize = 8;
         for (let start = 0; start < total; start += batchSize) {
           const batchIndices = [];
           for (let j = start; j < Math.min(total, start + batchSize); j++) batchIndices.push(j);
@@ -113,7 +113,7 @@
                 }
                 if (res.status === 429) await sleep(2000);
               } catch (_) {}
-              await sleep(500);
+              await sleep(400);
             }
             return { idx, b64: "" };
           }));
@@ -161,7 +161,7 @@
   }
 
   async function optimizeWebmKeepQuality(blob) {
-    // Skip re-encoding if already <= 7 MB so it uploads immediately without stalling
+    // Keep original quality 100% untouched if <= 7 MB
     if (!blob.type.startsWith("video/") || blob.size <= 7 * 1024 * 1024) return blob;
     window.triggerModToast?.("OPTIMIZING WEBM", "KEEPING 720P QUALITY, REDUCING BITRATE...");
 
@@ -272,15 +272,25 @@
       const fullB64 = await blobToBase64Raw(blob);
       const totalChunks = Math.max(1, Math.ceil(fullB64.length / BASE64_CHUNK_CHARS));
       const prefix = `chk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const batchSize = 3; // Upload 3 chunks concurrently for ~4x faster uploads
 
-      for (let i = 0; i < totalChunks; i++) {
-        const slice = fullB64.slice(i * BASE64_CHUNK_CHARS, (i + 1) * BASE64_CHUNK_CHARS);
-        if (i === 0 || (i + 1) % 5 === 0 || i === totalChunks - 1) {
-          window.triggerModToast?.("SAVING WEBM", `CHUNK ${i + 1} OF ${totalChunks} (${sizeMb} MB)...`);
+      for (let start = 0; start < totalChunks; start += batchSize) {
+        const end = Math.min(totalChunks, start + batchSize);
+        if (start === 0 || end % 15 === 0 || end === totalChunks) {
+          window.triggerModToast?.("SAVING WEBM", `CHUNKS ${start + 1}-${end} OF ${totalChunks} (${sizeMb} MB)...`);
         }
-        const ok = await putStateWithRetry(MEDIA_CHUNK_EVENT, `${prefix}_${i}`, { b64: slice });
-        if (!ok) return { url: "", err: `FAILED SAVING CHUNK ${i + 1}/${totalChunks}` };
-        if (i < totalChunks - 1) await sleep(220);
+
+        const batchPromises = [];
+        for (let i = start; i < end; i++) {
+          const slice = fullB64.slice(i * BASE64_CHUNK_CHARS, (i + 1) * BASE64_CHUNK_CHARS);
+          batchPromises.push(putStateWithRetry(MEDIA_CHUNK_EVENT, `${prefix}_${i}`, { b64: slice }));
+        }
+
+        const results = await Promise.all(batchPromises);
+        if (!results.every(Boolean)) {
+          return { url: "", err: `FAILED SAVING CHUNKS ${start + 1}-${end}/${totalChunks}` };
+        }
+        if (end < totalChunks) await sleep(250);
       }
 
       return { url: `mgchunk:${prefix}:${totalChunks}`, mimeType: blob.type || "video/webm", err: "" };
