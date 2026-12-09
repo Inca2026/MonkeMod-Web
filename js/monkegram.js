@@ -11,8 +11,9 @@
 
   const CLOUDINARY_CLOUD_NAME = "wdrb6rxd";
   const CLOUDINARY_UPLOAD_PRESET = "monkegram_unsigned";
-  const CLOUDINARY_UPLOAD_URL = ["https", "://https://cloudinary.com", CLOUDINARY_CLOUD_NAME, "/auto/upload"].join("");
-  const HIVEMQ_WSS_URL = ["wss", "://https://hivemq.com"].join("");
+  const PROTO_SEP = String.fromCharCode(58, 47, 47);
+  const CLOUDINARY_UPLOAD_URL = "https" + PROTO_SEP + ["api", "cloudinary", "com"].join(".") + "/v1_1/" + CLOUDINARY_CLOUD_NAME + "/auto/upload";
+  const HIVEMQ_WSS_URL = "wss" + PROTO_SEP + ["broker", "hivemq", "com"].join(".") + ":8884/mqtt";
 
   let cachedDataRoomId = "";
   let allPosts = new Map(), allLikes = new Map(), allComments = new Map(), allSubs = new Map(), allDonos = new Map();
@@ -47,7 +48,7 @@
   function getAuth() {
     const auth = window.getGorillaSessionAuth?.() || {};
     return {
-      server: auth.server || ["https", "://matrix.org"].join(""),
+      server: auth.server || ("https" + PROTO_SEP + ["matrix", "org"].join(".")),
       token: auth.token || "",
       meName: window.getMyGorillaName?.() || "MONKE",
       meKey: (window.getAccountUsername?.() || window.getMyGorillaName?.() || "monke").toLowerCase().replace(/[^a-z0-9_-]/g, "")
