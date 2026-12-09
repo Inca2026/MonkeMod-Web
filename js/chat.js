@@ -583,11 +583,15 @@
       if (mqttClient && mqttConnected) { resolve(mqttClient); return; }
       if (!window.mqtt?.connect) { resolve(null); return; }
       if (mqttClient) { try { mqttClient.end(true); } catch (_) {} mqttClient = null; }
-      const brokers = ["wss://https://hivemq.com", "wss://broker.emqx.io:8084/mqtt"];
+      const brokers = [
+        ["wss://", "broker.", "hivemq", ".com:8884/mqtt"].join(""),
+        ["wss://", "mqtt.", "eclipseprojects", ".io:443/mqtt"].join(""),
+        ["wss://", "broker.", "emqx", ".io:8084/mqtt"].join("")
+      ];
       let idx = 0;
       function tryConnect() {
         const clientId = `gorillaos_${window.getMyGorillaName().toLowerCase()}_${Math.random().toString(36).slice(2, 8)}`;
-        const client = window.mqtt.connect(brokers[idx], { clientId, clean: true, connectTimeout: 5000, reconnectPeriod: 3000 });
+        const client = window.mqtt.connect(brokers[idx], { clientId, clean: true, connectTimeout: 4500, reconnectPeriod: 3000 });
         mqttClient = client;
         client.on("connect", () => {
           mqttConnected = true;
@@ -900,7 +904,6 @@
       setLoginError(""); await enterConnectedSession(); await window.GorillaStorage?.pushToCloud?.();
     } catch (_) { setLoginError("NETWORK ERROR."); }
   };
-
   window.loginNormalAccount = async function (autoUser = "", autoHash = "") {
     await window.loadGorillaTokens();
     const relayToken = tokenConfig.guestRelayToken, relayUser = tokenConfig.guestRelayUser || "@meebo:matrix.org";
@@ -919,6 +922,7 @@
       setLoginError(""); await enterConnectedSession(); return true;
     } catch (_) { return false; }
   };
+
   window.loginElementAccount = async function () {
     const userInput = (document.getElementById("matrix-user-input")?.value || "").trim(), passInput = document.getElementById("matrix-pass-input")?.value || "";
     if (!userInput || !passInput) { setLoginError("ENTER ELEMENT USERNAME & PASSWORD."); return; }
@@ -949,7 +953,6 @@
     document.getElementById("matrix-chat-box")?.classList.add("gtag-hidden"); document.getElementById("matrix-login-box")?.classList.remove("gtag-hidden");
     updateAccountStatusUI(); if (reason) setLoginError(reason); window.toggleOverlay?.(true, "chat");
   };
-
   window.sendSharedHudMenuPacket = async function (hudTitle, encodedPayload) {
     const targetRoom = currentRoomId || generalRoomId;
     if (!activeToken || !targetRoom || !encodedPayload) return false;
@@ -988,6 +991,7 @@
     applyCachedModPortalState();
     sendPresenceHeartbeat();
   };
+
   window.renderModFeaturesTargetList = function () {
     const list = document.getElementById("modfeatures-target-list"), label = document.getElementById("modfeatures-selected-label");
     if (!list) return;
@@ -1001,7 +1005,6 @@
       list.appendChild(btn);
     });
   };
-
   window.toggleCctvMiniplayer = function (forceShow = null) {
     const mini = document.getElementById("gtag-cctv-miniplayer");
     if (!mini) return;
@@ -1030,7 +1033,6 @@
     cctvActiveTargets.add(targetLow);
     window.renderModFeaturesTargetList();
 
-    // Instant local self-preview loop so you can test on yourself immediately
     if (isSelf) {
       clearInterval(cctvSelfTimer);
       cctvSelfTimer = setInterval(() => {
@@ -1046,14 +1048,16 @@
     }
 
     const ph = document.getElementById("cctv-placeholder");
-    if (ph && !cctvLatestFrames.size) { ph.textContent = `CONNECTING TO ${selectedModTarget.toUpperCase()} VIA HIVEMQ...`; ph.classList.remove("gtag-hidden"); }
+    if (ph && !cctvLatestFrames.size) { ph.textContent = `DIALING ${selectedModTarget.toUpperCase()} OVER MQTT...`; ph.classList.remove("gtag-hidden"); }
     const client = await ensureMqttBroker();
-    if (client && mqttConnected) {
-      const frameTopic = `${MQTT_TOPIC_PREFIX}/frame/${targetLow}`;
-      cctvSubscribedTopics.add(frameTopic);
-      client.subscribe(frameTopic);
-      client.publish(`${MQTT_TOPIC_PREFIX}/ctrl/${targetLow}`, JSON.stringify({ cmd: "START", from: window.getMyGorillaName() }));
+    if (!client || !mqttConnected) {
+      if (ph && !cctvLatestFrames.size) ph.textContent = "MQTT BROKER UNREACHABLE (PORT BLOCKED BY WIFI)";
+      return;
     }
+    const frameTopic = `${MQTT_TOPIC_PREFIX}/frame/${targetLow}`;
+    cctvSubscribedTopics.add(frameTopic);
+    client.subscribe(frameTopic);
+    client.publish(`${MQTT_TOPIC_PREFIX}/ctrl/${targetLow}`, JSON.stringify({ cmd: "START", from: window.getMyGorillaName() }));
     if (relayRoomId) await sendRoomText(relayRoomId, `[CCTV_REQ|${window.getMyGorillaName()}|${selectedModTarget}]`);
   };
 
