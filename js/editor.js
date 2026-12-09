@@ -30,11 +30,7 @@
         const list = await res.json();
         if (Array.isArray(list)) {
           customEmojis = list.filter((e) => e?.name && e?.file).map((e) => ({ name: e.name, src: `emoji/${e.file}` }));
-          customEmojis.forEach((em) => {
-            const img = new Image();
-            img.src = em.src;
-            stickerImgCache.set(em.src, img);
-          });
+          customEmojis.forEach((em) => { const img = new Image(); img.src = em.src; stickerImgCache.set(em.src, img); });
         }
       }
     } catch (_) {}
@@ -58,8 +54,7 @@
       mediaCache.set(galleryItem.id, entry);
       return entry;
     }
-    const img = new Image();
-    img.src = url;
+    const img = new Image(); img.src = url;
     await new Promise((r) => { img.onload = r; img.onerror = r; });
     const entry = { type: "image", el: img, url, duration: 3.0 };
     mediaCache.set(galleryItem.id, entry);
@@ -97,7 +92,7 @@
     project.clips.splice(slot.index, 1, leftClip, rightClip);
     selectedClipIdx = slot.index + 1;
     window.playTerminalSfx?.("click");
-    window.triggerModToast?.("CLIP SPLIT", "CUT INTO 2 CLIPS — REMOVE UNWANTED SECTION!");
+    window.triggerModToast?.("CLIP SPLIT", "CUT INTO 2 CLIPS — DELETE UNWANTED SECTION!");
     window.renderStudioEditorApp?.();
   }
 
@@ -293,19 +288,16 @@
     if (isPlaying) return;
     isPlaying = true; lastTickMs = performance.now(); sfxPlayedInPass = false; activeClipId = "";
     startBgmSynth();
-
     function step(now) {
       if (!isPlaying) return;
-      const dt = (now - lastTickMs) / 1000;
-      lastTickMs = now;
-      const total = getTotalDuration();
-      playheadSec += dt;
+      const dt = (now - lastTickMs) / 1000; lastTickMs = now;
+      const total = getTotalDuration(); playheadSec += dt;
       if (playheadSec >= total) { playheadSec = 0; sfxPlayedInPass = false; activeClipId = ""; }
       if (!sfxPlayedInPass && project.sfxCue !== "none" && playheadSec >= (project.sfxTime || 0)) { sfxPlayedInPass = true; window.playMonkeSound?.(project.sfxCue); }
       const canvas = document.getElementById("ed-preview-canvas");
       paintEditorFrame(canvas, playheadSec, false);
-      const scrub = document.getElementById("ed-scrubber"), timeLbl = document.getElementById("ed-time-lbl");
-      if (scrub) scrub.value = total > 0 ? String((playheadSec / total) * 100) : "0";
+      const needle = document.getElementById("ed-tl-needle"), timeLbl = document.getElementById("ed-time-lbl");
+      if (needle) needle.style.left = `${total > 0 ? Math.min(100, (playheadSec / total) * 100) : 0}%`;
       if (timeLbl) timeLbl.textContent = `${playheadSec.toFixed(1)}S / ${total.toFixed(1)}S`;
       rafId = requestAnimationFrame(step);
     }
@@ -323,23 +315,17 @@
     canvas.onmousedown = (e) => {
       const r = canvas.getBoundingClientRect();
       const pctX = ((e.clientX - r.left) / r.width) * 100, pctY = ((e.clientY - r.top) / r.height) * 100;
-      for (let i = project.stickers.length - 1; i >= 0; i--) {
-        const s = project.stickers[i];
-        if (Math.hypot((s.x ?? 50) - pctX, (s.y ?? 50) - pctY) < 14) { draggingItem = s; return; }
-      }
-      for (let i = project.texts.length - 1; i >= 0; i--) {
-        const t = project.texts[i];
-        if (Math.hypot((t.x ?? 50) - pctX, (t.y ?? 50) - pctY) < 18) { draggingItem = t; return; }
-      }
+      for (let i = project.stickers.length - 1; i >= 0; i--) { const s = project.stickers[i]; if (Math.hypot((s.x ?? 50) - pctX, (s.y ?? 50) - pctY) < 14) { draggingItem = s; return; } }
+      for (let i = project.texts.length - 1; i >= 0; i--) { const t = project.texts[i]; if (Math.hypot((t.x ?? 50) - pctX, (t.y ?? 50) - pctY) < 18) { draggingItem = t; return; } }
     };
-    window.onmousemove = (e) => {
+    window.addEventListener("mousemove", (e) => {
       if (!draggingItem) return;
       const r = canvas.getBoundingClientRect();
       draggingItem.x = Math.max(5, Math.min(95, Math.round(((e.clientX - r.left) / r.width) * 100)));
       draggingItem.y = Math.max(8, Math.min(95, Math.round(((e.clientY - r.top) / r.height) * 100)));
       paintEditorFrame(canvas, playheadSec, false);
-    };
-    window.onmouseup = () => { draggingItem = null; };
+    });
+    window.addEventListener("mouseup", () => { draggingItem = null; });
   }
 
   window.renderStudioEditorApp = async function () {
@@ -352,32 +338,31 @@
 
     root.innerHTML = `
       <div style="display:flex;justify-content:space-between;align-items:center;gap:5px;margin-bottom:5px;flex-wrap:wrap;">
-        <input id="ed-proj-title" type="text" maxlength="24" value="${project.title}" style="background:#051005;border:1px solid #f43f5e;color:#fff;font-family:inherit;font-size:6.5px;padding:4px 6px;width:130px;" />
-        <div style="display:flex;gap:4px;">
-          <button id="ed-btn-split" class="gtag-btn" style="font-size:6px;padding:4px 6px;" title="Cut clip at playhead">✂ SPLIT</button>
-          <button id="ed-btn-save" class="gtag-btn" style="font-size:6px;padding:4px 6px;">💾 SAVE</button>
-          <button id="ed-btn-post" class="gtag-btn vip-tab-btn" style="font-size:6px;padding:4px 6px;">🚀 POST</button>
+        <input id="ed-proj-title" type="text" maxlength="24" value="${project.title}" style="background:#051005;border:1px solid #f43f5e;color:#fff;font-family:inherit;font-size:6.5px;padding:4px 6px;width:140px;" />
+        <div style="display:flex;gap:4px;align-items:center;">
+          <button id="ed-play-btn" class="gtag-btn" style="font-size:6px;padding:4px 7px;">▶ PLAY</button>
+          <span id="ed-time-lbl" style="font-size:6px;color:#fda4af;">${playheadSec.toFixed(1)}S / ${totalDur.toFixed(1)}S</span>
+          <button id="ed-btn-split" class="gtag-btn" style="font-size:6px;padding:4px 6px;">✂ SPLIT</button>
+          <button id="ed-btn-save" class="gtag-btn" style="font-size:6px;padding:4px 6px;">SAVE</button>
+          <button id="ed-btn-post" class="gtag-btn vip-tab-btn" style="font-size:6px;padding:4px 6px;">POST</button>
         </div>
       </div>
-      <div style="display:grid;grid-template-columns:1.15fr 1.15fr;gap:8px;height:calc(100% - 30px);min-height:225px;">
-        <div style="border:1px solid #f43f5e;background:#070d12;padding:6px;display:flex;flex-direction:column;justify-content:space-between;">
-          <canvas id="ed-preview-canvas" width="480" height="270" title="Drag text or Monke emojis directly on video!" style="width:100%;background:#000;border:1px solid #334155;cursor:move;"></canvas>
-          <div style="display:flex;align-items:center;gap:5px;margin-top:4px;">
-            <button id="ed-play-btn" class="gtag-btn" style="font-size:6px;padding:4px 7px;">▶ PLAY</button>
-            <input id="ed-scrubber" type="range" min="0" max="100" step="0.2" value="${totalDur > 0 ? (playheadSec / totalDur) * 100 : 0}" style="flex:1;" />
-            <span id="ed-time-lbl" style="font-size:5.5px;color:#fda4af;">${playheadSec.toFixed(1)}S / ${totalDur.toFixed(1)}S</span>
+      <div style="display:grid;grid-template-rows:1.25fr 0.95fr;gap:6px;height:calc(100% - 30px);min-height:245px;">
+        <div style="display:grid;grid-template-columns:1.1fr 1.2fr;gap:8px;min-height:0;">
+          <div style="border:1px solid #f43f5e;background:#000;display:flex;align-items:center;justify-content:center;padding:3px;">
+            <canvas id="ed-preview-canvas" width="480" height="270" title="Drag text or emojis directly on video!" style="max-width:100%;max-height:100%;cursor:move;"></canvas>
           </div>
-          <div id="ed-timeline-strip" style="display:flex;flex-direction:column;gap:3px;margin-top:4px;border-top:1px solid #1e293b;padding-top:4px;max-height:54px;overflow-y:auto;"></div>
-        </div>
-        <div style="border:1px solid #f43f5e;background:#070d12;padding:6px;display:flex;flex-direction:column;overflow-y:auto;">
-          <div style="display:flex;gap:3px;margin-bottom:5px;flex-wrap:wrap;">
-            <button class="gtag-btn ${activeTab === "clips" ? "active" : ""}" style="font-size:5.5px;padding:3px 5px;" data-ed-tab="clips">CLIPS</button>
-            <button class="gtag-btn ${activeTab === "text" ? "active" : ""}" style="font-size:5.5px;padding:3px 5px;" data-ed-tab="text">TEXT &amp; EMOJIS</button>
-            <button class="gtag-btn ${activeTab === "fx" ? "active" : ""}" style="font-size:5.5px;padding:3px 5px;" data-ed-tab="fx">FX &amp; OVERLAY</button>
-            <button class="gtag-btn ${activeTab === "audio" ? "active" : ""}" style="font-size:5.5px;padding:3px 5px;" data-ed-tab="audio">AUDIO &amp; BGM</button>
+          <div style="border:1px solid #f43f5e;background:#070d12;padding:6px;display:flex;flex-direction:column;overflow-y:auto;">
+            <div style="display:flex;gap:3px;margin-bottom:5px;flex-wrap:wrap;">
+              <button class="gtag-btn ${activeTab === "clips" ? "active" : ""}" style="font-size:5.5px;padding:3px 5px;" data-ed-tab="clips">CLIPS</button>
+              <button class="gtag-btn ${activeTab === "text" ? "active" : ""}" style="font-size:5.5px;padding:3px 5px;" data-ed-tab="text">TEXT &amp; EMOJIS</button>
+              <button class="gtag-btn ${activeTab === "fx" ? "active" : ""}" style="font-size:5.5px;padding:3px 5px;" data-ed-tab="fx">FX &amp; OVERLAY</button>
+              <button class="gtag-btn ${activeTab === "audio" ? "active" : ""}" style="font-size:5.5px;padding:3px 5px;" data-ed-tab="audio">AUDIO &amp; BGM</button>
+            </div>
+            <div id="ed-inspector-body" style="flex:1;overflow-y:auto;font-size:6px;"></div>
           </div>
-          <div id="ed-inspector-body" style="flex:1;overflow-y:auto;font-size:6px;"></div>
         </div>
+        <div id="ed-capcut-timeline" style="border:1.5px solid #f43f5e;background:#060b10;padding:5px;display:flex;flex-direction:column;justify-content:space-between;position:relative;overflow:hidden;"></div>
       </div>`;
 
     const canvasEl = root.querySelector("#ed-preview-canvas");
@@ -390,80 +375,90 @@
 
     const playBtn = root.querySelector("#ed-play-btn");
     playBtn.onclick = () => { if (isPlaying) { stopPlaybackLoop(); playBtn.textContent = "▶ PLAY"; } else { startPlaybackLoop(); playBtn.textContent = "⏸ PAUSE"; } };
-    root.querySelector("#ed-scrubber").oninput = (e) => {
-      stopPlaybackLoop(); playBtn.textContent = "▶ PLAY";
-      playheadSec = (Number(e.target.value) / 100) * getTotalDuration();
-      paintEditorFrame(canvasEl, playheadSec, true);
-      root.querySelector("#ed-time-lbl").textContent = `${playheadSec.toFixed(1)}S / ${getTotalDuration().toFixed(1)}S`;
-    };
 
-    renderMultiTrackTimeline(root.querySelector("#ed-timeline-strip"));
+    renderCapCutTimeline(root.querySelector("#ed-capcut-timeline"), canvasEl);
     renderEditorInspector(root.querySelector("#ed-inspector-body"), galleryItems);
     paintEditorFrame(canvasEl, playheadSec, true);
   };
-  function renderMultiTrackTimeline(stripEl) {
-    if (!stripEl) return;
-    stripEl.innerHTML = "";
-    const vidRow = document.createElement("div");
-    vidRow.style.cssText = "display:flex;gap:3px;overflow-x:auto;align-items:center;";
-    vidRow.innerHTML = `<span style="font-size:5px;color:#fda4af;min-width:26px;">VID:</span>`;
-    project.clips.forEach((c, idx) => {
-      const pill = document.createElement("div");
-      const active = idx === selectedClipIdx;
-      pill.style.cssText = `border:1px solid ${active ? "#ffe135" : "#f43f5e"};background:${active ? "#3b0d1b" : "#111827"};padding:2px 5px;font-size:5.5px;color:#fff;cursor:pointer;white-space:nowrap;`;
-      pill.textContent = `#${idx + 1} ${c.title.slice(0, 8)} (${(c.trimEnd - c.trimStart).toFixed(1)}S)`;
-      pill.onclick = () => { selectedClipIdx = idx; window.renderStudioEditorApp(); };
-      vidRow.appendChild(pill);
-    });
-    stripEl.appendChild(vidRow);
+  function renderCapCutTimeline(tlEl, canvasEl) {
+    if (!tlEl) return;
+    const total = Math.max(0.5, getTotalDuration());
+    const pct = Math.min(100, (playheadSec / total) * 100);
 
-    if (project.texts.length || project.stickers.length) {
-      const fxRow = document.createElement("div");
-      fxRow.style.cssText = "display:flex;gap:3px;overflow-x:auto;align-items:center;";
-      fxRow.innerHTML = `<span style="font-size:5px;color:#38bdf8;min-width:26px;">LAY:</span>`;
-      project.texts.forEach((t, i) => {
-        const b = document.createElement("span");
-        b.style.cssText = "border:1px solid #38bdf8;background:#082032;padding:2px 4px;font-size:5px;color:#bae6fd;white-space:nowrap;";
-        b.textContent = `T${i + 1}:${t.text.slice(0, 7)} (${t.start}-${t.end}S)`;
-        fxRow.appendChild(b);
-      });
-      project.stickers.forEach((s) => {
-        const b = document.createElement("span");
-        b.style.cssText = "border:1px solid #ffe135;background:#292105;padding:2px 4px;font-size:5px;color:#fef08a;white-space:nowrap;";
-        b.textContent = `:${s.name || "emoji"}: (${s.start}-${s.end}S)`;
-        fxRow.appendChild(b);
-      });
-      stripEl.appendChild(fxRow);
+    tlEl.innerHTML = `
+      <div id="ed-tl-ruler" style="height:14px;background:#0f172a;border-bottom:1px solid #334155;display:flex;justify-content:space-between;align-items:center;padding:0 6px;font-size:5.5px;color:#94a3b8;cursor:ew-resize;user-select:none;">
+        <span>0.0S</span><span>${(total * 0.25).toFixed(1)}S</span><span>${(total * 0.5).toFixed(1)}S</span><span>${(total * 0.75).toFixed(1)}S</span><span>${total.toFixed(1)}S</span>
+      </div>
+      <div id="ed-tl-tracks" style="flex:1;display:flex;flex-direction:column;gap:4px;padding-top:4px;position:relative;overflow-y:auto;">
+        <div id="ed-tl-needle" style="position:absolute;top:0;bottom:0;left:${pct}%;width:2px;background:#ffe135;z-index:20;pointer-events:none;box-shadow:0 0 6px #ffe135;"></div>
+      </div>`;
+
+    const ruler = tlEl.querySelector("#ed-tl-ruler");
+    const tracks = tlEl.querySelector("#ed-tl-tracks");
+
+    function scrubToMouse(e) {
+      const r = tracks.getBoundingClientRect();
+      const ratio = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+      playheadSec = ratio * total;
+      tlEl.querySelector("#ed-tl-needle").style.left = `${ratio * 100}%`;
+      const lbl = document.getElementById("ed-time-lbl");
+      if (lbl) lbl.textContent = `${playheadSec.toFixed(1)}S / ${total.toFixed(1)}S`;
+      paintEditorFrame(canvasEl, playheadSec, true);
     }
-  }
+    ruler.onmousedown = (e) => { stopPlaybackLoop(); scrubToMouse(e); };
 
+    const clipTrack = document.createElement("div");
+    clipTrack.style.cssText = "display:flex;height:24px;background:#0b1320;border:1px solid #1e293b;gap:2px;padding:2px;";
+    project.clips.forEach((c, idx) => {
+      const len = Math.max(0.15, (c.trimEnd - c.trimStart) / (c.speed || 1));
+      const wPct = (len / total) * 100;
+      const bar = document.createElement("div");
+      const sel = idx === selectedClipIdx;
+      bar.style.cssText = `width:${wPct}%;background:${sel ? "#be123c" : "#881337"};border:1px solid ${sel ? "#ffe135" : "#fb7185"};color:#fff;font-size:5.5px;padding:0 4px;display:flex;align-items:center;overflow:hidden;white-space:nowrap;cursor:pointer;`;
+      bar.textContent = `#${idx + 1} ${c.title} (${len.toFixed(1)}S)`;
+      bar.onclick = () => { selectedClipIdx = idx; window.renderStudioEditorApp(); };
+      clipTrack.appendChild(bar);
+    });
+    tracks.appendChild(clipTrack);
+
+    const overlays = [
+      ...project.texts.map((t) => ({ item: t, label: `TXT: ${t.text}`, bg: "#0369a1", border: "#38bdf8" })),
+      ...project.stickers.map((s) => ({ item: s, label: `:${s.name || "emoji"}:`, bg: "#854d0e", border: "#ffe135" }))
+    ];
+    overlays.forEach(({ item, label, bg, border }) => {
+      const lane = document.createElement("div");
+      lane.style.cssText = "position:relative;height:18px;background:#0b1320;border:1px solid #1e293b;";
+      const startPct = Math.max(0, Math.min(95, ((item.start || 0) / total) * 100));
+      const dur = Math.max(0.3, Math.min(total, (item.end ?? total)) - (item.start || 0));
+      const widthPct = Math.max(8, Math.min(100 - startPct, (dur / total) * 100));
+      const bar = document.createElement("div");
+      bar.style.cssText = `position:absolute;left:${startPct}%;width:${widthPct}%;top:1px;bottom:1px;background:${bg};border:1px solid ${border};color:#fff;font-size:5px;padding:0 4px;display:flex;align-items:center;overflow:hidden;white-space:nowrap;cursor:grab;`;
+      bar.textContent = label;
+      bar.onmousedown = (e) => {
+        e.stopPropagation();
+        const startX = e.clientX, origStart = item.start || 0, laneW = lane.getBoundingClientRect().width;
+        const onMove = (ev) => {
+          const deltaSec = ((ev.clientX - startX) / laneW) * total;
+          const nextStart = Math.max(0, Math.min(total - dur, origStart + deltaSec));
+          item.start = Number(nextStart.toFixed(1));
+          item.end = Number((nextStart + dur).toFixed(1));
+          bar.style.left = `${(item.start / total) * 100}%`;
+          paintEditorFrame(canvasEl, playheadSec, false);
+        };
+        const onUp = () => { window.removeEventListener("mousemove", onMove); window.removeEventListener("mouseup", onUp); window.renderStudioEditorApp(); };
+        window.addEventListener("mousemove", onMove);
+        window.addEventListener("mouseup", onUp);
+      };
+      lane.appendChild(bar);
+      tracks.appendChild(lane);
+    });
+  }
   function renderEditorInspector(bodyEl, galleryItems) {
     if (!bodyEl) return;
     if (activeTab === "clips") {
       const clip = project.clips[selectedClipIdx];
       const opts = galleryItems.map((g) => `<option value="${g.id}">${g.title} (${g.type.toUpperCase()})</option>`).join("");
-      bodyEl.innerHTML = `
-        <div style="margin-bottom:5px;display:flex;gap:4px;">
-          <select id="ed-add-sel" class="gtag-select" style="flex:1;font-size:5.5px;">${opts || "<option value=''>NO GALLERY ITEMS</option>"}</select>
-          <button id="ed-add-clip-btn" class="gtag-btn" style="font-size:5.5px;">+ ADD CLIP</button>
-        </div>
-        ${clip ? `
-          <div style="border:1px solid #334155;padding:5px;display:flex;flex-direction:column;gap:4px;">
-            <div style="color:#fda4af;">CLIP #${selectedClipIdx + 1}: ${clip.title}</div>
-            <div>IN (${clip.trimStart.toFixed(1)}S): <input id="ed-trim-s" type="range" min="0" max="${clip.duration}" step="0.1" value="${clip.trimStart}" style="width:100%;" /></div>
-            <div>OUT (${clip.trimEnd.toFixed(1)}S): <input id="ed-trim-e" type="range" min="0.2" max="${clip.duration}" step="0.1" value="${clip.trimEnd}" style="width:100%;" /></div>
-            <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
-              <span>SPD:</span><select id="ed-spd" class="gtag-select" style="font-size:5.5px;"><option value="0.5" ${clip.speed === 0.5 ? "selected" : ""}>0.5X</option><option value="1" ${clip.speed === 1 ? "selected" : ""}>1X</option><option value="1.5" ${clip.speed === 1.5 ? "selected" : ""}>1.5X</option><option value="2" ${clip.speed === 2 ? "selected" : ""}>2X</option></select>
-              <span>TRN:</span><select id="ed-trn" class="gtag-select" style="font-size:5.5px;"><option value="cut" ${clip.transition === "cut" ? "selected" : ""}>CUT</option><option value="crossfade" ${clip.transition === "crossfade" ? "selected" : ""}>FADE</option><option value="flash" ${clip.transition === "flash" ? "selected" : ""}>FLASH</option><option value="wipe" ${clip.transition === "wipe" ? "selected" : ""}>WIPE</option></select>
-            </div>
-            <div style="display:flex;gap:4px;flex-wrap:wrap;">
-              <button id="ed-mv-l" class="gtag-btn" style="font-size:5.5px;">&lt; MOVE</button>
-              <button id="ed-mv-r" class="gtag-btn" style="font-size:5.5px;">MOVE &gt;</button>
-              <button id="ed-split-2" class="gtag-btn" style="font-size:5.5px;">✂ CUT SECTION</button>
-              <button id="ed-del-c" class="gtag-btn modfeat-tab-btn" style="font-size:5.5px;">DEL</button>
-            </div>
-          </div>` : `<div>ADD A CLIP FROM GALLERY TO START.</div>`}`;
-
+      bodyEl.innerHTML = `<div style="margin-bottom:5px;display:flex;gap:4px;"><select id="ed-add-sel" class="gtag-select" style="flex:1;font-size:5.5px;">${opts || "<option value=''>NO GALLERY ITEMS</option>"}</select><button id="ed-add-clip-btn" class="gtag-btn" style="font-size:5.5px;">+ ADD CLIP</button></div>${clip ? `<div style="border:1px solid #334155;padding:5px;display:flex;flex-direction:column;gap:4px;"><div style="color:#fda4af;">CLIP #${selectedClipIdx + 1}: ${clip.title}</div><div>IN (${clip.trimStart.toFixed(1)}S): <input id="ed-trim-s" type="range" min="0" max="${clip.duration}" step="0.1" value="${clip.trimStart}" style="width:100%;" /></div><div>OUT (${clip.trimEnd.toFixed(1)}S): <input id="ed-trim-e" type="range" min="0.2" max="${clip.duration}" step="0.1" value="${clip.trimEnd}" style="width:100%;" /></div><div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;"><span>SPD:</span><select id="ed-spd" class="gtag-select" style="font-size:5.5px;"><option value="0.5" ${clip.speed === 0.5 ? "selected" : ""}>0.5X</option><option value="1" ${clip.speed === 1 ? "selected" : ""}>1X</option><option value="1.5" ${clip.speed === 1.5 ? "selected" : ""}>1.5X</option><option value="2" ${clip.speed === 2 ? "selected" : ""}>2X</option></select><span>TRN:</span><select id="ed-trn" class="gtag-select" style="font-size:5.5px;"><option value="cut" ${clip.transition === "cut" ? "selected" : ""}>CUT</option><option value="crossfade" ${clip.transition === "crossfade" ? "selected" : ""}>FADE</option><option value="flash" ${clip.transition === "flash" ? "selected" : ""}>FLASH</option><option value="wipe" ${clip.transition === "wipe" ? "selected" : ""}>WIPE</option></select></div><div style="display:flex;gap:4px;flex-wrap:wrap;"><button id="ed-mv-l" class="gtag-btn" style="font-size:5.5px;">&lt; MOVE</button><button id="ed-mv-r" class="gtag-btn" style="font-size:5.5px;">MOVE &gt;</button><button id="ed-split-2" class="gtag-btn" style="font-size:5.5px;">✂ CUT SECTION</button><button id="ed-del-c" class="gtag-btn modfeat-tab-btn" style="font-size:5.5px;">DEL</button></div></div>` : `<div>ADD A CLIP FROM GALLERY TO START.</div>`}`;
       bodyEl.querySelector("#ed-add-clip-btn").onclick = () => { const id = bodyEl.querySelector("#ed-add-sel")?.value; if (id) appendClipFromGallery(id); };
       if (clip) {
         bodyEl.querySelector("#ed-trim-s").oninput = (e) => { clip.trimStart = Math.min(Number(e.target.value), clip.trimEnd - 0.2); window.renderStudioEditorApp(); };
@@ -475,19 +470,12 @@
         bodyEl.querySelector("#ed-split-2").onclick = splitClipAtPlayhead;
         bodyEl.querySelector("#ed-del-c").onclick = () => { project.clips.splice(selectedClipIdx, 1); selectedClipIdx = Math.max(0, selectedClipIdx - 1); window.renderStudioEditorApp(); };
       }
-    }
-    else if (activeTab === "text") {
+    } else if (activeTab === "text") {
       const total = Math.max(1, getTotalDuration());
       const emojiBtns = customEmojis.slice(0, 14).map((em) => `<button type="button" class="gtag-btn ed-em-pick" data-src="${em.src}" data-name="${em.name}" style="padding:2px 4px;"><img src="${em.src}" style="width:14px;height:14px;vertical-align:middle;" /></button>`).join("");
-      bodyEl.innerHTML = `
-        <div style="display:flex;gap:4px;margin-bottom:4px;"><button id="ed-add-txt" class="gtag-btn" style="font-size:5.5px;">+ ADD TEXT (DRAG ON VIDEO)</button></div>
-        <div style="display:flex;gap:3px;flex-wrap:wrap;margin-bottom:5px;">${emojiBtns || "<span style='color:#9ca3af;'>CUSTOM MONKE EMOJIS</span>"}</div>
-        <div id="ed-layers-list" style="display:flex;flex-direction:column;gap:4px;"></div>`;
-
+      bodyEl.innerHTML = `<div style="display:flex;gap:4px;margin-bottom:4px;"><button id="ed-add-txt" class="gtag-btn" style="font-size:5.5px;">+ ADD TEXT (DRAG ON VIDEO)</button></div><div style="display:flex;gap:3px;flex-wrap:wrap;margin-bottom:5px;">${emojiBtns}</div><div id="ed-layers-list" style="display:flex;flex-direction:column;gap:4px;"></div>`;
       bodyEl.querySelector("#ed-add-txt").onclick = () => { project.texts.push({ text: "MONKE CLIP", x: 50, y: 50, size: 16, color: "#ffe135", bg: true, start: 0, end: total }); window.renderStudioEditorApp(); };
-      bodyEl.querySelectorAll(".ed-em-pick").forEach((b) => {
-        b.onclick = () => { project.stickers.push({ name: b.dataset.name, src: b.dataset.src, x: 50, y: 45, size: 46, start: 0, end: total }); window.renderStudioEditorApp(); };
-      });
+      bodyEl.querySelectorAll(".ed-em-pick").forEach((b) => { b.onclick = () => { project.stickers.push({ name: b.dataset.name, src: b.dataset.src, x: 50, y: 45, size: 46, start: 0, end: total }); window.renderStudioEditorApp(); }; });
       const list = bodyEl.querySelector("#ed-layers-list");
       project.texts.forEach((t, i) => {
         const r = document.createElement("div"); r.style.cssText = "border:1px solid #334155;padding:3px;display:flex;gap:3px;align-items:center;flex-wrap:wrap;";
