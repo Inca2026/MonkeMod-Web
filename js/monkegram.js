@@ -249,7 +249,6 @@
     else if (activeMgTab === "create") await renderCreatePostTab(bodyEl);
     else if (activeMgTab === "profile") await renderProfileTab(bodyEl, postsArr);
   };
-
   async function renderFeedTab(container, postsArr) {
     if (!postsArr.length) { container.innerHTML = `<div style="font-size:7px;color:#f9a8d4;padding:12px;">NO POSTS YET — CLICK + CREATE TO SHARE A BLOG, PHOTO, OR VIDEO!</div>`; return; }
     const { meKey } = getAuth(), mySubs = allSubs.get(meKey) || new Set(), { viewedPosts } = getLocalSets();
@@ -318,7 +317,6 @@
     const short = videos[currentShortIndex], isWatched = watchedShorts.has(short.id);
     const likesSet = allLikes.get(short.id) || new Set(), cmts = allComments.get(short.id) || [], isSubbed = mySubs.has(short.authorKey);
     const videoBlobUrl = await resolveMxcBlobUrl(short.mxcUri);
-
     shortWatchTimer = setTimeout(() => { markPostViewed(short.id, true); }, 1500);
 
     container.innerHTML = `
@@ -331,25 +329,16 @@
           <video src="${videoBlobUrl}" autoplay loop controls playsinline style="width:100%;max-height:170px;object-fit:contain;background:#000;"></video>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-top:5px;gap:6px;">
             <div style="font-size:6.5px;color:#fff;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">@${short.authorName} — ${short.title}</div>
-            <div style="display:flex;gap:4px;">
-              <button id="sh-prev" class="gtag-btn" style="font-size:6px;padding:3px 7px;">PREV</button>
-              <button id="sh-next" class="gtag-btn" style="font-size:6px;padding:3px 7px;">NEXT</button>
-            </div>
+            <div style="display:flex;gap:4px;"><button id="sh-prev" class="gtag-btn" style="font-size:6px;padding:3px 7px;">PREV</button><button id="sh-next" class="gtag-btn" style="font-size:6px;padding:3px 7px;">NEXT</button></div>
           </div>
         </div>
         <div style="border:1px solid #831843;background:rgba(16,6,14,0.9);padding:6px;display:flex;flex-direction:column;justify-content:space-between;">
           <div>
-            <div style="display:flex;gap:4px;margin-bottom:6px;">
-              <button id="sh-like" class="gtag-btn" style="flex:1;font-size:6px;padding:4px;color:${likesSet.has(meKey) ? "#ff4466" : "#fff"};">LIKE (${likesSet.size})</button>
-              ${short.authorKey !== meKey ? `<button id="sh-sub" class="gtag-btn" style="flex:1;font-size:6px;padding:4px;">${isSubbed ? "SUBSCRIBED" : "+ SUBSCRIBE"}</button>` : ""}
-            </div>
+            <div style="display:flex;gap:4px;margin-bottom:6px;"><button id="sh-like" class="gtag-btn" style="flex:1;font-size:6px;padding:4px;color:${likesSet.has(meKey) ? "#ff4466" : "#fff"};">LIKE (${likesSet.size})</button>${short.authorKey !== meKey ? `<button id="sh-sub" class="gtag-btn" style="flex:1;font-size:6px;padding:4px;">${isSubbed ? "SUBSCRIBED" : "+ SUBSCRIBE"}</button>` : ""}</div>
             <div style="font-size:6px;color:#f472b6;margin-bottom:4px;">COMMENTS (${cmts.length})</div>
             <div id="sh-cmts" style="max-height:105px;overflow-y:auto;display:flex;flex-direction:column;gap:3px;"></div>
           </div>
-          <div style="display:flex;gap:4px;">
-            <input id="sh-cmt-in" type="text" maxlength="150" placeholder="Add a comment..." style="flex:1;background:#000;border:1px solid #831843;color:#fff;font-size:6px;padding:4px;" />
-            <button id="sh-cmt-btn" class="gtag-btn" style="font-size:6px;padding:3px 6px;">POST</button>
-          </div>
+          <div style="display:flex;gap:4px;"><input id="sh-cmt-in" type="text" maxlength="150" placeholder="Add a comment..." style="flex:1;background:#000;border:1px solid #831843;color:#fff;font-size:6px;padding:4px;" /><button id="sh-cmt-btn" class="gtag-btn" style="font-size:6px;padding:3px 6px;">POST</button></div>
         </div>
       </div>`;
 
@@ -357,11 +346,8 @@
     container.querySelector("#sh-prev").onclick = () => { currentShortIndex = (currentShortIndex - 1 + videos.length) % videos.length; window.renderMonkeGramApp(true); };
     container.querySelector("#sh-next").onclick = () => { currentShortIndex = (currentShortIndex + 1) % videos.length; window.renderMonkeGramApp(true); };
     container.querySelector("#sh-like").onclick = () => toggleLikePost(short.id);
-    const subBtn = container.querySelector("#sh-sub");
-    if (subBtn) subBtn.onclick = () => toggleSubscribeCreator(short.authorKey, short.authorName);
-
-    const cmtsBox = container.querySelector("#sh-cmts");
-    if (!cmts.length) cmtsBox.innerHTML = `<div style="font-size:5.5px;color:#9ca3af;">NO COMMENTS YET</div>`;
+    const subBtn = container.querySelector("#sh-sub"); if (subBtn) subBtn.onclick = () => toggleSubscribeCreator(short.authorKey, short.authorName);
+    const cmtsBox = container.querySelector("#sh-cmts"); if (!cmts.length) cmtsBox.innerHTML = `<div style="font-size:5.5px;color:#9ca3af;">NO COMMENTS YET</div>`;
     cmts.forEach((c) => { const d = document.createElement("div"); d.style.cssText = "font-size:5.5px;color:#fbcfe8;background:rgba(0,0,0,0.5);padding:3px;"; d.textContent = `@${c.authorName}: ${c.text}`; cmtsBox.appendChild(d); });
     container.querySelector("#sh-cmt-btn").onclick = () => { const v = container.querySelector("#sh-cmt-in").value; if (v.trim()) submitPostComment(short.id, v); };
   }
@@ -369,18 +355,11 @@
   async function renderCreatePostTab(container) {
     const galleryItems = (await window.getAllGalleryItems?.()) || [];
     const opts = [`<option value="">TEXT BLOG ONLY (NO MEDIA)</option>`].concat(galleryItems.map((g) => `<option value="${g.id}" ${g.id === composerMediaId ? "selected" : ""}>${g.title} (${g.type.toUpperCase()})</option>`)).join("");
-    container.innerHTML = `
-      <div style="border:1px solid #ff66cc;background:rgba(16,6,14,0.92);padding:8px;display:flex;flex-direction:column;gap:6px;">
-        <div style="font-size:7.5px;color:#ff66cc;">CREATE GLOBAL MONKEGRAM POST</div>
-        <input id="mg-new-title" type="text" maxlength="48" placeholder="POST OR VIDEO TITLE..." style="background:#050205;border:1px solid #831843;color:#fff;font-family:inherit;font-size:6.5px;padding:5px;" />
-        <textarea id="mg-new-body" rows="3" maxlength="600" placeholder="WRITE BLOG TEXT OR DESCRIPTION..." style="background:#050205;border:1px solid #831843;color:#fff;font-family:inherit;font-size:6.5px;padding:5px;resize:none;"></textarea>
-        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-          <select id="mg-media-sel" class="gtag-select" style="flex:1;font-size:6px;">${opts}</select>
-          <label style="font-size:6px;color:#ffe135;display:flex;align-items:center;gap:4px;"><input id="mg-is-short" type="checkbox" checked /> SHOW IN SHORTS</label>
-        </div>
-        <button id="mg-publish-btn" class="gtag-btn vip-tab-btn" style="font-size:7px;padding:6px;">PUBLISH PERMANENTLY</button>
-      </div>`;
-    container.querySelector("#mg-publish-btn").onclick = () => publishMonkeGramPost(container.querySelector("#mg-new-title").value, container.querySelector("#mg-new-body").value, container.querySelector("#mg-media-sel").value, container.querySelector("#mg-is-short").checked);
+    container.innerHTML = `<div style="border:1px solid #ff66cc;background:rgba(16,6,14,0.92);padding:8px;display:flex;flex-direction:column;gap:6px;"><div style="font-size:7.5px;color:#ff66cc;">CREATE GLOBAL MONKEGRAM POST</div><input id="mg-new-title" type="text" maxlength="48" placeholder="POST OR VIDEO TITLE..." style="background:#050205;border:1px solid #831843;color:#fff;font-family:inherit;font-size:6.5px;padding:5px;" /><textarea id="mg-new-body" rows="3" maxlength="600" placeholder="WRITE BLOG TEXT OR DESCRIPTION..." style="background:#050205;border:1px solid #831843;color:#fff;font-family:inherit;font-size:6.5px;padding:5px;resize:none;"></textarea><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;"><select id="mg-media-sel" class="gtag-select" style="flex:1;font-size:6px;">${opts}</select><label id="mg-short-wrap" style="font-size:6px;color:#ffe135;display:flex;align-items:center;gap:4px;"><input id="mg-is-short" type="checkbox" /> SHOW IN SHORTS</label></div><button id="mg-publish-btn" class="gtag-btn vip-tab-btn" style="font-size:7px;padding:6px;">PUBLISH PERMANENTLY</button></div>`;
+    const mediaSel = container.querySelector("#mg-media-sel"), shortChk = container.querySelector("#mg-is-short"), shortWrap = container.querySelector("#mg-short-wrap");
+    const syncShortBox = () => { const chosen = galleryItems.find((g) => g.id === mediaSel.value); const isVid = chosen?.type === "video"; shortChk.checked = isVid; shortChk.disabled = !isVid; shortWrap.style.opacity = isVid ? "1" : "0.4"; };
+    mediaSel.onchange = syncShortBox; syncShortBox();
+    container.querySelector("#mg-publish-btn").onclick = () => publishMonkeGramPost(container.querySelector("#mg-new-title").value, container.querySelector("#mg-new-body").value, mediaSel.value, shortChk.checked);
   }
 
   async function renderProfileTab(container, postsArr) {
@@ -390,15 +369,8 @@
     let subsCount = 0; allSubs.forEach((s) => { if (s.has(targetKey)) subsCount++; });
     const totalLikes = userPosts.reduce((sum, p) => sum + (allLikes.get(p.id)?.size || 0), 0);
     const isSubbed = (allSubs.get(meKey) || new Set()).has(targetKey);
-
-    container.innerHTML = `
-      <div style="border:1px solid #ff66cc;background:rgba(16,6,14,0.92);padding:8px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;">
-        <div><div style="font-size:8px;color:#ff66cc;">@${dispName}</div><div style="font-size:6px;color:#fbcfe8;margin-top:3px;">${subsCount} SUBSCRIBERS • ${userPosts.length} POSTS • ${totalLikes} LIKES</div></div>
-        ${targetKey !== meKey ? `<button id="prof-sub-btn" class="gtag-btn" style="font-size:6.5px;">${isSubbed ? "SUBSCRIBED" : "+ SUBSCRIBE"}</button>` : ""}
-      </div>
-      <div id="prof-posts-wrap"></div>`;
-    const subBtn = container.querySelector("#prof-sub-btn");
-    if (subBtn) subBtn.onclick = () => toggleSubscribeCreator(targetKey, dispName);
+    container.innerHTML = `<div style="border:1px solid #ff66cc;background:rgba(16,6,14,0.92);padding:8px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;"><div><div style="font-size:8px;color:#ff66cc;">@${dispName}</div><div style="font-size:6px;color:#fbcfe8;margin-top:3px;">${subsCount} SUBSCRIBERS • ${userPosts.length} POSTS • ${totalLikes} LIKES</div></div>${targetKey !== meKey ? `<button id="prof-sub-btn" class="gtag-btn" style="font-size:6.5px;">${isSubbed ? "SUBSCRIBED" : "+ SUBSCRIBE"}</button>` : ""}</div><div id="prof-posts-wrap"></div>`;
+    const subBtn = container.querySelector("#prof-sub-btn"); if (subBtn) subBtn.onclick = () => toggleSubscribeCreator(targetKey, dispName);
     await renderFeedTab(container.querySelector("#prof-posts-wrap"), userPosts);
   }
 })();
