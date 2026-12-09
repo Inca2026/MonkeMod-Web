@@ -134,6 +134,21 @@
     window.triggerModToast?.("CLEAN SNAPSHOT", "SAVED TO GALLERY (NO CRT SCANLINES).");
     if (!document.getElementById("tab-gallery")?.classList.contains("gtag-hidden")) window.renderGalleryApp?.();
   };
+  function captureUnityGameAudioTracks() {
+    const tracks = [];
+    const nodes = Array.isArray(window.__unityGainNodes) ? window.__unityGainNodes : [];
+    nodes.forEach(({ ctx, masterGain }) => {
+      try {
+        if (ctx && masterGain && typeof ctx.createMediaStreamDestination === "function") {
+          const dest = ctx.createMediaStreamDestination();
+          masterGain.connect(dest);
+          dest.stream.getAudioTracks().forEach((tr) => tracks.push(tr));
+        }
+      } catch (_) {}
+    });
+    return tracks;
+  }
+
   window.toggleCleanScreenRecord = async function () {
     const recPill = document.getElementById("gtag-rec-indicator");
     const recTimer = document.getElementById("gtag-rec-timer");
@@ -153,9 +168,16 @@
 
     try {
       const stream = unityCanvas.captureStream(30);
-      const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp9") ? "video/webm;codecs=vp9" : "video/webm";
+      const audioTracks = captureUnityGameAudioTracks();
+      audioTracks.forEach((tr) => stream.addTrack(tr));
+
+      const mimeType = MediaRecorder.isTypeSupported("video/webm;codecs=vp9,opus")
+        ? "video/webm;codecs=vp9,opus"
+        : MediaRecorder.isTypeSupported("video/webm") ? "video/webm" : "";
       recordingChunks = [];
-      activeRecorder = new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 1800000 });
+      activeRecorder = mimeType
+        ? new MediaRecorder(stream, { mimeType, videoBitsPerSecond: 1800000 })
+        : new MediaRecorder(stream);
 
       activeRecorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) recordingChunks.push(ev.data); };
       activeRecorder.onstop = async () => {
@@ -169,7 +191,7 @@
           room: window.currentPhotonTelemetry?.code || "NONE"
         });
         window.playTerminalSfx?.("open");
-        window.triggerModToast?.("CLIP SAVED", `RECORDED ${durationSec}S VIDEO TO GALLERY!`);
+        window.triggerModToast?.("CLIP SAVED", `RECORDED ${durationSec}S VIDEO + AUDIO!`);
         if (!document.getElementById("tab-gallery")?.classList.contains("gtag-hidden")) window.renderGalleryApp?.();
       };
 
@@ -183,7 +205,7 @@
         if (recTimer) recTimer.textContent = `${String(Math.floor(sec / 60)).padStart(2, "0")}:${String(sec % 60).padStart(2, "0")}`;
       }, 500);
       window.playTerminalSfx?.("open");
-      window.triggerModToast?.("RECORDING STARTED", "CLEAN CAPTURE (NO CRT) • PRESS [R] TO STOP");
+      window.triggerModToast?.("RECORDING STARTED", audioTracks.length ? "VIDEO + GAME AUDIO (NO CRT)" : "VIDEO CAPTURE (NO CRT)");
     } catch (_) {
       window.triggerModToast?.("RECORD ERROR", "FAILED TO START SCREEN RECORDER.");
     }
