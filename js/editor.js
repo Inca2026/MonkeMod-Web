@@ -7,42 +7,42 @@
     { id: "lava_chase", name: "LAVA CHASE (140 BPM)", bpm: 140, notes: [146.8, 174.6, 220.0, 293.7, 261.6, 220.0] },
     { id: "forest_hop", name: "FOREST HOP (118 BPM)", bpm: 118, notes: [329.6, 392.0, 523.3, 659.3, 523.3, 392.0] }
   ];
-
   const SFX_LIST = ["none", "tag", "roundstart", "monke", "lava", "computer", "win", "banshee", "airhorn", "shinyrock"];
 
   let project = {
-    title: "MY MONKE EDIT",
-    clips: [],
-    texts: [],
-    stickers: [],
-    filter: "none",
-    overlay: "none",
-    brightness: 100,
-    contrast: 100,
-    saturation: 100,
-    clipVolume: 100,
-    bgMusic: "none",
-    bgVolume: 55,
-    sfxCue: "none",
-    sfxTime: 0.5
+    title: "MY MONKE EDIT", clips: [], texts: [], stickers: [],
+    filter: "none", overlay: "none", brightness: 100, contrast: 100, saturation: 100,
+    clipVolume: 100, bgMusic: "none", bgVolume: 55, sfxCue: "none", sfxTime: 0.5
   };
 
-  let activeTab = "clips";
-  let selectedClipIdx = 0;
-  let selectedTextIdx = -1;
-  let isPlaying = false;
-  let isRendering = false;
-  let playheadSec = 0;
-  let lastTickMs = 0;
-  let rafId = null;
-  let bgmTimer = null;
-  let sfxPlayedInPass = false;
-
+  let activeTab = "clips", selectedClipIdx = 0, playheadSec = 0, lastTickMs = 0;
+  let isPlaying = false, isRendering = false, rafId = null, bgmTimer = null, sfxPlayedInPass = false;
+  let activeVidEl = null, activeClipId = "", draggingItem = null;
+  let customEmojis = [];
   const mediaCache = new Map();
+  const stickerImgCache = new Map();
+
+  async function loadMonkeEmojisForEditor() {
+    if (customEmojis.length) return customEmojis;
+    try {
+      const res = await fetch(`./emoji/emojis.json?t=${Date.now()}`, { cache: "no-store" });
+      if (res.ok) {
+        const list = await res.json();
+        if (Array.isArray(list)) {
+          customEmojis = list.filter((e) => e?.name && e?.file).map((e) => ({ name: e.name, src: `emoji/${e.file}` }));
+          customEmojis.forEach((em) => {
+            const img = new Image();
+            img.src = em.src;
+            stickerImgCache.set(em.src, img);
+          });
+        }
+      }
+    } catch (_) {}
+    return customEmojis;
+  }
 
   function getTotalDuration() {
-    if (!project.clips.length) return 0;
-    return project.clips.reduce((acc, c) => acc + Math.max(0.2, ((c.trimEnd - c.trimStart) / (c.speed || 1))), 0);
+    return project.clips.reduce((acc, c) => acc + Math.max(0.15, (c.trimEnd - c.trimStart) / (c.speed || 1)), 0);
   }
 
   async function ensureMediaElement(galleryItem) {
@@ -51,65 +51,53 @@
     const url = URL.createObjectURL(galleryItem.blob);
     if (galleryItem.type === "video") {
       const vid = document.createElement("video");
-      vid.src = url;
-      vid.playsInline = true;
-      vid.preload = "auto";
-      await new Promise((r) => {
-        vid.onloadedmetadata = () => r();
-        vid.onerror = () => r();
-      });
+      vid.src = url; vid.playsInline = true; vid.preload = "auto";
+      await new Promise((r) => { vid.onloadedmetadata = r; vid.onerror = r; });
       const dur = Number.isFinite(vid.duration) && vid.duration > 0 ? vid.duration : (galleryItem.duration || 4);
       const entry = { type: "video", el: vid, url, duration: dur };
       mediaCache.set(galleryItem.id, entry);
       return entry;
-    } else {
-      const img = new Image();
-      img.src = url;
-      await new Promise((r) => { img.onload = () => r(); img.onerror = () => r(); });
-      const entry = { type: "image", el: img, url, duration: 3.0 };
-      mediaCache.set(galleryItem.id, entry);
-      return entry;
     }
+    const img = new Image();
+    img.src = url;
+    await new Promise((r) => { img.onload = r; img.onerror = r; });
+    const entry = { type: "image", el: img, url, duration: 3.0 };
+    mediaCache.set(galleryItem.id, entry);
+    return entry;
   }
   window.openMediaInStudioEditor = async function (galleryId) {
     const item = await window.getGalleryItemById?.(galleryId);
-    if (!item) return;
     const loaded = await ensureMediaElement(item);
     if (!loaded) return;
-    project.clips = [{
-      id: `clip_${Date.now()}`,
-      galleryId: item.id,
-      title: item.title,
-      type: item.type,
-      duration: loaded.duration,
-      trimStart: 0,
-      trimEnd: loaded.duration,
-      speed: 1.0,
-      transition: "cut"
-    }];
-    selectedClipIdx = 0;
-    playheadSec = 0;
-    sfxPlayedInPass = false;
+    project.clips = [{ id: `c_${Date.now()}`, galleryId: item.id, title: item.title, type: item.type, duration: loaded.duration, trimStart: 0, trimEnd: loaded.duration, speed: 1.0, transition: "cut" }];
+    selectedClipIdx = 0; playheadSec = 0;
     window.openGorillaApp?.("editor");
   };
 
   async function appendClipFromGallery(galleryId) {
     const item = await window.getGalleryItemById?.(galleryId);
-    if (!item) return;
     const loaded = await ensureMediaElement(item);
     if (!loaded) return;
-    project.clips.push({
-      id: `clip_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`,
-      galleryId: item.id,
-      title: item.title,
-      type: item.type,
-      duration: loaded.duration,
-      trimStart: 0,
-      trimEnd: loaded.duration,
-      speed: 1.0,
-      transition: "crossfade"
-    });
+    project.clips.push({ id: `c_${Date.now()}_${Math.random().toString(36).slice(2, 5)}`, galleryId: item.id, title: item.title, type: item.type, duration: loaded.duration, trimStart: 0, trimEnd: loaded.duration, speed: 1.0, transition: "crossfade" });
     selectedClipIdx = project.clips.length - 1;
+    window.renderStudioEditorApp?.();
+  }
+
+  function splitClipAtPlayhead() {
+    const slot = getClipAtTimelineTime(playheadSec);
+    if (!slot) return;
+    const c = slot.clip;
+    const splitPoint = c.trimStart + slot.localTime * (c.speed || 1);
+    if (splitPoint - c.trimStart < 0.25 || c.trimEnd - splitPoint < 0.25) {
+      window.triggerModToast?.("SPLIT CLIP", "MOVE PLAYHEAD FURTHER INSIDE THE CLIP.");
+      return;
+    }
+    const leftClip = { ...c, id: `c_${Date.now()}_a`, trimEnd: Number(splitPoint.toFixed(2)) };
+    const rightClip = { ...c, id: `c_${Date.now()}_b`, trimStart: Number(splitPoint.toFixed(2)), transition: "cut" };
+    project.clips.splice(slot.index, 1, leftClip, rightClip);
+    selectedClipIdx = slot.index + 1;
+    window.playTerminalSfx?.("click");
+    window.triggerModToast?.("CLIP SPLIT", "CUT INTO 2 CLIPS — REMOVE UNWANTED SECTION!");
     window.renderStudioEditorApp?.();
   }
 
@@ -123,37 +111,28 @@
     const ctx = audioCtx || new Ctx();
     window.__isGorillaOsAudio = false;
     let step = 0;
-    const beatMs = Math.round(60000 / track.bpm);
     bgmTimer = setInterval(() => {
       if (!isPlaying && !isRendering) { stopBgmSynth(); return; }
       try {
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
+        const osc = ctx.createOscillator(), gain = ctx.createGain();
         osc.type = step % 4 === 0 ? "triangle" : "square";
         osc.frequency.value = track.notes[step % track.notes.length];
-        const vol = (project.bgVolume / 100) * 0.12;
-        gain.gain.setValueAtTime(vol, ctx.currentTime);
+        gain.gain.setValueAtTime((project.bgVolume / 100) * 0.12, ctx.currentTime);
         gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.18);
-        osc.connect(gain);
-        gain.connect(destNode || ctx.destination);
-        osc.start();
-        osc.stop(ctx.currentTime + 0.19);
+        osc.connect(gain); gain.connect(destNode || ctx.destination);
+        osc.start(); osc.stop(ctx.currentTime + 0.19);
         step += 1;
       } catch (_) {}
-    }, beatMs);
+    }, Math.round(60000 / track.bpm));
   }
 
-  function stopBgmSynth() {
-    if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; }
-  }
+  function stopBgmSynth() { if (bgmTimer) { clearInterval(bgmTimer); bgmTimer = null; } }
   function getClipAtTimelineTime(tSec) {
     let cursor = 0;
     for (let i = 0; i < project.clips.length; i++) {
       const c = project.clips[i];
-      const len = Math.max(0.2, (c.trimEnd - c.trimStart) / (c.speed || 1));
-      if (tSec >= cursor && tSec <= cursor + len) {
-        return { clip: c, index: i, localTime: tSec - cursor, clipLength: len };
-      }
+      const len = Math.max(0.15, (c.trimEnd - c.trimStart) / (c.speed || 1));
+      if (tSec >= cursor && tSec <= cursor + len) return { clip: c, index: i, localTime: tSec - cursor, clipLength: len };
       cursor += len;
     }
     const last = project.clips[project.clips.length - 1];
@@ -161,11 +140,7 @@
   }
 
   function buildCanvasFilterString() {
-    const parts = [
-      `brightness(${project.brightness}%)`,
-      `contrast(${project.contrast}%)`,
-      `saturate(${project.saturation}%)`
-    ];
+    const parts = [`brightness(${project.brightness}%)`, `contrast(${project.contrast}%)`, `saturate(${project.saturation}%)`];
     if (project.filter === "nightvision") parts.push("hue-rotate(95deg) saturate(220%) contrast(135%)");
     else if (project.filter === "lavavision") parts.push("hue-rotate(-35deg) saturate(260%) contrast(140%)");
     else if (project.filter === "gameboy") parts.push("grayscale(100%) sepia(100%) hue-rotate(55deg) contrast(145%)");
@@ -174,7 +149,31 @@
     return parts.join(" ");
   }
 
-  function paintEditorFrame(canvas, tSec) {
+  function syncActiveVideoPlayback(slot, forceSeek = false) {
+    if (!slot) return;
+    const media = mediaCache.get(slot.clip.galleryId);
+    if (!media || media.type !== "video") {
+      if (activeVidEl && !activeVidEl.paused) activeVidEl.pause();
+      activeVidEl = null; activeClipId = "";
+      return;
+    }
+    const vid = media.el;
+    vid.volume = Math.max(0, Math.min(1, (project.clipVolume ?? 100) / 100));
+    vid.playbackRate = slot.clip.speed || 1;
+    const targetTime = Math.min(slot.clip.trimEnd, slot.clip.trimStart + slot.localTime * (slot.clip.speed || 1));
+
+    if (activeVidEl && activeVidEl !== vid && !activeVidEl.paused) activeVidEl.pause();
+    activeVidEl = vid;
+
+    if (forceSeek || activeClipId !== slot.clip.id || Math.abs(vid.currentTime - targetTime) > 0.35) {
+      activeClipId = slot.clip.id;
+      try { vid.currentTime = targetTime; } catch (_) {}
+    }
+    if ((isPlaying || isRendering) && vid.paused) vid.play().catch(() => {});
+    else if (!isPlaying && !isRendering && !vid.paused) vid.pause();
+  }
+
+  function paintEditorFrame(canvas, tSec, forceSeek = false) {
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
     const w = canvas.width, h = canvas.height;
@@ -184,113 +183,75 @@
 
     const slot = getClipAtTimelineTime(tSec);
     if (slot) {
+      syncActiveVideoPlayback(slot, forceSeek);
       const media = mediaCache.get(slot.clip.galleryId);
       ctx.filter = buildCanvasFilterString();
-      if (media?.el) {
-        if (media.type === "video") {
-          const targetVidTime = Math.min(slot.clip.trimEnd, slot.clip.trimStart + slot.localTime * (slot.clip.speed || 1));
-          if (Math.abs(media.el.currentTime - targetVidTime) > 0.12) {
-            try { media.el.currentTime = targetVidTime; } catch (_) {}
-          }
-        }
-        try { ctx.drawImage(media.el, 0, 0, w, h); } catch (_) {}
-      }
+      if (media?.el) { try { ctx.drawImage(media.el, 0, 0, w, h); } catch (_) {} }
       ctx.filter = "none";
 
-      // Clip Transition Effect (first 0.45s of clip)
-      if (slot.localTime < 0.45 && slot.clip.transition !== "cut") {
-        const p = 1 - slot.localTime / 0.45;
-        if (slot.clip.transition === "crossfade") {
-          ctx.fillStyle = `rgba(0, 0, 0, ${p.toFixed(2)})`;
-          ctx.fillRect(0, 0, w, h);
-        } else if (slot.clip.transition === "flash") {
-          ctx.fillStyle = `rgba(255, 255, 255, ${p.toFixed(2)})`;
-          ctx.fillRect(0, 0, w, h);
-        } else if (slot.clip.transition === "wipe") {
-          ctx.fillStyle = "#081408";
-          ctx.fillRect(0, 0, w * p, h);
-        }
+      if (slot.localTime < 0.4 && slot.clip.transition !== "cut") {
+        const p = 1 - slot.localTime / 0.4;
+        if (slot.clip.transition === "crossfade") { ctx.fillStyle = `rgba(0,0,0,${p.toFixed(2)})`; ctx.fillRect(0, 0, w, h); }
+        else if (slot.clip.transition === "flash") { ctx.fillStyle = `rgba(255,255,255,${p.toFixed(2)})`; ctx.fillRect(0, 0, w, h); }
+        else if (slot.clip.transition === "wipe") { ctx.fillStyle = "#081408"; ctx.fillRect(0, 0, w * p, h); }
       }
     }
-    // Overlays
-    if (project.overlay === "cinematic") {
-      ctx.fillStyle = "#000";
-      ctx.fillRect(0, 0, w, h * 0.12);
-      ctx.fillRect(0, h * 0.88, w, h * 0.12);
-    } else if (project.overlay === "vhs") {
-      ctx.fillStyle = "rgba(51, 255, 51, 0.08)";
+    if (project.overlay === "cinematic") { ctx.fillStyle = "#000"; ctx.fillRect(0, 0, w, h * 0.12); ctx.fillRect(0, h * 0.88, w, h * 0.12); }
+    else if (project.overlay === "vhs") {
+      ctx.fillStyle = "rgba(51,255,51,0.08)";
       for (let y = 0; y < h; y += 4) ctx.fillRect(0, y, w, 1.5);
-      ctx.fillStyle = "#33ff33";
-      ctx.font = "bold 11px monospace";
-      ctx.fillText(`PLAY ▶ ${tSec.toFixed(1)}S`, 12, 20);
+      ctx.fillStyle = "#33ff33"; ctx.font = "bold 11px monospace"; ctx.fillText(`PLAY ▶ ${tSec.toFixed(1)}S`, 12, 20);
     } else if (project.overlay === "rec_hud") {
-      ctx.strokeStyle = "#33ff33";
-      ctx.lineWidth = 2;
-      ctx.strokeRect(8, 8, w - 16, h - 16);
-      ctx.fillStyle = "#ff4444";
-      ctx.font = "bold 11px monospace";
-      ctx.fillText("● REC // GORILLA STUDIO", 16, 24);
+      ctx.strokeStyle = "#33ff33"; ctx.lineWidth = 2; ctx.strokeRect(8, 8, w - 16, h - 16);
+      ctx.fillStyle = "#ff4444"; ctx.font = "bold 11px monospace"; ctx.fillText("● REC // GORILLA STUDIO", 16, 24);
     }
 
-    // Time-Windowed On-Screen Text (Supports Cutting Out Text at Exact Times)
     project.texts.forEach((txt) => {
       if (tSec < (txt.start ?? 0) || tSec > (txt.end ?? 999)) return;
-      const px = ((txt.x ?? 50) / 100) * w;
-      const py = ((txt.y ?? 50) / 100) * h;
-      ctx.font = `bold ${txt.size || 20}px 'Press Start 2P', monospace`;
+      const px = ((txt.x ?? 50) / 100) * w, py = ((txt.y ?? 50) / 100) * h;
+      ctx.font = `bold ${txt.size || 18}px 'Press Start 2P', monospace`;
       ctx.textAlign = "center";
       if (txt.bg) {
-        const metrics = ctx.measureText(txt.text || "");
-        const pad = 8;
-        ctx.fillStyle = "rgba(0, 0, 0, 0.72)";
-        ctx.fillRect(px - metrics.width / 2 - pad, py - (txt.size || 20), metrics.width + pad * 2, (txt.size || 20) + 10);
+        const m = ctx.measureText(txt.text || "");
+        ctx.fillStyle = "rgba(0,0,0,0.72)";
+        ctx.fillRect(px - m.width / 2 - 6, py - (txt.size || 18), m.width + 12, (txt.size || 18) + 8);
       }
-      ctx.fillStyle = "#000";
-      ctx.fillText(txt.text || "", px + 2, py + 2);
-      ctx.fillStyle = txt.color || "#ffffff";
-      ctx.fillText(txt.text || "", px, py);
+      ctx.fillStyle = "#000"; ctx.fillText(txt.text || "", px + 2, py + 2);
+      ctx.fillStyle = txt.color || "#ffffff"; ctx.fillText(txt.text || "", px, py);
     });
 
-    // Emoji Stickers
     project.stickers.forEach((st) => {
       if (tSec < (st.start ?? 0) || tSec > (st.end ?? 999)) return;
-      ctx.font = `${st.size || 28}px sans-serif`;
-      ctx.textAlign = "center";
-      ctx.fillText(st.emoji || "🦍", ((st.x ?? 50) / 100) * w, ((st.y ?? 50) / 100) * h);
+      const px = ((st.x ?? 50) / 100) * w, py = ((st.y ?? 50) / 100) * h, sz = st.size || 42;
+      const img = st.src ? stickerImgCache.get(st.src) : null;
+      if (img && img.complete && img.naturalWidth > 0) ctx.drawImage(img, px - sz / 2, py - sz / 2, sz, sz);
+      else { ctx.font = `${sz}px sans-serif`; ctx.textAlign = "center"; ctx.fillText(st.emoji || "🦍", px, py); }
     });
-
     ctx.restore();
   }
 
   async function renderAndExportProject(postAfterRender = false) {
-    if (!project.clips.length || isRendering) {
-      window.triggerModToast?.("STUDIO EDITOR", "ADD AT LEAST ONE CLIP FIRST.");
-      return;
-    }
-    isPlaying = false;
+    if (!project.clips.length || isRendering) { window.triggerModToast?.("STUDIO EDITOR", "ADD AT LEAST ONE CLIP FIRST."); return; }
+    stopPlaybackLoop();
     isRendering = true;
     const totalDur = Math.max(0.5, getTotalDuration());
     const renderCanvas = document.createElement("canvas");
-    renderCanvas.width = 640;
-    renderCanvas.height = 360;
-
+    renderCanvas.width = 640; renderCanvas.height = 360;
     const stream = renderCanvas.captureStream(30);
+
     const Ctx = window.AudioContext || window.webkitAudioContext;
     let audioCtx = null, dest = null;
     if (Ctx) {
-      window.__isGorillaOsAudio = true;
-      audioCtx = new Ctx();
-      window.__isGorillaOsAudio = false;
+      window.__isGorillaOsAudio = true; audioCtx = new Ctx(); window.__isGorillaOsAudio = false;
       dest = audioCtx.createMediaStreamDestination();
       dest.stream.getAudioTracks().forEach((tr) => stream.addTrack(tr));
       startBgmSynth(dest, audioCtx);
     }
 
     const chunks = [];
-    const recorder = new MediaRecorder(stream, { mimeType: "video/webm", videoBitsPerSecond: 1600000 });
+    const recorder = new MediaRecorder(stream, { mimeType: "video/webm", videoBitsPerSecond: 1800000 });
     recorder.ondataavailable = (e) => { if (e.data?.size > 0) chunks.push(e.data); };
-
-    const donePromise = new Promise((resolve) => { recorder.onstop = resolve; });
+    const donePromise = new Promise((r) => { recorder.onstop = r; });
     recorder.start(200);
     window.triggerModToast?.("RENDERING VIDEO", `EXPORTING ${totalDur.toFixed(1)}S EDIT...`);
 
@@ -299,15 +260,13 @@
     while (true) {
       const elapsed = (performance.now() - startMs) / 1000;
       if (elapsed >= totalDur) break;
-      if (!sfxDone && project.sfxCue !== "none" && elapsed >= (project.sfxTime || 0)) {
-        sfxDone = true;
-        window.playMonkeSound?.(project.sfxCue, false);
-      }
-      paintEditorFrame(renderCanvas, elapsed);
-      await new Promise((r) => setTimeout(r, 33));
+      if (!sfxDone && project.sfxCue !== "none" && elapsed >= (project.sfxTime || 0)) { sfxDone = true; window.playMonkeSound?.(project.sfxCue, false); }
+      paintEditorFrame(renderCanvas, elapsed, false);
+      await new Promise((r) => setTimeout(r, 16));
     }
 
     stopBgmSynth();
+    if (activeVidEl && !activeVidEl.paused) activeVidEl.pause();
     recorder.stop();
     await donePromise;
     stream.getTracks().forEach((t) => t.stop());
@@ -320,30 +279,19 @@
     await new Promise((resolve) => {
       dbReq.onsuccess = () => {
         const tx = dbReq.result.transaction("captures", "readwrite");
-        tx.objectStore("captures").put({
-          id, type: "video", title: project.title || "MONKE_EDIT",
-          blob: finalBlob, mime: "video/webm", duration: Math.round(totalDur),
-          createdAt: Date.now(), room: window.currentPhotonTelemetry?.code || "STUDIO"
-        });
-        tx.oncomplete = resolve;
-        tx.onerror = resolve;
+        tx.objectStore("captures").put({ id, type: "video", title: project.title || "MONKE_EDIT", blob: finalBlob, mime: "video/webm", duration: Math.round(totalDur), createdAt: Date.now(), room: "STUDIO" });
+        tx.oncomplete = resolve; tx.onerror = resolve;
       };
       dbReq.onerror = resolve;
     });
-
     window.playTerminalSfx?.("open");
     window.triggerModToast?.("EXPORT COMPLETE", "SAVED TO GALLERY!");
-    if (postAfterRender && typeof window.openMonkeGramComposerWithItem === "function") {
-      window.openMonkeGramComposerWithItem(id);
-    } else {
-      window.openGorillaApp?.("gallery");
-    }
+    if (postAfterRender && typeof window.openMonkeGramComposerWithItem === "function") window.openMonkeGramComposerWithItem(id);
+    else window.openGorillaApp?.("gallery");
   }
   function startPlaybackLoop() {
     if (isPlaying) return;
-    isPlaying = true;
-    lastTickMs = performance.now();
-    sfxPlayedInPass = false;
+    isPlaying = true; lastTickMs = performance.now(); sfxPlayedInPass = false; activeClipId = "";
     startBgmSynth();
 
     function step(now) {
@@ -352,18 +300,11 @@
       lastTickMs = now;
       const total = getTotalDuration();
       playheadSec += dt;
-      if (playheadSec >= total) {
-        playheadSec = 0;
-        sfxPlayedInPass = false;
-      }
-      if (!sfxPlayedInPass && project.sfxCue !== "none" && playheadSec >= (project.sfxTime || 0)) {
-        sfxPlayedInPass = true;
-        window.playMonkeSound?.(project.sfxCue);
-      }
+      if (playheadSec >= total) { playheadSec = 0; sfxPlayedInPass = false; activeClipId = ""; }
+      if (!sfxPlayedInPass && project.sfxCue !== "none" && playheadSec >= (project.sfxTime || 0)) { sfxPlayedInPass = true; window.playMonkeSound?.(project.sfxCue); }
       const canvas = document.getElementById("ed-preview-canvas");
-      paintEditorFrame(canvas, playheadSec);
-      const scrub = document.getElementById("ed-scrubber");
-      const timeLbl = document.getElementById("ed-time-lbl");
+      paintEditorFrame(canvas, playheadSec, false);
+      const scrub = document.getElementById("ed-scrubber"), timeLbl = document.getElementById("ed-time-lbl");
       if (scrub) scrub.value = total > 0 ? String((playheadSec / total) * 100) : "0";
       if (timeLbl) timeLbl.textContent = `${playheadSec.toFixed(1)}S / ${total.toFixed(1)}S`;
       rafId = requestAnimationFrame(step);
@@ -372,82 +313,128 @@
   }
 
   function stopPlaybackLoop() {
-    isPlaying = false;
-    stopBgmSynth();
+    isPlaying = false; stopBgmSynth();
+    if (activeVidEl && !activeVidEl.paused) activeVidEl.pause();
     if (rafId) cancelAnimationFrame(rafId);
+  }
+
+  function bindCanvasDrag(canvas) {
+    if (!canvas) return;
+    canvas.onmousedown = (e) => {
+      const r = canvas.getBoundingClientRect();
+      const pctX = ((e.clientX - r.left) / r.width) * 100, pctY = ((e.clientY - r.top) / r.height) * 100;
+      for (let i = project.stickers.length - 1; i >= 0; i--) {
+        const s = project.stickers[i];
+        if (Math.hypot((s.x ?? 50) - pctX, (s.y ?? 50) - pctY) < 14) { draggingItem = s; return; }
+      }
+      for (let i = project.texts.length - 1; i >= 0; i--) {
+        const t = project.texts[i];
+        if (Math.hypot((t.x ?? 50) - pctX, (t.y ?? 50) - pctY) < 18) { draggingItem = t; return; }
+      }
+    };
+    window.onmousemove = (e) => {
+      if (!draggingItem) return;
+      const r = canvas.getBoundingClientRect();
+      draggingItem.x = Math.max(5, Math.min(95, Math.round(((e.clientX - r.left) / r.width) * 100)));
+      draggingItem.y = Math.max(8, Math.min(95, Math.round(((e.clientY - r.top) / r.height) * 100)));
+      paintEditorFrame(canvas, playheadSec, false);
+    };
+    window.onmouseup = () => { draggingItem = null; };
   }
 
   window.renderStudioEditorApp = async function () {
     const root = document.getElementById("editor-app-root");
     if (!root) return;
     stopPlaybackLoop();
+    await loadMonkeEmojisForEditor();
     const galleryItems = (await window.getAllGalleryItems?.()) || [];
     const totalDur = getTotalDuration();
 
     root.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;flex-wrap:wrap;">
-        <input id="ed-proj-title" type="text" maxlength="24" value="${project.title}" style="background:#051005;border:1px solid #f43f5e;color:#fff;font-family:inherit;font-size:7px;padding:4px 6px;width:155px;" />
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:5px;margin-bottom:5px;flex-wrap:wrap;">
+        <input id="ed-proj-title" type="text" maxlength="24" value="${project.title}" style="background:#051005;border:1px solid #f43f5e;color:#fff;font-family:inherit;font-size:6.5px;padding:4px 6px;width:130px;" />
         <div style="display:flex;gap:4px;">
-          <button id="ed-btn-save" class="gtag-btn" style="font-size:6.5px;padding:4px 7px;">💾 SAVE TO GALLERY</button>
-          <button id="ed-btn-post" class="gtag-btn vip-tab-btn" style="font-size:6.5px;padding:4px 7px;">🚀 EXPORT &amp; POST</button>
+          <button id="ed-btn-split" class="gtag-btn" style="font-size:6px;padding:4px 6px;" title="Cut clip at playhead">✂ SPLIT</button>
+          <button id="ed-btn-save" class="gtag-btn" style="font-size:6px;padding:4px 6px;">💾 SAVE</button>
+          <button id="ed-btn-post" class="gtag-btn vip-tab-btn" style="font-size:6px;padding:4px 6px;">🚀 POST</button>
         </div>
       </div>
-      <div style="display:grid;grid-template-columns:1.15fr 1.15fr;gap:8px;height:calc(100% - 32px);min-height:225px;">
+      <div style="display:grid;grid-template-columns:1.15fr 1.15fr;gap:8px;height:calc(100% - 30px);min-height:225px;">
         <div style="border:1px solid #f43f5e;background:#070d12;padding:6px;display:flex;flex-direction:column;justify-content:space-between;">
-          <canvas id="ed-preview-canvas" width="480" height="270" style="width:100%;background:#000;border:1px solid #334155;"></canvas>
-          <div style="display:flex;align-items:center;gap:6px;margin-top:5px;">
-            <button id="ed-play-btn" class="gtag-btn" style="font-size:6.5px;padding:4px 8px;">▶ PLAY</button>
-            <input id="ed-scrubber" type="range" min="0" max="100" step="0.5" value="0" style="flex:1;" />
-            <span id="ed-time-lbl" style="font-size:6px;color:#fda4af;">0.0S / ${totalDur.toFixed(1)}S</span>
+          <canvas id="ed-preview-canvas" width="480" height="270" title="Drag text or Monke emojis directly on video!" style="width:100%;background:#000;border:1px solid #334155;cursor:move;"></canvas>
+          <div style="display:flex;align-items:center;gap:5px;margin-top:4px;">
+            <button id="ed-play-btn" class="gtag-btn" style="font-size:6px;padding:4px 7px;">▶ PLAY</button>
+            <input id="ed-scrubber" type="range" min="0" max="100" step="0.2" value="${totalDur > 0 ? (playheadSec / totalDur) * 100 : 0}" style="flex:1;" />
+            <span id="ed-time-lbl" style="font-size:5.5px;color:#fda4af;">${playheadSec.toFixed(1)}S / ${totalDur.toFixed(1)}S</span>
           </div>
-          <div style="display:flex;gap:4px;margin-top:5px;border-top:1px solid #1e293b;padding-top:5px;overflow-x:auto;" id="ed-timeline-strip"></div>
+          <div id="ed-timeline-strip" style="display:flex;flex-direction:column;gap:3px;margin-top:4px;border-top:1px solid #1e293b;padding-top:4px;max-height:54px;overflow-y:auto;"></div>
         </div>
         <div style="border:1px solid #f43f5e;background:#070d12;padding:6px;display:flex;flex-direction:column;overflow-y:auto;">
-          <div style="display:flex;gap:3px;margin-bottom:6px;flex-wrap:wrap;">
-            <button class="gtag-btn ${activeTab === "clips" ? "active" : ""}" style="font-size:6px;padding:3px 5px;" data-ed-tab="clips">CLIPS</button>
-            <button class="gtag-btn ${activeTab === "text" ? "active" : ""}" style="font-size:6px;padding:3px 5px;" data-ed-tab="text">TEXT CUT</button>
-            <button class="gtag-btn ${activeTab === "fx" ? "active" : ""}" style="font-size:6px;padding:3px 5px;" data-ed-tab="fx">FX &amp; OVERLAY</button>
-            <button class="gtag-btn ${activeTab === "audio" ? "active" : ""}" style="font-size:6px;padding:3px 5px;" data-ed-tab="audio">AUDIO &amp; BGM</button>
+          <div style="display:flex;gap:3px;margin-bottom:5px;flex-wrap:wrap;">
+            <button class="gtag-btn ${activeTab === "clips" ? "active" : ""}" style="font-size:5.5px;padding:3px 5px;" data-ed-tab="clips">CLIPS</button>
+            <button class="gtag-btn ${activeTab === "text" ? "active" : ""}" style="font-size:5.5px;padding:3px 5px;" data-ed-tab="text">TEXT &amp; EMOJIS</button>
+            <button class="gtag-btn ${activeTab === "fx" ? "active" : ""}" style="font-size:5.5px;padding:3px 5px;" data-ed-tab="fx">FX &amp; OVERLAY</button>
+            <button class="gtag-btn ${activeTab === "audio" ? "active" : ""}" style="font-size:5.5px;padding:3px 5px;" data-ed-tab="audio">AUDIO &amp; BGM</button>
           </div>
-          <div id="ed-inspector-body" style="flex:1;overflow-y:auto;font-size:6.5px;"></div>
+          <div id="ed-inspector-body" style="flex:1;overflow-y:auto;font-size:6px;"></div>
         </div>
       </div>`;
 
+    const canvasEl = root.querySelector("#ed-preview-canvas");
+    bindCanvasDrag(canvasEl);
     root.querySelector("#ed-proj-title").oninput = (e) => { project.title = e.target.value || "MY MONKE EDIT"; };
+    root.querySelector("#ed-btn-split").onclick = splitClipAtPlayhead;
     root.querySelector("#ed-btn-save").onclick = () => renderAndExportProject(false);
     root.querySelector("#ed-btn-post").onclick = () => renderAndExportProject(true);
-    root.querySelectorAll("[data-ed-tab]").forEach((b) => {
-      b.onclick = () => { activeTab = b.dataset.edTab; window.renderStudioEditorApp(); };
-    });
+    root.querySelectorAll("[data-ed-tab]").forEach((b) => { b.onclick = () => { activeTab = b.dataset.edTab; window.renderStudioEditorApp(); }; });
 
     const playBtn = root.querySelector("#ed-play-btn");
-    playBtn.onclick = () => {
-      if (isPlaying) { stopPlaybackLoop(); playBtn.textContent = "▶ PLAY"; }
-      else { startPlaybackLoop(); playBtn.textContent = "⏸ PAUSE"; }
-    };
+    playBtn.onclick = () => { if (isPlaying) { stopPlaybackLoop(); playBtn.textContent = "▶ PLAY"; } else { startPlaybackLoop(); playBtn.textContent = "⏸ PAUSE"; } };
     root.querySelector("#ed-scrubber").oninput = (e) => {
-      stopPlaybackLoop();
-      playBtn.textContent = "▶ PLAY";
+      stopPlaybackLoop(); playBtn.textContent = "▶ PLAY";
       playheadSec = (Number(e.target.value) / 100) * getTotalDuration();
-      paintEditorFrame(root.querySelector("#ed-preview-canvas"), playheadSec);
+      paintEditorFrame(canvasEl, playheadSec, true);
       root.querySelector("#ed-time-lbl").textContent = `${playheadSec.toFixed(1)}S / ${getTotalDuration().toFixed(1)}S`;
     };
 
-    renderTimelineStrip(root.querySelector("#ed-timeline-strip"));
+    renderMultiTrackTimeline(root.querySelector("#ed-timeline-strip"));
     renderEditorInspector(root.querySelector("#ed-inspector-body"), galleryItems);
-    paintEditorFrame(root.querySelector("#ed-preview-canvas"), playheadSec);
+    paintEditorFrame(canvasEl, playheadSec, true);
   };
-  function renderTimelineStrip(stripEl) {
+  function renderMultiTrackTimeline(stripEl) {
     if (!stripEl) return;
     stripEl.innerHTML = "";
+    const vidRow = document.createElement("div");
+    vidRow.style.cssText = "display:flex;gap:3px;overflow-x:auto;align-items:center;";
+    vidRow.innerHTML = `<span style="font-size:5px;color:#fda4af;min-width:26px;">VID:</span>`;
     project.clips.forEach((c, idx) => {
       const pill = document.createElement("div");
       const active = idx === selectedClipIdx;
-      pill.style.cssText = `border:1px solid ${active ? "#ffe135" : "#f43f5e"};background:${active ? "#2a0e16" : "#111827"};padding:3px 6px;font-size:6px;color:#fff;cursor:pointer;white-space:nowrap;`;
-      pill.textContent = `#${idx + 1} ${c.title.slice(0, 10)} (${(c.trimEnd - c.trimStart).toFixed(1)}S)`;
+      pill.style.cssText = `border:1px solid ${active ? "#ffe135" : "#f43f5e"};background:${active ? "#3b0d1b" : "#111827"};padding:2px 5px;font-size:5.5px;color:#fff;cursor:pointer;white-space:nowrap;`;
+      pill.textContent = `#${idx + 1} ${c.title.slice(0, 8)} (${(c.trimEnd - c.trimStart).toFixed(1)}S)`;
       pill.onclick = () => { selectedClipIdx = idx; window.renderStudioEditorApp(); };
-      stripEl.appendChild(pill);
+      vidRow.appendChild(pill);
     });
+    stripEl.appendChild(vidRow);
+
+    if (project.texts.length || project.stickers.length) {
+      const fxRow = document.createElement("div");
+      fxRow.style.cssText = "display:flex;gap:3px;overflow-x:auto;align-items:center;";
+      fxRow.innerHTML = `<span style="font-size:5px;color:#38bdf8;min-width:26px;">LAY:</span>`;
+      project.texts.forEach((t, i) => {
+        const b = document.createElement("span");
+        b.style.cssText = "border:1px solid #38bdf8;background:#082032;padding:2px 4px;font-size:5px;color:#bae6fd;white-space:nowrap;";
+        b.textContent = `T${i + 1}:${t.text.slice(0, 7)} (${t.start}-${t.end}S)`;
+        fxRow.appendChild(b);
+      });
+      project.stickers.forEach((s) => {
+        const b = document.createElement("span");
+        b.style.cssText = "border:1px solid #ffe135;background:#292105;padding:2px 4px;font-size:5px;color:#fef08a;white-space:nowrap;";
+        b.textContent = `:${s.name || "emoji"}: (${s.start}-${s.end}S)`;
+        fxRow.appendChild(b);
+      });
+      stripEl.appendChild(fxRow);
+    }
   }
 
   function renderEditorInspector(bodyEl, galleryItems) {
@@ -456,37 +443,26 @@
       const clip = project.clips[selectedClipIdx];
       const opts = galleryItems.map((g) => `<option value="${g.id}">${g.title} (${g.type.toUpperCase()})</option>`).join("");
       bodyEl.innerHTML = `
-        <div style="margin-bottom:6px;display:flex;gap:4px;">
-          <select id="ed-add-sel" class="gtag-select" style="flex:1;font-size:6px;">${opts || "<option value=''>NO GALLERY ITEMS</option>"}</select>
-          <button id="ed-add-clip-btn" class="gtag-btn" style="font-size:6px;">+ COMBINE</button>
+        <div style="margin-bottom:5px;display:flex;gap:4px;">
+          <select id="ed-add-sel" class="gtag-select" style="flex:1;font-size:5.5px;">${opts || "<option value=''>NO GALLERY ITEMS</option>"}</select>
+          <button id="ed-add-clip-btn" class="gtag-btn" style="font-size:5.5px;">+ ADD CLIP</button>
         </div>
         ${clip ? `
-          <div style="border:1px solid #334155;padding:6px;display:flex;flex-direction:column;gap:5px;">
+          <div style="border:1px solid #334155;padding:5px;display:flex;flex-direction:column;gap:4px;">
             <div style="color:#fda4af;">CLIP #${selectedClipIdx + 1}: ${clip.title}</div>
-            <div>TRIM START (${clip.trimStart.toFixed(1)}S): <input id="ed-trim-s" type="range" min="0" max="${clip.duration}" step="0.1" value="${clip.trimStart}" style="width:100%;" /></div>
-            <div>TRIM END (${clip.trimEnd.toFixed(1)}S): <input id="ed-trim-e" type="range" min="0.2" max="${clip.duration}" step="0.1" value="${clip.trimEnd}" style="width:100%;" /></div>
+            <div>IN (${clip.trimStart.toFixed(1)}S): <input id="ed-trim-s" type="range" min="0" max="${clip.duration}" step="0.1" value="${clip.trimStart}" style="width:100%;" /></div>
+            <div>OUT (${clip.trimEnd.toFixed(1)}S): <input id="ed-trim-e" type="range" min="0.2" max="${clip.duration}" step="0.1" value="${clip.trimEnd}" style="width:100%;" /></div>
             <div style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
-              <span>SPD:</span>
-              <select id="ed-spd" class="gtag-select" style="font-size:6px;">
-                <option value="0.5" ${clip.speed === 0.5 ? "selected" : ""}>0.5X</option>
-                <option value="1" ${clip.speed === 1 ? "selected" : ""}>1.0X</option>
-                <option value="1.5" ${clip.speed === 1.5 ? "selected" : ""}>1.5X</option>
-                <option value="2" ${clip.speed === 2 ? "selected" : ""}>2.0X</option>
-              </select>
-              <span>TRN:</span>
-              <select id="ed-trn" class="gtag-select" style="font-size:6px;">
-                <option value="cut" ${clip.transition === "cut" ? "selected" : ""}>CUT</option>
-                <option value="crossfade" ${clip.transition === "crossfade" ? "selected" : ""}>FADE</option>
-                <option value="flash" ${clip.transition === "flash" ? "selected" : ""}>FLASH</option>
-                <option value="wipe" ${clip.transition === "wipe" ? "selected" : ""}>WIPE</option>
-              </select>
+              <span>SPD:</span><select id="ed-spd" class="gtag-select" style="font-size:5.5px;"><option value="0.5" ${clip.speed === 0.5 ? "selected" : ""}>0.5X</option><option value="1" ${clip.speed === 1 ? "selected" : ""}>1X</option><option value="1.5" ${clip.speed === 1.5 ? "selected" : ""}>1.5X</option><option value="2" ${clip.speed === 2 ? "selected" : ""}>2X</option></select>
+              <span>TRN:</span><select id="ed-trn" class="gtag-select" style="font-size:5.5px;"><option value="cut" ${clip.transition === "cut" ? "selected" : ""}>CUT</option><option value="crossfade" ${clip.transition === "crossfade" ? "selected" : ""}>FADE</option><option value="flash" ${clip.transition === "flash" ? "selected" : ""}>FLASH</option><option value="wipe" ${clip.transition === "wipe" ? "selected" : ""}>WIPE</option></select>
             </div>
-            <div style="display:flex;gap:4px;">
-              <button id="ed-mv-l" class="gtag-btn" style="font-size:6px;">&lt; MOVE</button>
-              <button id="ed-mv-r" class="gtag-btn" style="font-size:6px;">MOVE &gt;</button>
-              <button id="ed-del-c" class="gtag-btn modfeat-tab-btn" style="font-size:6px;">REMOVE</button>
+            <div style="display:flex;gap:4px;flex-wrap:wrap;">
+              <button id="ed-mv-l" class="gtag-btn" style="font-size:5.5px;">&lt; MOVE</button>
+              <button id="ed-mv-r" class="gtag-btn" style="font-size:5.5px;">MOVE &gt;</button>
+              <button id="ed-split-2" class="gtag-btn" style="font-size:5.5px;">✂ CUT SECTION</button>
+              <button id="ed-del-c" class="gtag-btn modfeat-tab-btn" style="font-size:5.5px;">DEL</button>
             </div>
-          </div>` : `<div>SELECT OR ADD A CLIP FROM YOUR GALLERY TO BEGIN EDITING.</div>`}`;
+          </div>` : `<div>ADD A CLIP FROM GALLERY TO START.</div>`}`;
 
       bodyEl.querySelector("#ed-add-clip-btn").onclick = () => { const id = bodyEl.querySelector("#ed-add-sel")?.value; if (id) appendClipFromGallery(id); };
       if (clip) {
@@ -496,74 +472,45 @@
         bodyEl.querySelector("#ed-trn").onchange = (e) => { clip.transition = e.target.value; };
         bodyEl.querySelector("#ed-mv-l").onclick = () => { if (selectedClipIdx > 0) { [project.clips[selectedClipIdx - 1], project.clips[selectedClipIdx]] = [project.clips[selectedClipIdx], project.clips[selectedClipIdx - 1]]; selectedClipIdx--; window.renderStudioEditorApp(); } };
         bodyEl.querySelector("#ed-mv-r").onclick = () => { if (selectedClipIdx < project.clips.length - 1) { [project.clips[selectedClipIdx + 1], project.clips[selectedClipIdx]] = [project.clips[selectedClipIdx], project.clips[selectedClipIdx + 1]]; selectedClipIdx++; window.renderStudioEditorApp(); } };
+        bodyEl.querySelector("#ed-split-2").onclick = splitClipAtPlayhead;
         bodyEl.querySelector("#ed-del-c").onclick = () => { project.clips.splice(selectedClipIdx, 1); selectedClipIdx = Math.max(0, selectedClipIdx - 1); window.renderStudioEditorApp(); };
       }
     }
     else if (activeTab === "text") {
       const total = Math.max(1, getTotalDuration());
+      const emojiBtns = customEmojis.slice(0, 14).map((em) => `<button type="button" class="gtag-btn ed-em-pick" data-src="${em.src}" data-name="${em.name}" style="padding:2px 4px;"><img src="${em.src}" style="width:14px;height:14px;vertical-align:middle;" /></button>`).join("");
       bodyEl.innerHTML = `
-        <div style="display:flex;gap:4px;margin-bottom:6px;">
-          <button id="ed-add-txt" class="gtag-btn" style="font-size:6px;">+ ADD TEXT LAYER</button>
-          <button id="ed-add-stk" class="gtag-btn vip-tab-btn" style="font-size:6px;">+ ADD MONKE STICKER</button>
-        </div>
-        <div id="ed-txt-list" style="display:flex;flex-direction:column;gap:5px;"></div>`;
-      bodyEl.querySelector("#ed-add-txt").onclick = () => {
-        project.texts.push({ text: "MONKE MOMENT", x: 50, y: 50, size: 18, color: "#ffe135", bg: true, start: 0, end: total });
-        window.renderStudioEditorApp();
-      };
-      bodyEl.querySelector("#ed-add-stk").onclick = () => {
-        const emojis = ["🦍", "🍌", "🔥", "💀", "👑", "⚡"];
-        project.stickers.push({ emoji: emojis[project.stickers.length % emojis.length], x: 50, y: 35, size: 32, start: 0, end: total });
-        window.renderStudioEditorApp();
-      };
-      const list = bodyEl.querySelector("#ed-txt-list");
-      project.texts.forEach((t, i) => {
-        const row = document.createElement("div");
-        row.style.cssText = "border:1px solid #334155;padding:4px;display:flex;flex-direction:column;gap:3px;";
-        row.innerHTML = `
-          <div style="display:flex;gap:3px;">
-            <input type="text" value="${t.text}" style="flex:1;background:#000;color:#fff;border:1px solid #555;font-size:6px;padding:2px;" />
-            <input type="color" value="${t.color}" style="width:24px;height:18px;border:none;" />
-            <button class="gtag-btn modfeat-tab-btn" style="font-size:5.5px;padding:2px 4px;">✕</button>
-          </div>
-          <div style="display:flex;gap:4px;font-size:5.5px;align-items:center;flex-wrap:wrap;">
-            <span>X:${t.x}%</span><input type="range" min="5" max="95" value="${t.x}" style="width:45px;" />
-            <span>Y:${t.y}%</span><input type="range" min="10" max="95" value="${t.y}" style="width:45px;" />
-            <span>IN:</span><input type="number" step="0.1" min="0" max="${total}" value="${t.start}" style="width:34px;background:#000;color:#fff;border:1px solid #555;font-size:5.5px;" />
-            <span>OUT:</span><input type="number" step="0.1" min="0.1" max="${total}" value="${t.end}" style="width:34px;background:#000;color:#fff;border:1px solid #555;font-size:5.5px;" />
-          </div>`;
-        const inputs = row.querySelectorAll("input");
-        inputs[0].oninput = (e) => { t.text = e.target.value; paintEditorFrame(document.getElementById("ed-preview-canvas"), playheadSec); };
-        inputs[1].oninput = (e) => { t.color = e.target.value; paintEditorFrame(document.getElementById("ed-preview-canvas"), playheadSec); };
-        inputs[2].oninput = (e) => { t.x = Number(e.target.value); paintEditorFrame(document.getElementById("ed-preview-canvas"), playheadSec); };
-        inputs[3].oninput = (e) => { t.y = Number(e.target.value); paintEditorFrame(document.getElementById("ed-preview-canvas"), playheadSec); };
-        inputs[4].onchange = (e) => { t.start = Number(e.target.value); paintEditorFrame(document.getElementById("ed-preview-canvas"), playheadSec); };
-        inputs[5].onchange = (e) => { t.end = Number(e.target.value); paintEditorFrame(document.getElementById("ed-preview-canvas"), playheadSec); };
-        row.querySelector("button").onclick = () => { project.texts.splice(i, 1); window.renderStudioEditorApp(); };
-        list.appendChild(row);
+        <div style="display:flex;gap:4px;margin-bottom:4px;"><button id="ed-add-txt" class="gtag-btn" style="font-size:5.5px;">+ ADD TEXT (DRAG ON VIDEO)</button></div>
+        <div style="display:flex;gap:3px;flex-wrap:wrap;margin-bottom:5px;">${emojiBtns || "<span style='color:#9ca3af;'>CUSTOM MONKE EMOJIS</span>"}</div>
+        <div id="ed-layers-list" style="display:flex;flex-direction:column;gap:4px;"></div>`;
+
+      bodyEl.querySelector("#ed-add-txt").onclick = () => { project.texts.push({ text: "MONKE CLIP", x: 50, y: 50, size: 16, color: "#ffe135", bg: true, start: 0, end: total }); window.renderStudioEditorApp(); };
+      bodyEl.querySelectorAll(".ed-em-pick").forEach((b) => {
+        b.onclick = () => { project.stickers.push({ name: b.dataset.name, src: b.dataset.src, x: 50, y: 45, size: 46, start: 0, end: total }); window.renderStudioEditorApp(); };
       });
-    }
-    else if (activeTab === "fx") {
-      bodyEl.innerHTML = `
-        <div style="display:flex;flex-direction:column;gap:5px;">
-          <div>FILTER: <select id="ed-flt" class="gtag-select" style="font-size:6px;">
-            <option value="none" ${project.filter === "none" ? "selected" : ""}>CLEAN HD</option>
-            <option value="nightvision" ${project.filter === "nightvision" ? "selected" : ""}>NIGHT VISION</option>
-            <option value="lavavision" ${project.filter === "lavavision" ? "selected" : ""}>LAVA VISION</option>
-            <option value="gameboy" ${project.filter === "gameboy" ? "selected" : ""}>GAMEBOY</option>
-            <option value="deepfried" ${project.filter === "deepfried" ? "selected" : ""}>DEEP FRIED</option>
-            <option value="xray" ${project.filter === "xray" ? "selected" : ""}>X-RAY INVERT</option>
-          </select></div>
-          <div>OVERLAY: <select id="ed-ovl" class="gtag-select" style="font-size:6px;">
-            <option value="none" ${project.overlay === "none" ? "selected" : ""}>NONE</option>
-            <option value="cinematic" ${project.overlay === "cinematic" ? "selected" : ""}>CINEMATIC BARS</option>
-            <option value="vhs" ${project.overlay === "vhs" ? "selected" : ""}>VHS TAPE</option>
-            <option value="rec_hud" ${project.overlay === "rec_hud" ? "selected" : ""}>STUDIO REC FRAME</option>
-          </select></div>
-          <div>BRIGHTNESS (${project.brightness}%): <input id="ed-br" type="range" min="40" max="180" value="${project.brightness}" style="width:100%;" /></div>
-          <div>CONTRAST (${project.contrast}%): <input id="ed-ct" type="range" min="50" max="200" value="${project.contrast}" style="width:100%;" /></div>
-          <div>SATURATION (${project.saturation}%): <input id="ed-st" type="range" min="0" max="250" value="${project.saturation}" style="width:100%;" /></div>
-        </div>`;
+      const list = bodyEl.querySelector("#ed-layers-list");
+      project.texts.forEach((t, i) => {
+        const r = document.createElement("div"); r.style.cssText = "border:1px solid #334155;padding:3px;display:flex;gap:3px;align-items:center;flex-wrap:wrap;";
+        r.innerHTML = `<input type="text" value="${t.text}" style="width:85px;background:#000;color:#fff;border:1px solid #555;font-size:5.5px;padding:2px;" /><input type="color" value="${t.color}" style="width:20px;height:16px;border:none;" /><span>IN:</span><input type="number" step="0.1" value="${t.start}" style="width:32px;background:#000;color:#fff;border:1px solid #555;font-size:5.5px;" /><span>OUT:</span><input type="number" step="0.1" value="${t.end}" style="width:32px;background:#000;color:#fff;border:1px solid #555;font-size:5.5px;" /><button class="gtag-btn modfeat-tab-btn" style="font-size:5px;padding:2px 4px;">✕</button>`;
+        const ins = r.querySelectorAll("input");
+        ins[0].oninput = (e) => { t.text = e.target.value; paintEditorFrame(document.getElementById("ed-preview-canvas"), playheadSec); };
+        ins[1].oninput = (e) => { t.color = e.target.value; paintEditorFrame(document.getElementById("ed-preview-canvas"), playheadSec); };
+        ins[2].onchange = (e) => { t.start = Number(e.target.value); paintEditorFrame(document.getElementById("ed-preview-canvas"), playheadSec); };
+        ins[3].onchange = (e) => { t.end = Number(e.target.value); paintEditorFrame(document.getElementById("ed-preview-canvas"), playheadSec); };
+        r.querySelector("button").onclick = () => { project.texts.splice(i, 1); window.renderStudioEditorApp(); };
+        list.appendChild(r);
+      });
+      project.stickers.forEach((s, i) => {
+        const r = document.createElement("div"); r.style.cssText = "border:1px solid #ffe135;padding:3px;display:flex;gap:4px;align-items:center;";
+        r.innerHTML = `<span>:${s.name}:</span><span>IN:</span><input type="number" step="0.1" value="${s.start}" style="width:32px;background:#000;color:#fff;border:1px solid #555;font-size:5.5px;" /><span>OUT:</span><input type="number" step="0.1" value="${s.end}" style="width:32px;background:#000;color:#fff;border:1px solid #555;font-size:5.5px;" /><button class="gtag-btn modfeat-tab-btn" style="font-size:5px;padding:2px 4px;">✕</button>`;
+        const ins = r.querySelectorAll("input");
+        ins[0].onchange = (e) => { s.start = Number(e.target.value); paintEditorFrame(document.getElementById("ed-preview-canvas"), playheadSec); };
+        ins[1].onchange = (e) => { s.end = Number(e.target.value); paintEditorFrame(document.getElementById("ed-preview-canvas"), playheadSec); };
+        r.querySelector("button").onclick = () => { project.stickers.splice(i, 1); window.renderStudioEditorApp(); };
+        list.appendChild(r);
+      });
+    } else if (activeTab === "fx") {
+      bodyEl.innerHTML = `<div style="display:flex;flex-direction:column;gap:4px;"><div>FILTER: <select id="ed-flt" class="gtag-select" style="font-size:5.5px;"><option value="none" ${project.filter === "none" ? "selected" : ""}>CLEAN HD</option><option value="nightvision" ${project.filter === "nightvision" ? "selected" : ""}>NIGHT VISION</option><option value="lavavision" ${project.filter === "lavavision" ? "selected" : ""}>LAVA VISION</option><option value="gameboy" ${project.filter === "gameboy" ? "selected" : ""}>GAMEBOY</option><option value="deepfried" ${project.filter === "deepfried" ? "selected" : ""}>DEEP FRIED</option><option value="xray" ${project.filter === "xray" ? "selected" : ""}>X-RAY</option></select></div><div>OVERLAY: <select id="ed-ovl" class="gtag-select" style="font-size:5.5px;"><option value="none" ${project.overlay === "none" ? "selected" : ""}>NONE</option><option value="cinematic" ${project.overlay === "cinematic" ? "selected" : ""}>CINEMATIC BARS</option><option value="vhs" ${project.overlay === "vhs" ? "selected" : ""}>VHS TAPE</option><option value="rec_hud" ${project.overlay === "rec_hud" ? "selected" : ""}>REC FRAME</option></select></div><div>BRIGHTNESS (${project.brightness}%): <input id="ed-br" type="range" min="40" max="180" value="${project.brightness}" style="width:100%;" /></div><div>CONTRAST (${project.contrast}%): <input id="ed-ct" type="range" min="50" max="200" value="${project.contrast}" style="width:100%;" /></div><div>SATURATION (${project.saturation}%): <input id="ed-st" type="range" min="0" max="250" value="${project.saturation}" style="width:100%;" /></div></div>`;
       bodyEl.querySelector("#ed-flt").onchange = (e) => { project.filter = e.target.value; paintEditorFrame(document.getElementById("ed-preview-canvas"), playheadSec); };
       bodyEl.querySelector("#ed-ovl").onchange = (e) => { project.overlay = e.target.value; paintEditorFrame(document.getElementById("ed-preview-canvas"), playheadSec); };
       bodyEl.querySelector("#ed-br").oninput = (e) => { project.brightness = Number(e.target.value); window.renderStudioEditorApp(); };
@@ -572,13 +519,7 @@
     } else if (activeTab === "audio") {
       const bgOpts = BG_TRACKS.map((t) => `<option value="${t.id}" ${project.bgMusic === t.id ? "selected" : ""}>${t.name}</option>`).join("");
       const sfxOpts = SFX_LIST.map((s) => `<option value="${s}" ${project.sfxCue === s ? "selected" : ""}>${s.toUpperCase()}</option>`).join("");
-      bodyEl.innerHTML = `
-        <div style="display:flex;flex-direction:column;gap:6px;">
-          <div>CLIP AUDIO VOL (${project.clipVolume}%): <input id="ed-cvol" type="range" min="0" max="100" value="${project.clipVolume}" style="width:100%;" /></div>
-          <div>BACKGROUND MUSIC: <select id="ed-bgm" class="gtag-select" style="font-size:6px;width:100%;margin-top:3px;">${bgOpts}</select></div>
-          <div>BGM VOLUME (${project.bgVolume}%): <input id="ed-bvol" type="range" min="0" max="100" value="${project.bgVolume}" style="width:100%;" /></div>
-          <div>SOUNDBOARD SFX CUE: <select id="ed-sfx" class="gtag-select" style="font-size:6px;">${sfxOpts}</select> AT <input id="ed-sfxt" type="number" step="0.1" min="0" value="${project.sfxTime}" style="width:42px;background:#000;color:#fff;border:1px solid #555;font-size:6px;" />S</div>
-        </div>`;
+      bodyEl.innerHTML = `<div style="display:flex;flex-direction:column;gap:5px;"><div>CLIP AUDIO VOL (${project.clipVolume}%): <input id="ed-cvol" type="range" min="0" max="100" value="${project.clipVolume}" style="width:100%;" /></div><div>BGM: <select id="ed-bgm" class="gtag-select" style="font-size:5.5px;width:100%;">${bgOpts}</select></div><div>BGM VOL (${project.bgVolume}%): <input id="ed-bvol" type="range" min="0" max="100" value="${project.bgVolume}" style="width:100%;" /></div><div>SFX CUE: <select id="ed-sfx" class="gtag-select" style="font-size:5.5px;">${sfxOpts}</select> AT <input id="ed-sfxt" type="number" step="0.1" value="${project.sfxTime}" style="width:38px;background:#000;color:#fff;border:1px solid #555;font-size:5.5px;" />S</div></div>`;
       bodyEl.querySelector("#ed-cvol").oninput = (e) => { project.clipVolume = Number(e.target.value); };
       bodyEl.querySelector("#ed-bgm").onchange = (e) => { project.bgMusic = e.target.value; };
       bodyEl.querySelector("#ed-bvol").oninput = (e) => { project.bgVolume = Number(e.target.value); };
