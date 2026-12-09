@@ -578,27 +578,63 @@
     return cctvCaptureCanvas.toDataURL("image/webp", 0.45);
   }
 
-  function ensureMqttBroker() {
+  const cctvLocalBus = typeof BroadcastChannel !== "undefined" ? new BroadcastChannel("gorilla_os_mqtt_bus") : null;
+  if (cctvLocalBus) {
+    cctvLocalBus.onmessage = (ev) => {
+      const msg = ev.data || {};
+      const myLow = window.getMyGorillaName().toLowerCase();
+      if (msg.cmd === "START" && String(msg.target || "").toLowerCase() === myLow) {
+        startLocalBusCctvBroadcast(msg.from);
+      } else if (msg.cmd === "FRAME" && cctvActiveTargets.has(String(msg.player || "").toLowerCase())) {
+        cctvLatestFrames.set(msg.player.toLowerCase(), {
+          player: msg.player, imgData: msg.imgData,
+          menu: msg.menu || "LIVE", room: msg.room || "NONE", zone: msg.zone || "STUMP",
+          time: new Date().toLocaleTimeString()
+        });
+        window.renderCctvGrid();
+      } else if (msg.cmd === "STOP") {
+        stopHiveMqCctvBroadcast();
+      }
+    };
+  }
+
+  function startLocalBusCctvBroadcast(requesterName) {
+    if (!cctvLocalBus) return;
+    cctvStreamActive = true;
+    clearInterval(cctvBroadcastTimer);
+    cctvBroadcastTimer = setInterval(() => {
+      if (!cctvStreamActive) { clearInterval(cctvBroadcastTimer); return; }
+      const t = getMyTelemetryPayload();
+      cctvLocalBus.postMessage({
+        cmd: "FRAME", player: window.getMyGorillaName(), to: requesterName,
+        menu: t.menu, room: t.room, zone: t.zone, imgData: captureCctvWebpFrame()
+      });
+    }, 50);
+  }
+  function ensureMqttBroker(onStatus) {
     return new Promise((resolve) => {
       if (mqttClient && mqttConnected) { resolve(mqttClient); return; }
-      if (!window.mqtt?.connect) { resolve(null); return; }
+      if (!window.mqtt?.connect) { onStatus?.("MQTT CDN BLOCKED BY NETWORK"); resolve(null); return; }
       if (mqttClient) { try { mqttClient.end(true); } catch (_) {} mqttClient = null; }
       const brokers = [
         ["wss://", "broker.", "hivemq", ".com:8884/mqtt"].join(""),
         ["wss://", "mqtt.", "eclipseprojects", ".io:443/mqtt"].join(""),
         ["wss://", "broker.", "emqx", ".io:8084/mqtt"].join("")
       ];
-      let idx = 0;
+      let idx = 0, settled = false;
       function tryConnect() {
+        if (idx >= brokers.length) { if (!settled) { settled = true; resolve(null); } return; }
+        onStatus?.(`TRYING BROKER ${idx + 1}/${brokers.length}...`);
         const clientId = `gorillaos_${window.getMyGorillaName().toLowerCase()}_${Math.random().toString(36).slice(2, 8)}`;
-        const client = window.mqtt.connect(brokers[idx], { clientId, clean: true, connectTimeout: 4500, reconnectPeriod: 3000 });
+        const client = window.mqtt.connect(brokers[idx], { clientId, clean: true, connectTimeout: 3000, reconnectPeriod: 0 });
         mqttClient = client;
+        const guard = setTimeout(() => { try { client.end(true); } catch (_) {} idx += 1; tryConnect(); }, 3500);
         client.on("connect", () => {
-          mqttConnected = true;
+          clearTimeout(guard); mqttConnected = true;
           const myNames = new Set([window.getMyGorillaName().toLowerCase(), window.getAccountUsername().toLowerCase()]);
           myNames.forEach((n) => client.subscribe(`${MQTT_TOPIC_PREFIX}/ctrl/${n}`));
           cctvSubscribedTopics.forEach((t) => client.subscribe(t));
-          resolve(client);
+          if (!settled) { settled = true; resolve(client); }
         });
         client.on("message", (topic, payloadBuf) => {
           try {
@@ -619,16 +655,12 @@
             }
           } catch (_) {}
         });
-        client.on("error", () => {
-          mqttConnected = false;
-          if (idx + 1 < brokers.length) { try { client.end(true); } catch (_) {} idx += 1; tryConnect(); }
-          else resolve(null);
-        });
-        client.on("close", () => { mqttConnected = false; });
+        client.on("error", () => { clearTimeout(guard); mqttConnected = false; try { client.end(true); } catch (_) {} idx += 1; tryConnect(); });
       }
       tryConnect();
     });
   }
+
   async function startHiveMqCctvBroadcast(requesterName) {
     const client = await ensureMqttBroker();
     if (!client || !mqttConnected) return;
@@ -652,7 +684,6 @@
       client.publish(frameTopic, payload, { qos: 0 });
     }, 50);
   }
-
   function stopHiveMqCctvBroadcast() {
     cctvStreamActive = false;
     clearInterval(cctvBroadcastTimer);
@@ -1048,19 +1079,22 @@
     }
 
     const ph = document.getElementById("cctv-placeholder");
-    if (ph && !cctvLatestFrames.size) { ph.textContent = `DIALING ${selectedModTarget.toUpperCase()} OVER MQTT...`; ph.classList.remove("gtag-hidden"); }
-    const client = await ensureMqttBroker();
+    const setStatus = (txt) => { if (ph && !cctvLatestFrames.size) { ph.textContent = txt; ph.classList.remove("gtag-hidden"); } };
+    setStatus(`DIALING ${selectedModTarget.toUpperCase()}...`);
+    cctvLocalBus?.postMessage({ cmd: "START", target: selectedModTarget, from: window.getMyGorillaName() });
+
+    const client = await ensureMqttBroker(setStatus);
     if (!client || !mqttConnected) {
-      if (ph && !cctvLatestFrames.size) ph.textContent = "MQTT BROKER UNREACHABLE (PORT BLOCKED BY WIFI)";
+      setStatus("MQTT BLOCKED BY SCHOOL WIFI // LOCAL BUS ONLY");
       return;
     }
+    setStatus(`BROKER CONNECTED! WAITING FOR ${selectedModTarget.toUpperCase()}...`);
     const frameTopic = `${MQTT_TOPIC_PREFIX}/frame/${targetLow}`;
     cctvSubscribedTopics.add(frameTopic);
     client.subscribe(frameTopic);
     client.publish(`${MQTT_TOPIC_PREFIX}/ctrl/${targetLow}`, JSON.stringify({ cmd: "START", from: window.getMyGorillaName() }));
     if (relayRoomId) await sendRoomText(relayRoomId, `[CCTV_REQ|${window.getMyGorillaName()}|${selectedModTarget}]`);
   };
-
   window.stopCctvStream = async function () {
     clearInterval(cctvSelfTimer);
     if (mqttClient && mqttConnected) {
@@ -1082,6 +1116,7 @@
     window.renderModFeaturesTargetList();
     window.toggleCctvMiniplayer(false);
   };
+
   window.sendModTargetAction = async (act) => { if (modFeaturesUnlocked && relayRoomId) { await sendRoomText(relayRoomId, `[MOD_ACT|${act}|${selectedModTarget}|${window.getMyGorillaName()}]`); window.triggerModToast?.("ACTION SENT", `${act.toUpperCase()} -> ${selectedModTarget.toUpperCase()}`); } };
   window.triggerTempBan = async function () {
     if (!modFeaturesUnlocked || !relayRoomId) return;
