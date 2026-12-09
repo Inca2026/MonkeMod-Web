@@ -61,7 +61,6 @@
       </div>
     </div>
   </div>
-
   <!-- COD FLASHBANG LAYER -->
   <div id="gtag-flashbang-layer" class="gtag-hidden">
     <img id="gtag-flashbang-afterimage" alt="" />
@@ -88,6 +87,7 @@
     <div class="gtag-lb-header"><span>ONLINE MONKES</span><span id="lb-count">1 ONLINE</span></div>
     <div id="lb-list" class="gtag-lb-list"></div>
   </div>
+
   <!-- POLISHED TEMP BAN OVERLAY -->
   <div id="gtag-tempban-screen" class="gtag-hidden">
     <div class="tempban-card">
@@ -120,7 +120,7 @@
     <div id="gtag-toast-body"></div>
   </div>
 
-  <!-- OPTIONAL FLOATING CCTV MINIPLAYER (PEERJS 30FPS WEBRTC) -->
+  <!-- OPTIONAL FLOATING CCTV MINIPLAYER (HIVEMQ 24FPS LIVE STREAM) -->
   <div id="gtag-cctv-miniplayer" class="cctv-miniplayer gtag-hidden" title="Drag header to move">
     <div id="cctv-mini-drag" class="cctv-mini-header">
       <span id="cctv-mini-title" class="cctv-rec-dot">● CCTV // LIVE</span>
@@ -130,13 +130,12 @@
       </div>
     </div>
     <div class="cctv-mini-screen">
-      <video id="cctv-mini-video" class="gtag-hidden" autoplay muted playsinline style="width:100%; height:100%; object-fit:cover; display:block;"></video>
-      <div id="cctv-mini-placeholder" class="cctv-placeholder" style="font-size:6px;">AWAITING PEERJS SIGNAL...</div>
+      <img id="cctv-mini-img" class="gtag-hidden" style="width:100%; height:100%; object-fit:cover; display:block;" alt="CCTV Feed" />
+      <div id="cctv-mini-placeholder" class="cctv-placeholder" style="font-size:6px;">AWAITING HIVEMQ SIGNAL...</div>
       <div class="cctv-forced-crt"></div>
       <div id="cctv-mini-stamp" class="cctv-hud-stamp">CAM-01 // LIVE</div>
     </div>
   </div>
-
   <!-- GORILLA OS 2.6 iOS-STYLE CRT TERMINAL -->
   <div id="gtag-overlay" class="gtag-hidden">
     <div class="gtag-terminal ios-device-shell">
@@ -177,6 +176,7 @@
             </div>
             <span class="ios-app-label">SOUNDS</span>
           </button>
+
           <button class="ios-app-tile" onclick="openGorillaApp('radio')">
             <div class="ios-app-icon icon-radio">
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ff9f1c" stroke-width="2.2" stroke-linecap="square"><rect x="3" y="7" width="18" height="13" rx="2" fill="rgba(255,159,28,0.18)" /><line x1="6" y1="7" x2="17" y2="2" /><circle cx="8.5" cy="14" r="2.5" /><line x1="14" y1="12" x2="18" y2="12" /><line x1="14" y1="15.5" x2="18" y2="15.5" /></svg>
@@ -204,7 +204,6 @@
             </div>
             <span class="ios-app-label">BN SHOP</span>
           </button>
-
           <button class="ios-app-tile" onclick="openGorillaApp('hudstudio')">
             <div class="ios-app-icon icon-hud">
               <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#4cc9f0" stroke-width="2.2" stroke-linecap="square"><rect x="3" y="4" width="7" height="6" fill="rgba(76,201,240,0.25)" /><rect x="14" y="4" width="7" height="6" /><rect x="3" y="14" width="7" height="6" /><rect x="14" y="14" width="7" height="6" fill="rgba(76,201,240,0.25)" /></svg>
@@ -344,6 +343,7 @@
           <button class="gtag-btn" onclick="playMonkeSound('shinyrock')">[★] SHINY ROCK CHIME</button>
         </div>
       </div>
+
       <!-- APP: GORILLA RADIO (VINTAGE AM/FM TUNER) -->
       <div id="tab-radio" class="ios-app-view gtag-hidden">
         <div id="gr-radio-chassis" class="gr-wood-chassis">
@@ -430,6 +430,7 @@
           <button class="gtag-btn" onclick="clearUnityCosmetics()">UNSTUCK HAT</button>
         </div>
       </div>
+
       <!-- APP 4: VIP VAULT -->
       <div id="tab-vip" class="ios-app-view gtag-hidden">
         <div id="vip-locked-view" class="gtag-vip-lock-card">
@@ -608,7 +609,7 @@
 
               <div id="mp-sub-cctv" class="mp-subpanel mp-cctv-panel gtag-hidden">
                 <div class="cctv-topbar" style="flex-wrap:wrap; gap:5px;">
-                  <span id="cctv-feed-label" class="cctv-rec-dot">● REC // PEERJS STANDBY</span>
+                  <span id="cctv-feed-label" class="cctv-rec-dot">● REC // STANDBY</span>
                   <div style="display:flex; gap:4px; flex-wrap:wrap;">
                     <button type="button" class="gtag-btn modfeat-tab-btn" style="font-size:6px; padding:4px 6px;" onclick="requestCctvStream()">+ ADD CAM</button>
                     <button id="mp-cctv-mini-btn" type="button" class="gtag-btn" style="font-size:6px; padding:4px 6px;" onclick="toggleCctvMiniplayer()">MINIPLAYER: OFF</button>
@@ -625,6 +626,7 @@
           </div>
         </div>
       </div>
+
       <!-- APP 9: SETTINGS & FRIENDS -->
       <div id="tab-settings" class="ios-app-view gtag-hidden">
         <div style="font-size:8px; margin-bottom:8px; color:#ffaa00;">ACCOUNT, CRT OVERLAY, SHIFT LOCK &amp; FRIENDS</div>
@@ -648,7 +650,6 @@
         </div>
         <button type="button" class="gtag-btn" style="font-size:7px;" onclick="resetKeybinds()">RESET DEFAULT KEYBINDS</button>
       </div>
-
       <!-- APP 10: ABOUT -->
       <div id="tab-about" class="ios-app-view gtag-hidden">
         <div style="font-size:8px; margin-bottom:10px; color:#ffaa00;">SYSTEM INFORMATION // GORILLA OS 2.6</div>
@@ -703,22 +704,22 @@
       };
       document.head.appendChild(s);
 
-      var p = document.createElement("script");
-      p.src = ["https://", "un", "pkg", ".com", "/peerjs@1.5.4/dist/peerjs.min.js"].join("");
-      p.onerror = function () {
-        var pfb = document.createElement("script");
-        pfb.src = ["https://", "cdn.", "js", "delivr", ".net", "/npm/peerjs@1.5.4/dist/peerjs.min.js"].join("");
-        document.head.appendChild(pfb);
+      var m = document.createElement("script");
+      m.src = ["https://", "un", "pkg", ".com", "/mqtt@5.10.1/dist/mqtt.min.js"].join("");
+      m.onerror = function () {
+        var mfb = document.createElement("script");
+        mfb.src = ["https://", "cdn.", "js", "delivr", ".net", "/npm/mqtt@5.10.1/dist/mqtt.min.js"].join("");
+        document.head.appendChild(mfb);
       };
-      document.head.appendChild(p);
+      document.head.appendChild(m);
     })();
   </script>
-  <script src="js/gorilla-radio.js?v=43"></script>
-  <script src="js/soundboard.js?v=43"></script>
-  <script src="js/ui-keybinds.js?v=43"></script>
-  <script src="js/storage.js?v=43"></script>
-  <script src="js/chat.js?v=45"></script>
-  <script src="js/banana-shop.js?v=43"></script>
+  <script src="js/gorilla-radio.js?v=44"></script>
+  <script src="js/soundboard.js?v=44"></script>
+  <script src="js/ui-keybinds.js?v=44"></script>
+  <script src="js/storage.js?v=44"></script>
+  <script src="js/chat.js?v=44"></script>
+  <script src="js/banana-shop.js?v=44"></script>
   <!-- DUAL-MODE BOOT LOADER (GTAG WEB OR GORILLA OS ONLY) -->
   <script>
     window.gorillaOsOnlyMode = false;
