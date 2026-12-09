@@ -17,6 +17,15 @@
   let activeMgTab = "feed", selectedProfileUser = "", composerMediaId = "";
   let currentShortIndex = 0, hideWatchedShorts = false, shortWatchTimer = null;
 
+  // Publishing Progress Screen State
+  let publishingState = {
+    active: false,
+    title: "",
+    status: "",
+    percent: 0,
+    detail: ""
+  };
+
   // Live Streaming State (via HiveMQ MQTT)
   let liveMqttClient = null;
   let isBroadcastingLive = false;
@@ -65,6 +74,20 @@
     viewedPosts.add(postId); saveLocalSet("gtag_mg_viewed_posts", viewedPosts);
     if (isShort) { watchedShorts.add(postId); saveLocalSet("gtag_mg_watched_shorts", watchedShorts); }
   }
+
+  function updatePublishProgress(status, percent, detail = "") {
+    publishingState.status = status;
+    publishingState.percent = Math.max(0, Math.min(100, Math.round(percent)));
+    publishingState.detail = detail;
+    const statusEl = document.getElementById("mg-pub-status");
+    const barEl = document.getElementById("mg-pub-bar");
+    const pctEl = document.getElementById("mg-pub-pct");
+    const detEl = document.getElementById("mg-pub-detail");
+    if (statusEl) statusEl.textContent = status;
+    if (barEl) barEl.style.width = `${publishingState.percent}%`;
+    if (pctEl) pctEl.textContent = `${publishingState.percent}%`;
+    if (detEl) detEl.textContent = detail;
+  }
   const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
   async function fetchSingleMxcBlob(mxcUri) {
@@ -97,7 +120,7 @@
 
       if (roomId && token && total > 0) {
         const b64Parts = new Array(total).fill("");
-        const batchSize = 8;
+        const batchSize = 10;
         for (let start = 0; start < total; start += batchSize) {
           const batchIndices = [];
           for (let j = start; j < Math.min(total, start + batchSize); j++) batchIndices.push(j);
@@ -111,9 +134,9 @@
                   const data = await res.json();
                   return { idx, b64: data.b64 || "" };
                 }
-                if (res.status === 429) await sleep(2000);
+                if (res.status === 429) await sleep(1500);
               } catch (_) {}
-              await sleep(400);
+              await sleep(300);
             }
             return { idx, b64: "" };
           }));
@@ -161,9 +184,8 @@
   }
 
   async function optimizeWebmKeepQuality(blob) {
-    // Keep original quality 100% untouched if <= 7 MB
     if (!blob.type.startsWith("video/") || blob.size <= 7 * 1024 * 1024) return blob;
-    window.triggerModToast?.("OPTIMIZING WEBM", "KEEPING 720P QUALITY, REDUCING BITRATE...");
+    updatePublishProgress("OPTIMIZING HD WEBM...", 8, "KEEPING 720P QUALITY, REDUCING BITRATE...");
 
     return new Promise((resolve) => {
       let settled = false;
@@ -251,12 +273,12 @@
         if (res.ok) return true;
         if (res.status === 429) {
           const errData = await res.json().catch(() => ({}));
-          const waitMs = Math.max(2500, (errData.retry_after_ms || 2500) + 500);
+          const waitMs = Math.max(1500, (errData.retry_after_ms || 1500) + 250);
           await sleep(waitMs);
           continue;
         }
       } catch (_) {}
-      if (attempt < 5) await sleep(1200 * attempt);
+      if (attempt < 5) await sleep(800 * attempt);
     }
     return false;
   }
@@ -269,16 +291,20 @@
     }
 
     try {
+      updatePublishProgress("ENCODING MEDIA...", 14, `PREPARING ${sizeMb} MB FOR UPLOAD...`);
       const fullB64 = await blobToBase64Raw(blob);
       const totalChunks = Math.max(1, Math.ceil(fullB64.length / BASE64_CHUNK_CHARS));
       const prefix = `chk_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-      const batchSize = 3; // Upload 3 chunks concurrently for ~4x faster uploads
+      const batchSize = 6; // Upload 6 chunks simultaneously with zero artificial delay
 
       for (let start = 0; start < totalChunks; start += batchSize) {
         const end = Math.min(totalChunks, start + batchSize);
-        if (start === 0 || end % 15 === 0 || end === totalChunks) {
-          window.triggerModToast?.("SAVING WEBM", `CHUNKS ${start + 1}-${end} OF ${totalChunks} (${sizeMb} MB)...`);
-        }
+        const pct = 15 + Math.round((start / totalChunks) * 78);
+        updatePublishProgress(
+          "PUBLISHING MEDIA...",
+          pct,
+          `UPLOADING CHUNKS ${start + 1}-${end} OF ${totalChunks} (${sizeMb} MB)`
+        );
 
         const batchPromises = [];
         for (let i = start; i < end; i++) {
@@ -290,9 +316,9 @@
         if (!results.every(Boolean)) {
           return { url: "", err: `FAILED SAVING CHUNKS ${start + 1}-${end}/${totalChunks}` };
         }
-        if (end < totalChunks) await sleep(250);
       }
 
+      updatePublishProgress("FINALIZING POST...", 95, "WRITING POST METADATA...");
       return { url: `mgchunk:${prefix}:${totalChunks}`, mimeType: blob.type || "video/webm", err: "" };
     } catch (_) {
       return { url: "", err: "FAILED ENCODING WEBM" };
@@ -500,7 +526,7 @@
       let claimedDonoBn = Number(localStorage.getItem("gtag_mg_claimed_dono_bn") || "0"), totalReceivedForMe = 0;
 
       events.forEach((ev) => {
-        if (ev.type === MEDIA_CHUNK_EVENT) return; // Skip raw video chunks during feed sync
+        if (ev.type === MEDIA_CHUNK_EVENT) return;
         const c = ev.content || {};
         if (ev.type === POST_EVENT && c.id && !c.deleted) allPosts.set(c.id, c);
         else if (ev.type === LIKE_EVENT && c.postId && c.userKey) {
@@ -597,25 +623,53 @@
   }
 
   async function publishMonkeGramPost(title, bodyText, galleryItemId, isShortFlag) {
+    if (publishingState.active) return;
     const { meKey, meName, token } = getAuth();
     if (!token) { window.triggerModToast?.("SIGN IN", "SIGN IN TO PUBLISH."); return; }
-    let mediaType = "text", mediaUrl = "", mimeType = "", duration = 0;
-    if (galleryItemId) {
-      const item = await window.getGalleryItemById?.(galleryItemId);
-      if (item?.blob) {
-        const up = await uploadMediaViaMatrixState(item.blob);
-        if (!up.url) { window.triggerModToast?.("UPLOAD ERROR", up.err || "UPLOAD FAILED"); return; }
-        mediaUrl = up.url; mediaType = item.type; mimeType = up.mimeType || item.mime || item.blob.type; duration = item.duration || 0;
+    if (!galleryItemId && !bodyText.trim()) { window.triggerModToast?.("EMPTY POST", "WRITE A BLOG OR PICK MEDIA."); return; }
+
+    const cleanTitle = String(title || "UNTITLED").trim().slice(0, 48);
+    publishingState = { active: true, title: cleanTitle, status: "PUBLISHING...", percent: 5, detail: "INITIALIZING UPLOAD..." };
+    window.renderMonkeGramApp(true);
+
+    try {
+      let mediaType = "text", mediaUrl = "", mimeType = "", duration = 0;
+      if (galleryItemId) {
+        const item = await window.getGalleryItemById?.(galleryItemId);
+        if (item?.blob) {
+          const up = await uploadMediaViaMatrixState(item.blob);
+          if (!up.url) {
+            publishingState.active = false;
+            window.triggerModToast?.("UPLOAD ERROR", up.err || "UPLOAD FAILED");
+            window.renderMonkeGramApp(true);
+            return;
+          }
+          mediaUrl = up.url; mediaType = item.type; mimeType = up.mimeType || item.mime || item.blob.type; duration = item.duration || 0;
+        }
       }
-    }
-    if (mediaType === "text" && !bodyText.trim()) { window.triggerModToast?.("EMPTY POST", "WRITE A BLOG OR PICK MEDIA."); return; }
-    const id = `post_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
-    const postObj = { id, authorKey: meKey, authorName: meName, isModPost: isModeratorUser(), title: String(title || "UNTITLED").trim().slice(0, 48), body: String(bodyText || "").trim().slice(0, 600), mediaType, mediaUrl, mimeType, duration, isShort: mediaType === "video" && Boolean(isShortFlag), createdAt: Date.now() };
-    allPosts.set(id, postObj); markPostViewed(id, postObj.isShort);
-    const { notifiedPosts } = getLocalSets(); notifiedPosts.add(id); saveLocalSet("gtag_mg_notified_posts", notifiedPosts);
-    if (await putPermanentState(POST_EVENT, id, postObj)) {
-      composerMediaId = ""; activeMgTab = postObj.isShort ? "shorts" : "feed";
-      window.playTerminalSfx?.("open"); window.triggerModToast?.("PUBLISHED!", "POST SAVED PERMANENTLY!"); window.renderMonkeGramApp(true);
+
+      updatePublishProgress("PUBLISHING POST...", 96, "SAVING TO STUMP NETWORK...");
+      const id = `post_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
+      const postObj = { id, authorKey: meKey, authorName: meName, isModPost: isModeratorUser(), title: cleanTitle, body: String(bodyText || "").trim().slice(0, 600), mediaType, mediaUrl, mimeType, duration, isShort: mediaType === "video" && Boolean(isShortFlag), createdAt: Date.now() };
+      allPosts.set(id, postObj); markPostViewed(id, postObj.isShort);
+      const { notifiedPosts } = getLocalSets(); notifiedPosts.add(id); saveLocalSet("gtag_mg_notified_posts", notifiedPosts);
+
+      if (await putPermanentState(POST_EVENT, id, postObj)) {
+        updatePublishProgress("PUBLISHED!", 100, "DONE!");
+        await sleep(350);
+        publishingState.active = false;
+        composerMediaId = ""; activeMgTab = postObj.isShort ? "shorts" : "feed";
+        window.playTerminalSfx?.("open"); window.triggerModToast?.("PUBLISHED!", "POST SAVED PERMANENTLY!");
+        window.renderMonkeGramApp(true);
+      } else {
+        publishingState.active = false;
+        window.triggerModToast?.("UPLOAD ERROR", "COULD NOT SAVE POST.");
+        window.renderMonkeGramApp(true);
+      }
+    } catch (_) {
+      publishingState.active = false;
+      window.triggerModToast?.("UPLOAD ERROR", "UNEXPECTED ERROR.");
+      window.renderMonkeGramApp(true);
     }
   }
   window.renderMonkeGramApp = async function (skipFetch = false) {
@@ -826,6 +880,27 @@
     container.querySelector("#sh-cmt-btn").onclick = () => { const v = container.querySelector("#sh-cmt-in").value; if (v.trim()) submitPostComment(short.id, v); };
   }
   async function renderCreatePostTab(container) {
+    if (publishingState.active) {
+      container.innerHTML = `
+        <style>
+          @keyframes mgSpin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        </style>
+        <div style="border:1.5px solid #ff66cc;background:rgba(16,6,14,0.96);padding:18px 14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;min-height:175px;text-align:center;">
+          <div style="width:26px;height:26px;border:3px solid rgba(255,102,204,0.25);border-top-color:#ff66cc;border-radius:50%;animation:mgSpin 0.85s linear infinite;"></div>
+          <div id="mg-pub-status" style="font-size:8px;color:#ff66cc;letter-spacing:1px;">${publishingState.status || "PUBLISHING..."}</div>
+          <div style="font-size:6px;color:#fff;max-width:90%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">"${publishingState.title}"</div>
+          <div style="width:85%;max-width:260px;height:10px;background:#090308;border:1px solid #be185d;padding:1px;">
+            <div id="mg-pub-bar" style="height:100%;width:${publishingState.percent}%;background:linear-gradient(90deg,#db2777,#33ff33);transition:width 0.2s ease;"></div>
+          </div>
+          <div style="display:flex;justify-content:space-between;width:85%;max-width:260px;font-size:5.5px;color:#fbcfe8;">
+            <span id="mg-pub-detail">${publishingState.detail}</span>
+            <span id="mg-pub-pct" style="color:#ffe135;">${publishingState.percent}%</span>
+          </div>
+          <div style="font-size:5px;color:#9ca3af;margin-top:2px;">YOU CAN CLOSE THIS WINDOW — UPLOAD CONTINUES IN BACKGROUND</div>
+        </div>`;
+      return;
+    }
+
     const galleryItems = (await window.getAllGalleryItems?.()) || [];
     const opts = [`<option value="">TEXT BLOG ONLY (NO MEDIA)</option>`].concat(galleryItems.map((g) => `<option value="${g.id}" ${g.id === composerMediaId ? "selected" : ""}>${g.title} (${g.type.toUpperCase()})</option>`)).join("");
     container.innerHTML = `<div style="border:1.5px solid #ff66cc;background:rgba(16,6,14,0.94);padding:10px;display:flex;flex-direction:column;gap:7px;"><div style="font-size:7.5px;color:#ff66cc;">CREATE GLOBAL MONKEGRAM POST (HD WEBM • NO QUOTA)</div><input id="mg-new-title" type="text" maxlength="48" placeholder="POST OR VIDEO TITLE..." style="background:#050205;border:1px solid #831843;color:#fff;font-family:inherit;font-size:6.5px;padding:6px;" /><textarea id="mg-new-body" rows="3" maxlength="600" placeholder="WRITE BLOG TEXT OR VIDEO CAPTION..." style="background:#050205;border:1px solid #831843;color:#fff;font-family:inherit;font-size:6.5px;padding:6px;resize:none;"></textarea><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;"><select id="mg-media-sel" class="gtag-select" style="flex:1;font-size:6px;">${opts}</select><label id="mg-short-wrap" style="font-size:6px;color:#ffe135;display:flex;align-items:center;gap:4px;"><input id="mg-is-short" type="checkbox" /> SHOW IN SHORTS</label></div><button id="mg-publish-btn" class="gtag-btn vip-tab-btn" style="font-size:7px;padding:7px;">🚀 PUBLISH PERMANENTLY</button></div>`;
