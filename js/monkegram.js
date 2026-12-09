@@ -108,35 +108,51 @@
     const mime = blob.type || "video/webm";
     const ext = mime.includes("mp4") ? "mp4" : mime.includes("png") ? "png" : mime.includes("jpeg") ? "jpg" : "webm";
     const safeName = `${String(baseName || "monke_media").replace(/[^a-z0-9_-]/gi, "_")}.${ext}`;
+    const sizeMb = (blob.size / 1048576).toFixed(1);
 
-    window.triggerModToast?.("UPLOADING MEDIA", `SENDING ${(blob.size / 1048576).toFixed(1)} MB TO CATBOX...`);
-
-    const buildForm = () => {
+    // 1) Try uguu.se (CORS-enabled, no account, up to 128 MB)
+    try {
+      window.triggerModToast?.("UPLOADING MEDIA", `TRYING UGUU.SE (${sizeMb} MB)...`);
       const fd = new FormData();
-      fd.append("reqtype", "fileupload");
-      fd.append("fileToUpload", blob, safeName);
-      return fd;
-    };
+      fd.append("files[]", blob, safeName);
+      const res = await fetch("https://uguu.se", { method: "POST", body: fd });
+      if (res.ok) {
+        const data = await res.json();
+        const fileUrl = data?.files?.[0]?.url;
+        if (fileUrl) return { url: fileUrl, err: "" };
+      }
+    } catch (_) {}
 
-    const targets = [
-      "https://catbox.moe",
-      "https://corsproxy.io" + encodeURIComponent("https://catbox.moe"),
-      "https://allorigins.win" + encodeURIComponent("https://catbox.moe")
-    ];
-
-    for (const targetUrl of targets) {
-      try {
-        const res = await fetch(targetUrl, { method: "POST", body: buildForm() });
-        if (res.ok) {
-          const text = (await res.text()).trim();
-          if (text.startsWith("https://catbox.moe")) {
-            return { url: text, err: "" };
-          }
+    // 2) Try tmpfiles.org (CORS-enabled, no account, up to 100 MB)
+    try {
+      window.triggerModToast?.("UPLOADING MEDIA", `TRYING TMPFILES (${sizeMb} MB)...`);
+      const fd = new FormData();
+      fd.append("file", blob, safeName);
+      const res = await fetch("https://tmpfiles.org", { method: "POST", body: fd });
+      if (res.ok) {
+        const data = await res.json();
+        const rawUrl = data?.data?.url;
+        if (rawUrl) {
+          const directUrl = rawUrl.replace("tmpfiles.org/", "tmpfiles.org/dl/");
+          return { url: directUrl, err: "" };
         }
-      } catch (_) {}
-    }
+      }
+    } catch (_) {}
 
-    return { url: "", err: "CATBOX UPLOAD BLOCKED BY NETWORK/CORS" };
+    // 3) Try qu.ax (CORS-enabled, no account, up to 256 MB)
+    try {
+      window.triggerModToast?.("UPLOADING MEDIA", `TRYING QU.AX (${sizeMb} MB)...`);
+      const fd = new FormData();
+      fd.append("files[]", blob, safeName);
+      const res = await fetch("https://qu.ax", { method: "POST", body: fd });
+      if (res.ok) {
+        const data = await res.json();
+        const fileUrl = data?.files?.[0]?.url;
+        if (fileUrl) return { url: fileUrl, err: "" };
+      }
+    } catch (_) {}
+
+    return { url: "", err: "ALL CORS MEDIA HOSTS BLOCKED" };
   }
   function initMonkeGramLiveMqtt() {
     if (liveMqttClient || typeof window.mqtt === "undefined") return;
@@ -671,11 +687,10 @@
     cmts.forEach((c) => { const d = document.createElement("div"); d.style.cssText = `font-size:5.5px;color:${c.text.startsWith("🍌") ? "#ffe135" : "#fbcfe8"};background:rgba(0,0,0,0.5);padding:3px;`; d.textContent = `@${c.authorName}: ${c.text}`; cmtsBox.appendChild(d); });
     container.querySelector("#sh-cmt-btn").onclick = () => { const v = container.querySelector("#sh-cmt-in").value; if (v.trim()) submitPostComment(short.id, v); };
   }
-
   async function renderCreatePostTab(container) {
     const galleryItems = (await window.getAllGalleryItems?.()) || [];
     const opts = [`<option value="">TEXT BLOG ONLY (NO MEDIA)</option>`].concat(galleryItems.map((g) => `<option value="${g.id}" ${g.id === composerMediaId ? "selected" : ""}>${g.title} (${g.type.toUpperCase()})</option>`)).join("");
-    container.innerHTML = `<div style="border:1.5px solid #ff66cc;background:rgba(16,6,14,0.94);padding:10px;display:flex;flex-direction:column;gap:7px;"><div style="font-size:7.5px;color:#ff66cc;">CREATE GLOBAL MONKEGRAM POST (CATBOX 200MB)</div><input id="mg-new-title" type="text" maxlength="48" placeholder="POST OR VIDEO TITLE..." style="background:#050205;border:1px solid #831843;color:#fff;font-family:inherit;font-size:6.5px;padding:6px;" /><textarea id="mg-new-body" rows="3" maxlength="600" placeholder="WRITE BLOG TEXT OR VIDEO CAPTION..." style="background:#050205;border:1px solid #831843;color:#fff;font-family:inherit;font-size:6.5px;padding:6px;resize:none;"></textarea><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;"><select id="mg-media-sel" class="gtag-select" style="flex:1;font-size:6px;">${opts}</select><label id="mg-short-wrap" style="font-size:6px;color:#ffe135;display:flex;align-items:center;gap:4px;"><input id="mg-is-short" type="checkbox" /> SHOW IN SHORTS</label></div><button id="mg-publish-btn" class="gtag-btn vip-tab-btn" style="font-size:7px;padding:7px;">🚀 PUBLISH PERMANENTLY</button></div>`;
+    container.innerHTML = `<div style="border:1.5px solid #ff66cc;background:rgba(16,6,14,0.94);padding:10px;display:flex;flex-direction:column;gap:7px;"><div style="font-size:7.5px;color:#ff66cc;">CREATE GLOBAL MONKEGRAM POST (NO ACCOUNT NEEDED)</div><input id="mg-new-title" type="text" maxlength="48" placeholder="POST OR VIDEO TITLE..." style="background:#050205;border:1px solid #831843;color:#fff;font-family:inherit;font-size:6.5px;padding:6px;" /><textarea id="mg-new-body" rows="3" maxlength="600" placeholder="WRITE BLOG TEXT OR VIDEO CAPTION..." style="background:#050205;border:1px solid #831843;color:#fff;font-family:inherit;font-size:6.5px;padding:6px;resize:none;"></textarea><div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;"><select id="mg-media-sel" class="gtag-select" style="flex:1;font-size:6px;">${opts}</select><label id="mg-short-wrap" style="font-size:6px;color:#ffe135;display:flex;align-items:center;gap:4px;"><input id="mg-is-short" type="checkbox" /> SHOW IN SHORTS</label></div><button id="mg-publish-btn" class="gtag-btn vip-tab-btn" style="font-size:7px;padding:7px;">🚀 PUBLISH PERMANENTLY</button></div>`;
     const mediaSel = container.querySelector("#mg-media-sel"), shortChk = container.querySelector("#mg-is-short"), shortWrap = container.querySelector("#mg-short-wrap");
     const syncShortBox = () => { const chosen = galleryItems.find((g) => g.id === mediaSel.value); const isVid = chosen?.type === "video"; shortChk.checked = isVid; shortChk.disabled = !isVid; shortWrap.style.opacity = isVid ? "1" : "0.4"; };
     mediaSel.onchange = syncShortBox; syncShortBox();
