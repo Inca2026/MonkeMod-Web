@@ -149,7 +149,6 @@
         sendPresenceHeartbeat();
       }
     }
-
     function readVarUint(bytes, idx) {
       let val = 0, shift = 0, p = idx;
       while (p < bytes.length && shift < 35) {
@@ -160,17 +159,18 @@
       }
       return null;
     }
-    function readActorParam(bytes, idx) {
+
+      function readActorParam(bytes, idx) {
       const t = bytes[idx];
-      if (t === 0x0B) {
-        const u = readVarUint(bytes, idx + 1);
-        return u ? u.val : null;
+      if (t === 0x0B && idx + 1 < bytes.length) {
+        return bytes[idx + 1];
       }
       if (t === 0x69 && idx + 5 <= bytes.length) {
         return (bytes[idx + 1] << 24) | (bytes[idx + 2] << 16) | (bytes[idx + 3] << 8) | bytes[idx + 4];
       }
       return null;
     }
+  
     function extractActorsFromBytes(bytes, opCode, msgType) {
       const setLocal = opCode === 226 && msgType === 3;
       for (let i = 3; i < bytes.length - 2; i++) {
