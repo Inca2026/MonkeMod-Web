@@ -100,6 +100,14 @@
       if (code.length > 4 && code.endsWith("US")) code = code.slice(0, -2);
       return code;
     }
+    function resetRoomState() {
+      roomActors.clear();
+      infectedActors.clear();
+      infectedUserIds.clear();
+      window.currentPhotonTelemetry.actorNr = 0;
+      window.currentPhotonTelemetry.tagsCount = 0;
+      window.currentPhotonTelemetry.isTagged = false;
+    }
     function syncDerivedTelemetry(emitTagKind = "", extra = {}) {
       const t = window.currentPhotonTelemetry;
       t.actorCount = t.code === "NONE" ? 0 : Math.max(roomActors.size, 1);
@@ -128,13 +136,10 @@
       if (newCode) {
         const clean = newCode === "NONE" ? "NONE" : stripRegionSuffix(newCode);
         if (clean && window.currentPhotonTelemetry.code !== clean) {
+          const prev = window.currentPhotonTelemetry.code;
+          if (clean === "NONE" || (prev && prev !== "NONE")) resetRoomState();
           window.currentPhotonTelemetry.code = clean;
           changed = true;
-          if (clean === "NONE") {
-            roomActors.clear(); infectedActors.clear(); infectedUserIds.clear();
-            window.currentPhotonTelemetry.actorNr = 0;
-            window.currentPhotonTelemetry.tagsCount = 0;
-          }
           recordPhotonEvent("ROOM", `ROOM -> ${clean}`);
           syncDerivedTelemetry("room", { room: clean });
         }
@@ -357,8 +362,13 @@
     if (OrigWS) {
       window.WebSocket = function (...args) {
         const ws = new OrigWS(...args), origSend = ws.send;
+        const urlStr = String(args[0] || "").toLowerCase();
+        const isGameServer = urlStr.includes("exitgames") && urlStr.includes("/game");
         ws.send = function (data) { handlePacketData(data, true); return origSend.apply(this, arguments); };
         ws.addEventListener("message", (ev) => handlePacketData(ev.data, false));
+        if (isGameServer) {
+          ws.addEventListener("close", () => updateTelemetry("NONE", "GAME WS CLOSED"));
+        }
         return ws;
       };
       window.WebSocket.prototype = OrigWS.prototype;
