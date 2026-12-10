@@ -107,10 +107,13 @@
       window.currentPhotonTelemetry.actorNr = 0;
       window.currentPhotonTelemetry.tagsCount = 0;
       window.currentPhotonTelemetry.isTagged = false;
+      window.currentPhotonTelemetry.ev8Count = 0;
+    }
+
     }
     function syncDerivedTelemetry(emitTagKind = "", extra = {}) {
       const t = window.currentPhotonTelemetry;
-      t.actorCount = t.code === "NONE" ? 0 : Math.max(roomActors.size, 1);
+      t.actorCount = t.code === "NONE" ? 0 : (t.ev8Count || Math.max(roomActors.size, 1));
       t.eloEligible = t.code !== "NONE" && t.actorCount >= 3;
       const wasTagged = t.isTagged;
       t.isTagged = (t.actorNr > 0 && infectedActors.has(t.actorNr))
@@ -286,26 +289,36 @@
         }
         syncDerivedTelemetry();
       }
-      if (msgType === 4 && opCode === 2) {
+            if (msgType === 4 && (opCode === 1 || opCode === 2)) {
         const [tagger, victim] = extractUuids(ascii);
-        if (tagger) infectedUserIds.add(tagger);
-        if (victim) infectedUserIds.add(victim);
+        if (opCode === 1) {
+          infectedUserIds.clear();
+          if (victim) infectedUserIds.add(victim);
+        } else {
+          if (tagger) infectedUserIds.add(tagger);
+          if (victim) infectedUserIds.add(victim);
+        }
         if (localUserId && tagger === localUserId && Date.now() - lastTagOutAt >= 1500) {
           lastTagOutAt = Date.now();
           window.currentPhotonTelemetry.tagsCount += 1;
-          recordPhotonEvent("TAG_OUT", `TAGGED ${victim || "PLAYER"}`);
+          recordPhotonEvent("TAG_OUT", `EV_${opCode} TAGGED ${victim || "PLAYER"}`);
           syncDerivedTelemetry("tagged_other");
         } else if (localUserId && victim === localUserId) {
-          recordPhotonEvent("TAG_IN", `TAGGED BY ${tagger || "PLAYER"}`);
+          recordPhotonEvent("TAG_IN", `EV_${opCode} TAGGED BY ${tagger || "PLAYER"}`);
           syncDerivedTelemetry("got_tagged");
         } else {
           syncDerivedTelemetry();
         }
       }
-      if (msgType === 4 && ![2, 200, 201, 202, 206, 253, 254, 255].includes(opCode)) {
-        const hex = Array.from(bytes.slice(0, 48)).map((b) => b.toString(16).padStart(2, "0")).join(" ");
-        recordPhotonEvent(`EV_${opCode}`, `${isOutgoing ? "OUT" : "IN"} len=${bytes.length} ${hex}`);
+      if (msgType === 4 && opCode === 8) {
+        const m = ascii.match(/Room:\s*'([A-Z0-9_-]{1,20})'\s*(visible|hidden)?[^0-9]*(\d+)\s*\/\s*(\d+)\s*players/i);
+        if (m) {
+          window.currentPhotonTelemetry.ev8Count = parseInt(m[3], 10);
+          window.currentPhotonTelemetry.isPublicRoom = (m[2] || "").toLowerCase() !== "hidden";
+          syncDerivedTelemetry();
+        }
       }
+
       if (opCode === 254 && msgType === 2) { updateTelemetry("NONE", "LEFT ROOM"); return; }
       if (opCode === 255 && msgType === 4) {
         if (!localUserId) {
