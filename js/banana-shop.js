@@ -126,7 +126,7 @@
     { id: "hud_compact", section: "SHELL & HUD", rarity: "rare", title: "HUD: COMPACT", cost: 70, desc: "Stacks stats under ONLINE MONKES.", hudPreset: "hud_compact" },
     { id: "hud_cinema", section: "SHELL & HUD", rarity: "epic", title: "HUD: CINEMA", cost: 85, desc: "Softens HUD card opacity.", hudPreset: "hud_cinema" }
   ];
-  const SHOP_TABS = ["ALL", "FEATURED", "PERKS", "CHAT FX", "PREFIXES", "SHELL & HUD", "EMOJIS"];
+  const SHOP_TABS = ["ALL", "OWNED", "FEATURED", "PERKS", "CHAT FX", "PREFIXES", "SHELL & HUD", "EMOJIS"];
   let activeShopTab = "ALL";
   let shopEmojiItems = [];
   let earnSeconds = 0;
@@ -321,15 +321,19 @@
       `<button type="button" class="fn-tab-btn ${activeShopTab === t ? "active" : ""}" onclick="setBananaShopTab('${t}')">${t}</button>`
     ).join("");
 
-    const sections = activeShopTab === "ALL"
+       const isOwnedTab = activeShopTab === "OWNED";
+    const pool = isOwnedTab ? allItems.filter((i) => owned.includes(i.id)) : allItems;
+    const sections = (activeShopTab === "ALL" || isOwnedTab)
       ? ["FEATURED", "PERKS", "CHAT FX", "PREFIXES", "SHELL & HUD", "EMOJIS"]
       : [activeShopTab];
     const sectionsHtml = sections.map((sec) => {
-      const list = allItems.filter((i) => i.section === sec);
+      const list = pool.filter((i) => i.section === sec);
       if (!list.length) return "";
       return `<div class="fn-section-head"><span>${sec}</span><span>${list.length} ITEMS</span></div>
         <div class="fn-shop-grid">${list.map((i) => renderCard(i, owned, eq)).join("")}</div>`;
-    }).join("");
+    }).join("") || (isOwnedTab
+      ? `<div class="banana-card-desc" style="padding:12px 0;">NOTHING OWNED YET.</div>`
+      : "");
 
     const customizers = (owned.includes("chat_prefix") || owned.includes("premium_displayname")) ? `
       <div class="gtag-panel-box" style="border-color:#ffe135;margin-top:8px;">
