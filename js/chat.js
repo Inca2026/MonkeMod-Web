@@ -96,7 +96,7 @@
     }
     function syncDerivedTelemetry(emitTagKind = "", extra = {}) {
       const t = window.currentPhotonTelemetry;
-      t.actorCount = roomActors.size;
+      t.actorCount = t.code === "NONE" ? 0 : Math.max(roomActors.size, 1);
       t.eloEligible = t.code !== "NONE" && t.actorCount >= 3;
       const wasTagged = t.isTagged;
       t.isTagged = t.actorNr > 0 && infectedActors.has(t.actorNr);
@@ -143,21 +143,34 @@
       return (bytes[idx] << 24) | (bytes[idx + 1] << 16) | (bytes[idx + 2] << 8) | bytes[idx + 3];
     }
     function extractActorsFromBytes(bytes) {
-      for (let i = 3; i < bytes.length - 5; i++) {
-        if (bytes[i] === 0xFE && bytes[i + 1] === 0x69) {
+      for (let i = 3; i < bytes.length - 3; i++) {
+        const k = bytes[i], t = bytes[i + 1];
+        if (k === 0xFE && t === 0x69 && i + 6 <= bytes.length) {
           const nr = readPhotonInt(bytes, i + 2);
-          if (nr && nr > 0 && nr < 256) {
+          if (nr > 0 && nr < 256) {
             window.currentPhotonTelemetry.actorNr = nr;
             roomActors.add(nr);
           }
-        } else if (bytes[i] === 0xFC && bytes[i + 1] === 0x79 && i + 5 <= bytes.length) {
-          const count = (bytes[i + 2] << 8) | bytes[i + 3];
-          const elemType = bytes[i + 4];
-          if (elemType === 0x69 && count > 0 && count <= 25 && i + 5 + count * 4 <= bytes.length) {
-            for (let k = 0; k < count; k++) {
-              const id = readPhotonInt(bytes, i + 5 + k * 4);
-              if (id && id > 0 && id < 256) roomActors.add(id);
+        } else if (k === 0xFC && t === 0x79 && i + 5 <= bytes.length) {
+          const n = (bytes[i + 2] << 8) | bytes[i + 3], et = bytes[i + 4];
+          if (et === 0x69 && n > 0 && n <= 25 && i + 5 + n * 4 <= bytes.length) {
+            for (let j = 0; j < n; j++) {
+              const id = readPhotonInt(bytes, i + 5 + j * 4);
+              if (id > 0 && id < 256) roomActors.add(id);
             }
+          }
+        } else if (k === 0xFC && t === 0x7A && i + 4 <= bytes.length) {
+          const n = (bytes[i + 2] << 8) | bytes[i + 3];
+          let p = i + 4;
+          for (let j = 0; j < n && p + 5 <= bytes.length && n <= 25; j++) {
+            if (bytes[p] === 0x69) {
+              const id = readPhotonInt(bytes, p + 1);
+              if (id > 0 && id < 256) roomActors.add(id);
+              p += 5;
+            } else if (bytes[p] === 0x62) {
+              if (bytes[p + 1] > 0) roomActors.add(bytes[p + 1]);
+              p += 2;
+            } else break;
           }
         }
       }
@@ -185,6 +198,7 @@
         syncDerivedTelemetry("round_reset");
       }
     }
+
     function scanUnityLogLine(rawStr) {
       if (!rawStr || typeof rawStr !== "string") return;
       const up = rawStr.toUpperCase();
@@ -223,6 +237,10 @@
       if (!bytes || bytes.length < 4 || bytes[0] !== 0xF3) return;
       const msgType = bytes[1] & 0x7F, opCode = bytes[2];
       const ascii = new TextDecoder("latin1").decode(bytes);
+      if (!isOutgoing && [225, 226, 227, 253, 254, 255].includes(opCode)) {
+        const hex = Array.from(bytes.slice(0, 48)).map((b) => b.toString(16).padStart(2, "0")).join(" ");
+        recordPhotonEvent(`OP_${opCode}`, `t=${msgType} len=${bytes.length} ${hex}`);
+      }
       if (opCode === 254 && msgType === 2) { updateTelemetry("NONE", "LEFT ROOM"); return; }
       if (opCode === 255 && msgType === 4) {
         extractActorsFromBytes(bytes);
