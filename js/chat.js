@@ -169,9 +169,9 @@
             if (setLocal) window.currentPhotonTelemetry.actorNr = nr;
             if (opCode !== 254) roomActors.add(nr);
           }
-        } else if (k === 0xFC && t === 0x49 && i + 3 <= bytes.length) {
+        } else if (opCode === 254 && msgType === 4 && k === 0xFC && t === 0x49 && i + 3 <= bytes.length) {
           const n = bytes[i + 2];
-          if (n > 0 && n <= 32) {
+          if (n > 0 && n <= 20) {
             const parsed = [];
             let p = i + 3;
             for (let j = 0; j < n && p < bytes.length; j++) {
@@ -181,7 +181,7 @@
               if (id > 0 && id < 512) parsed.push(id);
               p = u.next;
             }
-            if (parsed.length === n) {
+            if (parsed.length === n && p === bytes.length - 3) {
               roomActors.clear();
               parsed.forEach((id) => roomActors.add(id));
             }
@@ -254,6 +254,10 @@
       if (!isOutgoing && [225, 226, 227, 253, 254, 255].includes(opCode)) {
         const hex = Array.from(bytes.slice(0, 48)).map((b) => b.toString(16).padStart(2, "0")).join(" ");
         recordPhotonEvent(`OP_${opCode}`, `t=${msgType} len=${bytes.length} ${hex}`);
+      }
+      if (msgType === 4 && ![201, 202, 206, 253, 254, 255].includes(opCode)) {
+        const hex = Array.from(bytes.slice(0, 48)).map((b) => b.toString(16).padStart(2, "0")).join(" ");
+        recordPhotonEvent(`EV_${opCode}`, `${isOutgoing ? "OUT" : "IN"} len=${bytes.length} ${hex}`);
       }
       if (opCode === 254 && msgType === 2) { updateTelemetry("NONE", "LEFT ROOM"); return; }
       if (opCode === 255 && msgType === 4) {
