@@ -86,7 +86,6 @@
   };
   (function installPhotonTelemetryLogger() {
     let lastHeartbeatAt = 0, lastDebugNote = "", lastTagOutAt = 0, localUserId = "";
-    const TAG_RPC_INDEX = null;
     const roomActors = new Set();
     const infectedActors = new Set();
     const infectedUserIds = new Set();
@@ -107,12 +106,10 @@
       window.currentPhotonTelemetry.actorNr = 0;
       window.currentPhotonTelemetry.tagsCount = 0;
       window.currentPhotonTelemetry.isTagged = false;
-      window.currentPhotonTelemetry.ev8Count = 0;
     }
-
     function syncDerivedTelemetry(emitTagKind = "", extra = {}) {
       const t = window.currentPhotonTelemetry;
-      t.actorCount = t.code === "NONE" ? 0 : (t.ev8Count || Math.max(roomActors.size, 1));
+      t.actorCount = t.code === "NONE" ? 0 : Math.max(roomActors.size, 1);
       t.eloEligible = t.code !== "NONE" && t.actorCount >= 3;
       const wasTagged = t.isTagged;
       t.isTagged = (t.actorNr > 0 && infectedActors.has(t.actorNr))
@@ -161,18 +158,14 @@
       }
       return null;
     }
-
-      function readActorParam(bytes, idx) {
+    function readActorParam(bytes, idx) {
       const t = bytes[idx];
-      if (t === 0x0B && idx + 1 < bytes.length) {
-        return bytes[idx + 1];
-      }
+      if (t === 0x0B && idx + 1 < bytes.length) return bytes[idx + 1];
       if (t === 0x69 && idx + 5 <= bytes.length) {
         return (bytes[idx + 1] << 24) | (bytes[idx + 2] << 16) | (bytes[idx + 3] << 8) | bytes[idx + 4];
       }
       return null;
     }
-  
     function extractActorsFromBytes(bytes, opCode, msgType) {
       const setLocal = opCode === 226 && msgType === 3;
       for (let i = 3; i < bytes.length - 2; i++) {
@@ -265,59 +258,22 @@
       if (!bytes || bytes.length < 4 || bytes[0] !== 0xF3) return;
       const msgType = bytes[1] & 0x7F, opCode = bytes[2];
       const ascii = new TextDecoder("latin1").decode(bytes);
-      if (!isOutgoing && [225, 226, 227, 253, 254, 255].includes(opCode)) {
-        const hex = Array.from(bytes.slice(0, 48)).map((b) => b.toString(16).padStart(2, "0")).join(" ");
-        recordPhotonEvent(`OP_${opCode}`, `t=${msgType} len=${bytes.length} ${hex}`);
-      }
-      if (msgType === 4 && opCode === 200) {
-        if (window.currentPhotonTelemetry.code !== "NONE") {
-          extractActorsFromBytes(bytes, opCode, msgType);
-        }
-        const idxPos = bytes.findIndex((b, i) => i >= 3 && b === 0x05 && bytes[i + 1] === 0x0B);
-        const rpcIdx = idxPos !== -1 ? bytes[idxPos + 2] : -1;
-        if (TAG_RPC_INDEX !== null && rpcIdx === TAG_RPC_INDEX) {
-          const myId = String(window.currentPhotonTelemetry.actorNr || "");
-          if (isOutgoing && Date.now() - lastTagOutAt >= 1500) {
-            lastTagOutAt = Date.now();
-            window.currentPhotonTelemetry.tagsCount += 1;
-            syncDerivedTelemetry("tagged_other");
-          } else if (!isOutgoing && myId && ascii.includes(myId)) {
-            if (window.currentPhotonTelemetry.actorNr > 0) infectedActors.add(window.currentPhotonTelemetry.actorNr);
-            syncDerivedTelemetry("got_tagged");
-          }
-        }
-        syncDerivedTelemetry();
-      }
-            if (msgType === 4 && (opCode === 1 || opCode === 2)) {
+      if (msgType === 4 && opCode === 2) {
         const [tagger, victim] = extractUuids(ascii);
-        if (opCode === 1) {
-          infectedUserIds.clear();
-          if (victim) infectedUserIds.add(victim);
-        } else {
-          if (tagger) infectedUserIds.add(tagger);
-          if (victim) infectedUserIds.add(victim);
-        }
+        if (tagger) infectedUserIds.add(tagger);
+        if (victim) infectedUserIds.add(victim);
         if (localUserId && tagger === localUserId && Date.now() - lastTagOutAt >= 1500) {
           lastTagOutAt = Date.now();
           window.currentPhotonTelemetry.tagsCount += 1;
-          recordPhotonEvent("TAG_OUT", `EV_${opCode} TAGGED ${victim || "PLAYER"}`);
+          recordPhotonEvent("TAG_OUT", `TAGGED ${victim || "PLAYER"}`);
           syncDerivedTelemetry("tagged_other");
         } else if (localUserId && victim === localUserId) {
-          recordPhotonEvent("TAG_IN", `EV_${opCode} TAGGED BY ${tagger || "PLAYER"}`);
+          recordPhotonEvent("TAG_IN", `TAGGED BY ${tagger || "PLAYER"}`);
           syncDerivedTelemetry("got_tagged");
         } else {
           syncDerivedTelemetry();
         }
       }
-      if (msgType === 4 && opCode === 8) {
-        const m = ascii.match(/Room:\s*'([A-Z0-9_-]{1,20})'\s*(visible|hidden)?[^0-9]*(\d+)\s*\/\s*(\d+)\s*players/i);
-        if (m) {
-          window.currentPhotonTelemetry.ev8Count = parseInt(m[3], 10);
-          window.currentPhotonTelemetry.isPublicRoom = (m[2] || "").toLowerCase() !== "hidden";
-          syncDerivedTelemetry();
-        }
-      }
-
       if (opCode === 254 && msgType === 2) { updateTelemetry("NONE", "LEFT ROOM"); return; }
       if (opCode === 255 && msgType === 4) {
         if (!localUserId) {
@@ -388,7 +344,6 @@
       window.WebSocket.prototype = OrigWS.prototype;
     }
   })();
-
   const onlinePlayers = new Map(), roomSeenEventIds = new Map(), customEmojiMap = new Map();
   window.GorillaOnlinePlayers = onlinePlayers;
   let emojiCatalog = [], activeEmojiCategory = "All";
