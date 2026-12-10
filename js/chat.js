@@ -85,11 +85,16 @@
     )).join("") || "<div>AWAITING PHOTON TRAFFIC...</div>";
   };
   (function installPhotonTelemetryLogger() {
-    let lastHeartbeatAt = 0, lastDebugNote = "", lastTagOutAt = 0;
+    let lastHeartbeatAt = 0, lastDebugNote = "", lastTagOutAt = 0, localUserId = "";
     const TAG_RPC_INDEX = null;
     const roomActors = new Set();
     const infectedActors = new Set();
+    const infectedUserIds = new Set();
 
+    function extractUuids(str) {
+      return (String(str || "").match(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/gi) || [])
+        .map((u) => u.toLowerCase());
+    }
     function stripRegionSuffix(raw) {
       let code = String(raw || "").trim().toUpperCase();
       if (code.length > 4 && code.endsWith("US")) code = code.slice(0, -2);
@@ -100,14 +105,15 @@
       t.actorCount = t.code === "NONE" ? 0 : Math.max(roomActors.size, 1);
       t.eloEligible = t.code !== "NONE" && t.actorCount >= 3;
       const wasTagged = t.isTagged;
-      t.isTagged = t.actorNr > 0 && infectedActors.has(t.actorNr);
+      t.isTagged = (t.actorNr > 0 && infectedActors.has(t.actorNr))
+        || (Boolean(localUserId) && infectedUserIds.has(localUserId));
       const dbgEl = document.getElementById("about-photon-debug");
       if (dbgEl) {
         const base = `ROOM: ${t.code} | ACTORS: ${t.actorCount} | IT: ${t.isTagged ? "YES" : "NO"} | TAGS: ${t.tagsCount}`;
         dbgEl.textContent = lastDebugNote ? `${base} (${lastDebugNote})` : base;
       }
       window.renderModTestingLog?.();
-      if (!wasTagged && t.isTagged) {
+      if (!wasTagged && t.isTagged && emitTagKind !== "got_tagged") {
         recordPhotonEvent("TAG_STATE", "LOCAL PLAYER BECAME IT");
         window.dispatchEvent(new CustomEvent("gorilla:tagevent", { detail: { kind: "got_tagged", room: t.code } }));
       }
@@ -125,7 +131,7 @@
           window.currentPhotonTelemetry.code = clean;
           changed = true;
           if (clean === "NONE") {
-            roomActors.clear(); infectedActors.clear();
+            roomActors.clear(); infectedActors.clear(); infectedUserIds.clear();
             window.currentPhotonTelemetry.actorNr = 0;
             window.currentPhotonTelemetry.tagsCount = 0;
           }
@@ -208,7 +214,7 @@
         syncDerivedTelemetry();
       }
       if (lower.includes("roundend") || lower.includes("infectionreset") || lower.includes("matchend")) {
-        infectedActors.clear();
+        infectedActors.clear(); infectedUserIds.clear();
         recordPhotonEvent("ROUND_RESET", "INFECTION ROUND RESET");
         syncDerivedTelemetry("round_reset");
       }
@@ -273,12 +279,35 @@
           }
         }
       }
-      if (msgType === 4 && ![200, 201, 202, 206, 253, 254, 255].includes(opCode)) {
+      if (msgType === 4 && opCode === 2) {
+        const [tagger, victim] = extractUuids(ascii);
+        if (tagger) infectedUserIds.add(tagger);
+        if (victim) infectedUserIds.add(victim);
+        if (localUserId && tagger === localUserId && Date.now() - lastTagOutAt >= 1500) {
+          lastTagOutAt = Date.now();
+          window.currentPhotonTelemetry.tagsCount += 1;
+          recordPhotonEvent("TAG_OUT", `TAGGED ${victim || "PLAYER"}`);
+          syncDerivedTelemetry("tagged_other");
+        } else if (localUserId && victim === localUserId) {
+          recordPhotonEvent("TAG_IN", `TAGGED BY ${tagger || "PLAYER"}`);
+          syncDerivedTelemetry("got_tagged");
+        } else {
+          syncDerivedTelemetry();
+        }
+      }
+      if (msgType === 4 && ![2, 200, 201, 202, 206, 253, 254, 255].includes(opCode)) {
         const hex = Array.from(bytes.slice(0, 48)).map((b) => b.toString(16).padStart(2, "0")).join(" ");
         recordPhotonEvent(`EV_${opCode}`, `${isOutgoing ? "OUT" : "IN"} len=${bytes.length} ${hex}`);
       }
       if (opCode === 254 && msgType === 2) { updateTelemetry("NONE", "LEFT ROOM"); return; }
       if (opCode === 255 && msgType === 4) {
+        if (!localUserId) {
+          const ids = extractUuids(ascii);
+          if (ids[0]) {
+            localUserId = ids[0];
+            recordPhotonEvent("LOCAL_UID", localUserId);
+          }
+        }
         extractActorsFromBytes(bytes, opCode, msgType);
         recordPhotonEvent("ACTOR_JOIN", `ACTOR JOINED (total=${roomActors.size})`);
         syncDerivedTelemetry();
