@@ -3,11 +3,11 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Gorilla Tag Web // Gorilla OS 2.7</title>
+  <title>Gorilla Tag Web // Gorilla OS 2.8</title>
   <link rel="preconnect" href="https://googleapis.com" />
   <link rel="preconnect" href="https://gstatic.com" crossorigin />
   <link href="https://googleapis.com" rel="stylesheet" />
-  <link rel="stylesheet" href="css/style.css?v=46" />
+  <link rel="stylesheet" href="css/style.css?v=51" />
   <script>
     window.addEventListener('error', function(e) {
       console.error('SCRIPT ERROR:', e.message, e.filename, e.lineno);
@@ -46,11 +46,9 @@
 <body>
   <div id="unity-container">
     <canvas id="unity-canvas"></canvas>
-
-    <!-- POLISHED CRT BOOT SCREEN WITH MODE SELECTOR -->
     <div id="gtag-loading">
       <div class="boot-bezel-card">
-        <div class="boot-os-badge">GORILLA OS 2.7 // STUMP KERNEL</div>
+        <div class="boot-os-badge">GORILLA OS 2.8 // STUMP KERNEL</div>
         <div id="gtag-load-status">SELECT BOOT ENVIRONMENT</div>
         <div id="boot-mode-selector" style="display:flex; gap:10px; width:100%; justify-content:center; flex-wrap:wrap;">
           <button id="btn-boot-gtag" class="gtag-btn" style="flex:1; min-width:165px; padding:11px 10px;" onclick="startBootMode('gtag')">BOOT GTAG WEB</button>
@@ -61,29 +59,17 @@
       </div>
     </div>
   </div>
-  <!-- CLEAN SCREENSHOT SHUTTER & RECORDING PILL -->
   <div id="gtag-shutter-flash" class="gtag-hidden" style="position:fixed;inset:0;background:#fff;opacity:0.85;z-index:99999;pointer-events:none;"></div>
   <div id="gtag-rec-indicator" class="gtag-hidden" onclick="toggleCleanScreenRecord()" title="Click or press [R] to stop recording" style="position:fixed;top:12px;left:12px;z-index:9990;background:rgba(20,4,4,0.9);border:1.5px solid #ff4444;color:#ff5555;padding:5px 9px;font-family:'Press Start 2P',monospace;font-size:7px;cursor:pointer;display:flex;align-items:center;gap:6px;">
     <span>● REC</span><span id="gtag-rec-timer">00:00</span>
   </div>
-
-  <!-- COD FLASHBANG LAYER -->
-  <div id="gtag-flashbang-layer" class="gtag-hidden">
-    <img id="gtag-flashbang-afterimage" alt="" />
-  </div>
-
-  <!-- SCREEN FILTERS & OVERLAYS -->
+  <div id="gtag-flashbang-layer" class="gtag-hidden"><img id="gtag-flashbang-afterimage" alt="" /></div>
   <div id="crt-overlay" class="gtag-hidden"></div>
   <div id="gtag-crosshair" class="gtag-hidden">+</div>
   <div id="gtag-vignette" class="gtag-hidden"></div>
   <div id="gtag-speedlines" class="gtag-hidden"></div>
   <div id="gtag-cinematic" class="gtag-hidden"><div class="gtag-bar-top"></div><div class="gtag-bar-bottom"></div></div>
-
-  <!-- LIVE CUSTOM HUD MENUS CONTAINER -->
-  <div id="gtag-custom-hud-layer"></div>
   <div id="gtag-zip-mod-layer"></div>
-
-  <!-- HUD MODULES -->
   <div id="gtag-keystrokes" class="gtag-hidden" title="Drag to move">
     <div></div><div class="gtag-key-cap" data-key="W">W</div><div></div>
     <div class="gtag-key-cap" data-key="A">A</div><div class="gtag-key-cap" data-key="S">S</div><div class="gtag-key-cap" data-key="D">D</div>
@@ -93,8 +79,6 @@
     <div class="gtag-lb-header"><span>ONLINE MONKES</span><span id="lb-count">1 ONLINE</span></div>
     <div id="lb-list" class="gtag-lb-list"></div>
   </div>
-
-  <!-- POLISHED TEMP BAN OVERLAY -->
   <div id="gtag-tempban-screen" class="gtag-hidden">
     <div class="tempban-card">
       <div class="tempban-badge">ACCESS SUSPENDED</div>
@@ -103,8 +87,6 @@
       <div id="tempban-timer-text" class="tempban-timer">TIME REMAINING: 10:00</div>
     </div>
   </div>
-
-  <!-- HUD EDIT & NOTIFICATION BANNERS -->
   <div id="gtag-hud-edit-banner" class="gtag-hidden">
     <span>DRAG ANY HUD MODULE TO REPOSITION</span>
     <button class="gtag-btn" onclick="toggleHudEditMode(false)">DONE</button>
@@ -125,7 +107,6 @@
     <div id="gtag-toast-title">GORILLA OS</div>
     <div id="gtag-toast-body"></div>
   </div>
-  <!-- OPTIONAL FLOATING CCTV MINIPLAYER (HIVEMQ 30FPS LIVE STREAM) -->
   <div id="gtag-cctv-miniplayer" class="cctv-miniplayer gtag-hidden" title="Drag header to move">
     <div id="cctv-mini-drag" class="cctv-mini-header">
       <span id="cctv-mini-title" class="cctv-rec-dot">● CCTV // LIVE</span>
@@ -142,154 +123,99 @@
     </div>
   </div>
 
-  <!-- GORILLA OS 2.7 iOS-STYLE CRT TERMINAL -->
   <div id="gtag-overlay" class="gtag-hidden">
-    <div class="gtag-terminal ios-device-shell">
+    <div class="gtag-terminal ios-device-shell shell-modern">
       <div class="crt-scanline-layer"></div>
-
-      <!-- iOS TOP STATUS BAR -->
       <div class="ios-status-bar">
-        <div class="ios-status-left">
-          <span class="ios-signal-bars">▂▄▆█</span>
-          <span>STUMP-OS</span>
-        </div>
+        <div class="ios-status-left"><span class="ios-signal-bars">▂▄▆█</span><span>STUMP-OS</span></div>
         <div id="ios-status-clock" class="ios-status-center">12:00 PM</div>
-        <div class="ios-status-right">
-          <span id="ios-status-bananas" class="ios-bn-pill">0 BN</span>
-          <span class="ios-battery-icon">▮▮▮</span>
-        </div>
+        <div class="ios-status-right"><span id="ios-status-bananas" class="ios-bn-pill">0 BN</span><span class="ios-battery-icon">▮▮▮</span></div>
       </div>
-
-      <!-- iOS APP NAVIGATION HEADER -->
       <div id="ios-app-navbar" class="ios-app-navbar gtag-hidden">
         <button class="ios-back-btn" onclick="openGorillaApp('home')">&lt; HOME</button>
         <span id="ios-app-title" class="ios-app-title">APP</span>
         <button class="ios-close-btn" onclick="toggleOverlay(false)" title="Resume Game">✕</button>
       </div>
 
-      <!-- iOS HOME SCREEN -->
       <div id="tab-home" class="ios-homescreen">
         <div class="ios-app-grid">
           <button class="ios-app-tile" onclick="openGorillaApp('chat')">
-            <div class="ios-app-icon icon-chat">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#5865f2" stroke-width="2.2" stroke-linecap="square"><path d="M4 5h16v11H9l-5 4V5z" /><circle cx="9.5" cy="10.5" r="1.2" fill="#5865f2" /><circle cx="14.5" cy="10.5" r="1.2" fill="#5865f2" /></svg>
-            </div>
+            <div class="ios-app-icon icon-chat"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#5865f2" stroke-width="2.2"><path d="M4 5h16v11H9l-5 4V5z" /><circle cx="9.5" cy="10.5" r="1.2" fill="#5865f2" /><circle cx="14.5" cy="10.5" r="1.2" fill="#5865f2" /></svg></div>
             <span class="ios-app-label">MONKECORD</span>
           </button>
-
           <button class="ios-app-tile" onclick="openGorillaApp('monkegram')">
-            <div class="ios-app-icon icon-monkegram" style="border-color:#ff66cc; box-shadow:0 0 10px rgba(255,102,204,0.25);">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ff66cc" stroke-width="2.2" stroke-linecap="square"><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="7.5" r="1" fill="#ff66cc" /></svg>
-            </div>
+            <div class="ios-app-icon icon-monkegram"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ff66cc" stroke-width="2.2"><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="12" cy="12" r="4" /><circle cx="17.5" cy="7.5" r="1" fill="#ff66cc" /></svg></div>
             <span class="ios-app-label">MONKEGRAM</span>
           </button>
-
           <button class="ios-app-tile" onclick="openGorillaApp('gallery')">
-            <div class="ios-app-icon icon-gallery" style="border-color:#38bdf8; box-shadow:0 0 10px rgba(56,189,248,0.25);">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="square"><rect x="3" y="5" width="18" height="14" /><circle cx="8.5" cy="9.5" r="1.5" /><polyline points="4,17 10,12 14,15 17,13 20,17" /></svg>
-            </div>
+            <div class="ios-app-icon icon-gallery"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2"><rect x="3" y="5" width="18" height="14" /><circle cx="8.5" cy="9.5" r="1.5" /><polyline points="4,17 10,12 14,15 17,13 20,17" /></svg></div>
             <span class="ios-app-label">GALLERY</span>
           </button>
-
           <button class="ios-app-tile" onclick="openGorillaApp('editor')">
-            <div class="ios-app-icon icon-editor" style="border-color:#f43f5e; box-shadow:0 0 10px rgba(244,63,94,0.25);">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#f43f5e" stroke-width="2.2" stroke-linecap="square"><rect x="3" y="5" width="18" height="14" /><polygon points="10,9 16,12 10,15" fill="#f43f5e" /><line x1="7" y1="5" x2="7" y2="19" /></svg>
-            </div>
+            <div class="ios-app-icon icon-editor"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#f43f5e" stroke-width="2.2"><rect x="3" y="5" width="18" height="14" /><polygon points="10,9 16,12 10,15" fill="#f43f5e" /><line x1="7" y1="5" x2="7" y2="19" /></svg></div>
             <span class="ios-app-label">STUDIO EDIT</span>
           </button>
+          <button class="ios-app-tile" onclick="openGorillaApp('elo')">
+            <div class="ios-app-icon icon-elo"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2.2"><path d="M6 4h12v5a6 6 0 0 1-12 0V4z" /><path d="M6 6H3v2a3 3 0 0 0 3 3" /><path d="M18 6h3v2a3 3 0 0 1-3 3" /><line x1="12" y1="15" x2="12" y2="20" /><line x1="8" y1="20" x2="16" y2="20" /></svg></div>
+            <span class="ios-app-label">ELO RANK</span>
+          </button>
+          <button class="ios-app-tile" onclick="openGorillaApp('events')">
+            <div class="ios-app-icon icon-events"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.2"><rect x="3" y="5" width="18" height="16" rx="2" /><line x1="8" y1="3" x2="8" y2="7" /><line x1="16" y1="3" x2="16" y2="7" /><line x1="3" y1="10" x2="21" y2="10" /></svg></div>
+            <span class="ios-app-label">EVENTS</span>
+          </button>
           <button class="ios-app-tile" onclick="openGorillaApp('sounds')">
-            <div class="ios-app-icon icon-sounds">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#00e5ff" stroke-width="2.2" stroke-linecap="square"><polygon points="4,9 9,9 14,5 14,19 9,15 4,15" /><path d="M17 9a4 4 0 0 1 0 6" /><path d="M19.5 6.5a8 8 0 0 1 0 11" /></svg>
-            </div>
+            <div class="ios-app-icon icon-sounds"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#00e5ff" stroke-width="2.2"><polygon points="4,9 9,9 14,5 14,19 9,15 4,15" /><path d="M17 9a4 4 0 0 1 0 6" /></svg></div>
             <span class="ios-app-label">SOUNDS</span>
           </button>
-
           <button class="ios-app-tile" onclick="openGorillaApp('radio')">
-            <div class="ios-app-icon icon-radio">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ff9f1c" stroke-width="2.2" stroke-linecap="square"><rect x="3" y="7" width="18" height="13" rx="2" fill="rgba(255,159,28,0.18)" /><line x1="6" y1="7" x2="17" y2="2" /><circle cx="8.5" cy="14" r="2.5" /><line x1="14" y1="12" x2="18" y2="12" /><line x1="14" y1="15.5" x2="18" y2="15.5" /></svg>
-            </div>
+            <div class="ios-app-icon icon-radio"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ff9f1c" stroke-width="2.2"><rect x="3" y="7" width="18" height="13" rx="2" /><line x1="6" y1="7" x2="17" y2="2" /><circle cx="8.5" cy="14" r="2.5" /></svg></div>
             <span class="ios-app-label">RADIO</span>
           </button>
-
           <button class="ios-app-tile" onclick="openGorillaApp('mods')">
-            <div class="ios-app-icon icon-mods">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#70e000" stroke-width="2.2" stroke-linecap="square"><line x1="6" y1="4" x2="6" y2="20" /><line x1="12" y1="4" x2="12" y2="20" /><line x1="18" y1="4" x2="18" y2="20" /><rect x="4" y="7" width="4" height="3" fill="#70e000" /><rect x="10" y="13" width="4" height="3" fill="#70e000" /><rect x="16" y="9" width="4" height="3" fill="#70e000" /></svg>
-            </div>
+            <div class="ios-app-icon icon-mods"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#70e000" stroke-width="2.2"><line x1="6" y1="4" x2="6" y2="20" /><line x1="12" y1="4" x2="12" y2="20" /><line x1="18" y1="4" x2="18" y2="20" /></svg></div>
             <span class="ios-app-label">MODS</span>
           </button>
-
           <button class="ios-app-tile" onclick="openGorillaApp('vip')">
-            <div class="ios-app-icon icon-vip">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffaa00" stroke-width="2.2" stroke-linejoin="miter"><polygon points="12,3 14.8,9 21,9.6 16.2,14 17.6,20.5 12,17 6.4,20.5 7.8,14 3,9.6 9.2,9" fill="rgba(255,170,0,0.2)" /></svg>
-            </div>
+            <div class="ios-app-icon icon-vip"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffaa00" stroke-width="2.2"><polygon points="12,3 14.8,9 21,9.6 16.2,14 17.6,20.5 12,17 6.4,20.5 7.8,14 3,9.6 9.2,9" /></svg></div>
             <span class="ios-app-label">VIP VAULT</span>
           </button>
-
           <button class="ios-app-tile" onclick="openGorillaApp('shop')">
-            <div class="ios-app-icon icon-shop">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffe135" stroke-width="2.2" stroke-linecap="square"><path d="M16 4c2 4 1 11-5 15-3 2-6 1-7 0 4-1 7-4 9-9 1-2 1-4 1-6h2z" fill="rgba(255,225,53,0.22)" /><line x1="15" y1="3" x2="17" y2="5" /></svg>
-            </div>
+            <div class="ios-app-icon icon-shop"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ffe135" stroke-width="2.2"><path d="M16 4c2 4 1 11-5 15-3 2-6 1-7 0 4-1 7-4 9-9 1-2 1-4 1-6h2z" /></svg></div>
             <span class="ios-app-label">BN SHOP</span>
           </button>
-
-          <button class="ios-app-tile" onclick="openGorillaApp('hudstudio')">
-            <div class="ios-app-icon icon-hud">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#4cc9f0" stroke-width="2.2" stroke-linecap="square"><rect x="3" y="4" width="7" height="6" fill="rgba(76,201,240,0.25)" /><rect x="14" y="4" width="7" height="6" /><rect x="3" y="14" width="7" height="6" /><rect x="14" y="14" width="7" height="6" fill="rgba(76,201,240,0.25)" /></svg>
-            </div>
-            <span class="ios-app-label">HUD STUDIO</span>
-          </button>
-
           <button class="ios-app-tile" onclick="openGorillaApp('injector')">
-            <div class="ios-app-icon icon-injector">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#00ff88" stroke-width="2.2" stroke-linecap="square"><line x1="18" y1="3" x2="21" y2="6" /><line x1="19.5" y1="4.5" x2="16" y2="8" /><rect x="8.5" y="7" width="8" height="5" transform="rotate(45 12.5 9.5)" fill="rgba(0,255,136,0.2)" /><line x1="8" y1="16" x2="4" y2="20" /></svg>
-            </div>
+            <div class="ios-app-icon icon-injector"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#00ff88" stroke-width="2.2"><line x1="18" y1="3" x2="21" y2="6" /><rect x="8.5" y="7" width="8" height="5" transform="rotate(45 12.5 9.5)" /><line x1="8" y1="16" x2="4" y2="20" /></svg></div>
             <span class="ios-app-label">INJECTOR</span>
           </button>
-
           <button class="ios-app-tile" onclick="openGorillaApp('modfeatures')">
-            <div class="ios-app-icon icon-modfeat">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ff4444" stroke-width="2.2" stroke-linecap="square"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z" fill="rgba(255,68,68,0.18)" /><circle cx="12" cy="11" r="2.5" /><line x1="12" y1="15" x2="12" y2="17" /></svg>
-            </div>
+            <div class="ios-app-icon icon-modfeat"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ff4444" stroke-width="2.2"><path d="M12 3l7 3v6c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3z" /></svg></div>
             <span class="ios-app-label">MOD PORTAL</span>
           </button>
           <button class="ios-app-tile" onclick="triggerManualCloudSync()">
-            <div class="ios-app-icon icon-sync">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#90e0ef" stroke-width="2.2" stroke-linecap="square"><path d="M6 16h11a4 4 0 0 0 .5-7.96A5.5 5.5 0 0 0 7 9.5 3.5 3.5 0 0 0 6 16z" /><polyline points="10,13 12,11 14,13" /><line x1="12" y1="11" x2="12" y2="19" /></svg>
-            </div>
+            <div class="ios-app-icon icon-sync"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#90e0ef" stroke-width="2.2"><path d="M6 16h11a4 4 0 0 0 .5-7.96A5.5 5.5 0 0 0 7 9.5 3.5 3.5 0 0 0 6 16z" /></svg></div>
             <span class="ios-app-label">SYNC SAVE</span>
           </button>
-
           <button class="ios-app-tile" onclick="openGorillaApp('settings')">
-            <div class="ios-app-icon icon-settings">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ced4da" stroke-width="2.2" stroke-linecap="square"><circle cx="12" cy="12" r="3.5" /><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9L17 7M7 17l-2.1 2.1" /></svg>
-            </div>
+            <div class="ios-app-icon icon-settings"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ced4da" stroke-width="2.2"><circle cx="12" cy="12" r="3.5" /></svg></div>
             <span class="ios-app-label">SETTINGS</span>
           </button>
-
           <button class="ios-app-tile" onclick="openGorillaApp('about')">
-            <div class="ios-app-icon icon-about">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#c77dff" stroke-width="2.2" stroke-linecap="square"><rect x="3" y="4" width="18" height="13" rx="2" /><line x1="8" y1="20" x2="16" y2="20" /><line x1="12" y1="17" x2="12" y2="20" /><polyline points="7,9 10,11 7,13" /><line x1="12" y1="13" x2="16" y2="13" /></svg>
-            </div>
+            <div class="ios-app-icon icon-about"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#c77dff" stroke-width="2.2"><rect x="3" y="4" width="18" height="13" rx="2" /></svg></div>
             <span class="ios-app-label">ABOUT OS</span>
           </button>
-
           <button class="ios-app-tile" onclick="logoutMatrixSession()">
-            <div class="ios-app-icon icon-signout">
-              <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ff9e00" stroke-width="2.2" stroke-linecap="square"><path d="M10 4H5v16h5" /><polyline points="15,8 20,12 15,16" /><line x1="9" y1="12" x2="19" y2="12" /></svg>
-            </div>
+            <div class="ios-app-icon icon-signout"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#ff9e00" stroke-width="2.2"><path d="M10 4H5v16h5" /><polyline points="15,8 20,12 15,16" /></svg></div>
             <span class="ios-app-label">SIGN OUT</span>
           </button>
         </div>
-
-        <!-- iOS QUICK DOCK -->
         <div class="ios-dock">
-          <button class="ios-dock-btn" onclick="openGorillaApp('chat')" title="MonkeCord"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5865f2" stroke-width="2.2" stroke-linecap="square"><path d="M4 5h16v11H9l-5 4V5z" /></svg></button>
-          <button class="ios-dock-btn" onclick="openGorillaApp('monkegram')" title="MonkeGram & Shorts"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#ff66cc" stroke-width="2.2" stroke-linecap="square"><rect x="3" y="4" width="18" height="16" rx="3" /><circle cx="12" cy="12" r="4" /></svg></button>
-          <button class="ios-dock-btn" onclick="openGorillaApp('gallery')" title="Gallery"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#38bdf8" stroke-width="2.2" stroke-linecap="square"><rect x="3" y="5" width="18" height="14" /><circle cx="8.5" cy="9.5" r="1.5" /><polyline points="4,17 10,12 14,15 17,13 20,17" /></svg></button>
-          <button class="ios-dock-btn" onclick="toggleOverlay(false)" title="Resume Game"><svg width="20" height="20" viewBox="0 0 24 24" fill="#33ff33" stroke="#33ff33" stroke-width="1.5" stroke-linejoin="miter"><polygon points="7,5 19,12 7,19" /></svg></button>
+          <button class="ios-dock-btn" onclick="openGorillaApp('chat')" title="MonkeCord"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5865f2" stroke-width="2.2"><path d="M4 5h16v11H9l-5 4V5z" /></svg></button>
+          <button class="ios-dock-btn" onclick="openGorillaApp('elo')" title="ELO Rank"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#facc15" stroke-width="2.2"><path d="M6 4h12v5a6 6 0 0 1-12 0V4z" /></svg></button>
+          <button class="ios-dock-btn" onclick="openGorillaApp('events')" title="Events &amp; Quests"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#34d399" stroke-width="2.2"><rect x="3" y="5" width="18" height="16" rx="2" /></svg></button>
+          <button class="ios-dock-btn" onclick="toggleOverlay(false)" title="Resume Game"><svg width="20" height="20" viewBox="0 0 24 24" fill="#33ff33" stroke="#33ff33" stroke-width="1.5"><polygon points="7,5 19,12 7,19" /></svg></button>
         </div>
       </div>
-      <!-- APP 1: MONKECORD -->
+
       <div id="tab-chat" class="ios-app-view gtag-hidden">
         <div id="matrix-login-box" class="auth-dual-grid">
           <div id="matrix-login-error" class="auth-error-banner"></div>
@@ -322,13 +248,9 @@
             </div>
           </div>
         </div>
-
         <div id="matrix-chat-box" class="monkecord-shell gtag-hidden">
           <div class="monkecord-topbar">
-            <div style="display:flex; align-items:center; gap:8px;">
-              <span class="mc-server-badge">MONKECORD</span>
-              <span id="matrix-room-label" style="color:#fff;">#GENERAL</span>
-            </div>
+            <div style="display:flex; align-items:center; gap:8px;"><span class="mc-server-badge">MONKECORD</span><span id="matrix-room-label" style="color:#fff;">#GENERAL</span></div>
             <div style="display:flex; gap:6px; align-items:center;">
               <button class="gtag-btn" style="font-size:6.5px; padding:4px 6px;" onclick="insertChatMention('@everyone')">@EVERYONE</button>
               <button id="matrix-logout-btn" class="gtag-btn modfeat-tab-btn" style="font-size:6.5px; padding:4px 6px;">SIGN OUT</button>
@@ -355,11 +277,11 @@
         </div>
       </div>
 
-      <!-- NEW CREATOR APPS: MONKEGRAM (+ MONKESHORTS), GALLERY & STUDIO EDITOR -->
       <div id="tab-monkegram" class="ios-app-view gtag-hidden"><div id="monkegram-app-root" style="height:100%;"></div></div>
       <div id="tab-gallery" class="ios-app-view gtag-hidden"><div id="gallery-app-root" style="height:100%;"></div></div>
       <div id="tab-editor" class="ios-app-view gtag-hidden"><div id="editor-app-root" style="height:100%;"></div></div>
-      <!-- APP 2: SOUNDBOARD -->
+      <div id="tab-elo" class="ios-app-view gtag-hidden"><div id="elo-app-root" style="height:100%;"></div></div>
+      <div id="tab-events" class="ios-app-view gtag-hidden"><div id="events-app-root" style="height:100%;"></div></div>
       <div id="tab-sounds" class="ios-app-view gtag-hidden">
         <div style="font-size:8px; margin-bottom:10px; color:#ffaa00;">MONKE SOUNDBOARD // ELEMENT VIP SOUNDS PLAY GLOBALLY!</div>
         <div class="gtag-mod-grid" style="max-height:260px;">
@@ -376,7 +298,6 @@
         </div>
       </div>
 
-      <!-- APP: GORILLA RADIO (VINTAGE AM/FM TUNER) -->
       <div id="tab-radio" class="ios-app-view gtag-hidden">
         <div id="gr-radio-chassis" class="gr-wood-chassis">
           <div class="gr-top-plate">
@@ -423,7 +344,6 @@
         </div>
       </div>
 
-      <!-- APP 3: STANDARD MODS -->
       <div id="tab-mods" class="ios-app-view gtag-hidden">
         <div style="display:flex; justify-content:space-between; align-items:center; font-size:8px; margin-bottom:8px;">
           <span>VISUAL &amp; AUDIO MODS</span>
@@ -463,8 +383,6 @@
           <button class="gtag-btn" onclick="clearUnityCosmetics()">UNSTUCK HAT</button>
         </div>
       </div>
-
-      <!-- APP 4: VIP VAULT -->
       <div id="tab-vip" class="ios-app-view gtag-hidden">
         <div id="vip-locked-view" class="gtag-vip-lock-card">
           <div style="font-size:10px; color:#ffaa00; margin-bottom:10px;">[★] ELEMENT ACCOUNT REQUIRED</div>
@@ -495,48 +413,8 @@
         </div>
       </div>
 
-      <!-- APP 5: BANANA SHOP -->
       <div id="tab-shop" class="ios-app-view gtag-hidden"><div id="banana-shop-container"></div></div>
 
-      <!-- APP 6: HUD STUDIO -->
-      <div id="tab-hudstudio" class="ios-app-view gtag-hidden">
-        <div class="hudstudio-topbar">
-          <input id="hudstudio-menu-name" type="text" maxlength="22" value="MY CUSTOM HUD" placeholder="MENU TITLE" />
-          <input id="hudstudio-accent-color" type="color" value="#4cc9f0" title="Menu Accent Color" />
-          <button id="hudstudio-live-toggle" class="gtag-btn active" onclick="toggleHudStudioLiveMenu()">HUD: ON</button>
-          <button class="gtag-btn" onclick="downloadHudStudioMenu()">DOWNLOAD</button>
-          <button class="gtag-btn vip-tab-btn" onclick="shareHudStudioMenuToChat()">SHARE</button>
-        </div>
-        <div class="hudstudio-workspace">
-          <div class="hudstudio-col">
-            <div class="hudstudio-col-head">BLOCKS (DRAG)</div>
-            <div class="hudstudio-palette">
-              <div class="hs-palette-block" draggable="true" data-block-type="toggle" onclick="addHudStudioBlock('toggle')">+ TOGGLE SWITCH</div>
-              <div class="hs-palette-block" draggable="true" data-block-type="button" onclick="addHudStudioBlock('button')">+ ACTION BUTTON</div>
-              <div class="hs-palette-block" draggable="true" data-block-type="slider" onclick="addHudStudioBlock('slider')">+ VALUE SLIDER</div>
-              <div class="hs-palette-block" draggable="true" data-block-type="var_text" onclick="addHudStudioBlock('var_text')">+ VAR READOUT</div>
-              <div class="hs-palette-block" draggable="true" data-block-type="stat_bn" onclick="addHudStudioBlock('stat_bn')">+ BANANA COUNTER</div>
-              <div class="hs-palette-block" draggable="true" data-block-type="stat_clock" onclick="addHudStudioBlock('stat_clock')">+ LIVE CLOCK</div>
-            </div>
-            <div class="hudstudio-col-head" style="margin-top:8px;">VARIABLES</div>
-            <div class="hs-var-creator">
-              <input id="hs-new-var-name" type="text" maxlength="12" placeholder="varName" />
-              <input id="hs-new-var-val" type="text" maxlength="16" placeholder="0" />
-              <button class="gtag-btn" style="padding:4px 6px; font-size:7px;" onclick="createHudStudioVariable()">+</button>
-            </div>
-            <div id="hudstudio-var-list" class="hs-var-list"></div>
-          </div>
-          <div class="hudstudio-col">
-            <div class="hudstudio-col-head"><span>MENU CANVAS</span><button class="gtag-btn modfeat-tab-btn" style="padding:2px 5px; font-size:6.5px;" onclick="clearHudStudioCanvas()">CLEAR</button></div>
-            <div id="hudstudio-drop-canvas" class="hudstudio-canvas"></div>
-          </div>
-          <div class="hudstudio-col">
-            <div class="hudstudio-col-head">BLOCK PROPS</div>
-            <div id="hudstudio-prop-inspector" class="hs-inspector"><div style="font-size:6.5px; color:#88a8b8; line-height:1.5;">DRAG OR CLICK A BLOCK ON THE LEFT, THEN CLICK IT IN THE CANVAS TO EDIT ITS VARIABLE &amp; ACTION.</div></div>
-          </div>
-        </div>
-      </div>
-      <!-- APP 7: MONKE INJECTOR -->
       <div id="tab-injector" class="ios-app-view gtag-hidden">
         <div style="display:flex; justify-content:space-between; align-items:center; font-size:8px; color:#00ff88; margin-bottom:8px;">
           <span>MONKE INJECTOR // .ZIP MOD PACKAGES</span>
@@ -553,15 +431,14 @@
           <button class="gtag-btn modfeat-tab-btn" style="font-size:7px;" onclick="ejectAllCustomMods()">EJECT ALL</button>
         </div>
         <div id="injector-mod-list" class="injector-mod-list"></div>
-        <div id="injector-console-log" class="injector-console"><div>&gt; MONKE INJECTOR v2.7 READY — UPLOAD A .ZIP CONTAINING index.html + OPTIONAL FILES</div></div>
+        <div id="injector-console-log" class="injector-console"><div>&gt; MONKE INJECTOR v2.8 READY — UPLOAD A .ZIP CONTAINING index.html + OPTIONAL FILES</div></div>
       </div>
 
-      <!-- APP 8: MONKE MOD PORTAL -->
       <div id="tab-modfeatures" class="ios-app-view gtag-hidden">
         <div id="modfeatures-locked-view" class="mp-lock-card">
           <div class="mp-lock-icon">🛡️</div>
           <div style="font-size:10px; color:#ff5555; margin-bottom:8px;">MONKE MOD PORTAL // CLEARANCE REQUIRED</div>
-          <div style="font-size:7px; color:#cc9999; line-height:1.6; margin-bottom:12px;">AUTHENTICATE ONCE TO UNLOCK LIVE CCTV MONITORING, DEV FLARES, PLAYER CONTROLS, AND ECONOMY OVERRIDES.</div>
+          <div style="font-size:7px; color:#cc9999; line-height:1.6; margin-bottom:12px;">AUTHENTICATE ONCE TO UNLOCK LIVE CCTV, TESTING LOGS, DEV FLARES, AND ECONOMY OVERRIDES.</div>
           <div id="modfeatures-code-error" style="font-size:7px; color:#ff4444; margin-bottom:8px;"></div>
           <div class="gtag-input-row" style="max-width:420px; margin:0 auto 10px;">
             <span style="color:#ff5555; font-size:8px;">KEY:</span>
@@ -570,7 +447,6 @@
           </div>
           <div style="font-size:6px; color:#886666;">SESSION SAVES AUTOMATICALLY IN LOCAL CACHE</div>
         </div>
-
         <div id="modfeatures-unlocked-view" class="mp-portal-wrap gtag-hidden">
           <div class="mp-hero-bar">
             <div class="mp-hero-left">
@@ -582,16 +458,15 @@
               <button id="mp-tab-actions" type="button" class="mp-nav-btn" onclick="switchModPortalSubtab('actions')">ACTIONS</button>
               <button id="mp-tab-ban" type="button" class="mp-nav-btn" onclick="switchModPortalSubtab('ban')">BAN &amp; BN</button>
               <button id="mp-tab-cctv" type="button" class="mp-nav-btn" onclick="switchModPortalSubtab('cctv')">CCTV</button>
+              <button id="mp-tab-testing" type="button" class="mp-nav-btn" onclick="switchModPortalSubtab('testing')">TESTING</button>
               <button type="button" class="mp-lock-btn" onclick="lockModFeatures()" title="Lock Portal">LOCK</button>
             </div>
           </div>
-
           <div class="mp-workspace">
             <div class="mp-roster-col">
               <div class="mp-col-title">ONLINE TARGETS</div>
               <div id="modfeatures-target-list" class="mp-roster-list"></div>
             </div>
-
             <div class="mp-stage-col">
               <div id="mp-sub-flares" class="mp-subpanel">
                 <div class="mp-section-card">
@@ -617,7 +492,6 @@
                   </div>
                 </div>
               </div>
-
               <div id="mp-sub-ban" class="mp-subpanel gtag-hidden">
                 <div class="mp-section-card" style="margin-bottom:8px;">
                   <div class="mp-card-head"><span>TEMPORARY SUSPENSION</span><span class="mp-chip">ENFORCED</span></div>
@@ -640,7 +514,6 @@
                   </div>
                 </div>
               </div>
-
               <div id="mp-sub-cctv" class="mp-subpanel mp-cctv-panel gtag-hidden">
                 <div class="cctv-topbar" style="flex-wrap:wrap; gap:5px;">
                   <span id="cctv-feed-label" class="cctv-rec-dot">● REC // STANDBY</span>
@@ -656,16 +529,28 @@
                   <div id="cctv-placeholder" class="cctv-placeholder">PICK PLAYER(S) ON THE LEFT &amp; CLICK + ADD CAM</div>
                 </div>
               </div>
+              <div id="mp-sub-testing" class="mp-subpanel gtag-hidden">
+                <div class="mp-section-card">
+                  <div class="mp-card-head"><span>PHOTON LOGGER</span><span class="mp-chip">500 MAX</span></div>
+                  <div id="mp-test-pills" class="mp-card-desc" style="margin-bottom:6px;">ROOM: NONE</div>
+                  <div style="display:flex; gap:4px; flex-wrap:wrap; margin-bottom:6px;">
+                    <button id="mp-test-cap-btn" type="button" class="gtag-btn active" style="font-size:6px; padding:4px 6px;" onclick="toggleModTestingCapture()">CAPTURE: ON</button>
+                    <button type="button" class="gtag-btn" style="font-size:6px; padding:4px 6px;" onclick="clearModTestingLog()">CLEAR</button>
+                    <button type="button" class="gtag-btn vip-tab-btn" style="font-size:6px; padding:4px 6px;" onclick="downloadModTestingLog('json')">.JSON</button>
+                    <button type="button" class="gtag-btn" style="font-size:6px; padding:4px 6px;" onclick="downloadModTestingLog('txt')">.TXT</button>
+                  </div>
+                  <div id="mp-test-log-box" class="mp-test-log"></div>
+                </div>
+              </div>
             </div>
           </div>
         </div>
       </div>
-
-      <!-- APP 9: SETTINGS & FRIENDS -->
       <div id="tab-settings" class="ios-app-view gtag-hidden">
-        <div style="font-size:8px; margin-bottom:8px; color:#ffaa00;">ACCOUNT, CRT OVERLAY, CAPTURE HOTKEYS &amp; FRIENDS</div>
+        <div style="font-size:8px; margin-bottom:8px; color:#ffaa00;">ACCOUNT, DEVICE SHELL, CAPTURE HOTKEYS &amp; FRIENDS</div>
         <div class="gtag-panel-box">
           <div class="gtag-setting-row"><span>SIGNED IN AS: <span id="settings-account-label" style="color:#ffaa00;">SIGNED OUT</span></span><button type="button" class="gtag-btn modfeat-tab-btn" onclick="logoutMatrixSession()">SIGN OUT</button></div>
+          <div class="gtag-setting-row"><span>DEVICE SHELL STYLE</span><select id="select-shell-style" class="gtag-select" onchange="updateShellStylePref(this.value)"><option value="modern">MODERN</option><option value="legacy">LEGACY CRT</option></select></div>
           <div class="gtag-setting-row"><span>PHOTON ROOM &amp; MAP ZONE STATUS</span><button type="button" id="btn-room-status-toggle" class="gtag-btn active" onclick="toggleRoomStatusSetting()">ON</button></div>
           <div class="gtag-setting-row"><span>OLD TV / CRT OVERLAY</span><select id="select-crt-mode" class="gtag-select" onchange="updateCrtModeSetting(this.value)"><option value="animated">ANIMATED</option><option value="static">STATIC</option><option value="off">OFF</option></select></div>
           <div class="gtag-setting-row"><span>SHIFT LOCK (PRESS SHIFT IN-GAME)</span><button type="button" id="btn-shift-lock" class="gtag-btn" onclick="toggleShiftLockSetting()">OFF</button></div>
@@ -686,11 +571,11 @@
         </div>
         <button type="button" class="gtag-btn" style="font-size:7px;" onclick="resetKeybinds()">RESET DEFAULT KEYBINDS</button>
       </div>
-      <!-- APP 10: ABOUT -->
+
       <div id="tab-about" class="ios-app-view gtag-hidden">
-        <div style="font-size:8px; margin-bottom:10px; color:#ffaa00;">SYSTEM INFORMATION // GORILLA OS 2.7</div>
+        <div style="font-size:8px; margin-bottom:10px; color:#ffaa00;">SYSTEM INFORMATION // GORILLA OS 2.8</div>
         <div class="gtag-panel-box">
-          <div class="gtag-about-line"><span class="gtag-about-highlight">OS VERSION:</span> GORILLA OS 2.7 (MONKEGRAM + SHORTS EDITION)</div>
+          <div class="gtag-about-line"><span class="gtag-about-highlight">OS VERSION:</span> GORILLA OS 2.8 (GORILLA GAMES S1)</div>
           <div class="gtag-about-line"><span class="gtag-about-highlight">ACCOUNT STATUS:</span> <span id="about-account-status">SIGNED OUT</span></div>
           <div class="gtag-about-line"><span class="gtag-about-highlight">SERVER SYNC:</span> #STUMP-NETWORK-DATA + INDEXEDDB GALLERY VAULT</div>
           <div class="gtag-about-line"><span class="gtag-about-highlight">PHOTON TELEMETRY:</span> <span id="about-photon-debug" style="color:#9cff9c;">WAITING FOR UNITY...</span></div>
@@ -700,12 +585,46 @@
       <div class="ios-home-indicator-wrap" onclick="openGorillaApp('home')" title="Return to Home Screen"><div class="ios-home-indicator"></div></div>
     </div>
   </div>
-  <!-- iOS APP ROUTER & BOOT MODE CONTROLLER -->
   <script>
     (function initGorillaOSRouter() {
-      const APP_TITLES = { radio: "GORILLA RADIO // AM-FM", chat: "MONKECORD", monkegram: "MONKEGRAM & SHORTS", gallery: "MEDIA GALLERY // CLEAN VAULT", editor: "STUDIO EDITOR // TRIM & FX", sounds: "SOUNDBOARD", mods: "VISUAL MODS", vip: "[★] VIP VAULT", shop: "BN SHOP & DISPLAYNAMES", hudstudio: "HUD STUDIO // BLOCKS & VARS", injector: "MONKE INJECTOR // UPLOADER", modfeatures: "MONKE MOD PORTAL", settings: "SETTINGS & FRIENDS", about: "ABOUT GORILLA OS" };
+      const APP_TITLES = {
+        radio: "GORILLA RADIO // AM-FM", chat: "MONKECORD", monkegram: "MONKEGRAM & SHORTS",
+        gallery: "MEDIA GALLERY // CLEAN VAULT", editor: "STUDIO EDITOR // TRIM & FX",
+        elo: "ELO RANK // GORILLA GAMES S1", events: "EVENTS & DAILY QUESTS",
+        sounds: "SOUNDBOARD", mods: "VISUAL MODS", vip: "[★] VIP VAULT",
+        shop: "BN SHOP & DISPLAYNAMES", injector: "MONKE INJECTOR // UPLOADER",
+        modfeatures: "MONKE MOD PORTAL", settings: "SETTINGS & FRIENDS", about: "ABOUT GORILLA OS"
+      };
+      window.applyShellStylePref = function () {
+        let prefs = {};
+        try { prefs = JSON.parse(localStorage.getItem("gtag_ui_prefs") || "{}") || {}; } catch (_) {}
+        const style = prefs.shellStyle === "legacy" ? "legacy" : "modern";
+        const shell = document.querySelector(".gtag-terminal");
+        if (shell) {
+          shell.classList.toggle("shell-modern", style === "modern");
+          shell.classList.toggle("shell-legacy", style === "legacy");
+        }
+        const sel = document.getElementById("select-shell-style");
+        if (sel) sel.value = style;
+      };
+      window.updateShellStylePref = function (val) {
+        let prefs = {};
+        try { prefs = JSON.parse(localStorage.getItem("gtag_ui_prefs") || "{}") || {}; } catch (_) {}
+        prefs.shellStyle = val === "legacy" ? "legacy" : "modern";
+        localStorage.setItem("gtag_ui_prefs", JSON.stringify(prefs));
+        window.applyShellStylePref();
+        window.playTerminalSfx?.("click");
+      };
       window.switchNormalAuthMode = function (mode) { const isReg = mode === "register"; document.getElementById("normal-signin-panel")?.classList.toggle("gtag-hidden", isReg); document.getElementById("normal-register-panel")?.classList.toggle("gtag-hidden", !isReg); document.getElementById("btn-auth-normal-login")?.classList.toggle("active", !isReg); document.getElementById("btn-auth-normal-register")?.classList.toggle("active", isReg); };
-      window.switchModPortalSubtab = function (sub) { ["flares", "actions", "ban", "cctv"].forEach((name) => { const active = name === sub; document.getElementById(`mp-sub-${name}`)?.classList.toggle("gtag-hidden", !active); document.getElementById(`mp-tab-${name}`)?.classList.toggle("active", active); }); window.playTerminalSfx?.("tab"); };
+      window.switchModPortalSubtab = function (sub) {
+        ["flares", "actions", "ban", "cctv", "testing"].forEach((name) => {
+          const active = name === sub;
+          document.getElementById(`mp-sub-${name}`)?.classList.toggle("gtag-hidden", !active);
+          document.getElementById(`mp-tab-${name}`)?.classList.toggle("active", active);
+        });
+        if (sub === "testing") window.renderModTestingLog?.();
+        window.playTerminalSfx?.("tab");
+      };
       window.openGorillaApp = function (appName) {
         const target = appName || "home", homeEl = document.getElementById("tab-home"), navBar = document.getElementById("ios-app-navbar"), titleEl = document.getElementById("ios-app-title");
         window.currentGorillaActiveMenu = target === "home" ? "OS:HOME" : `OS:${target.toUpperCase()}`;
@@ -718,18 +637,19 @@
         else if (target === "monkegram") window.renderMonkeGramApp?.();
         else if (target === "gallery") window.renderGalleryApp?.();
         else if (target === "editor") window.renderStudioEditorApp?.();
+        else if (target === "elo") window.renderEloApp?.();
+        else if (target === "events") window.renderEventsApp?.();
         else if (target === "vip") setTimeout(() => document.getElementById("vip-flare-input")?.focus(), 15);
-        else if (target === "modfeatures") { window.renderModFeaturesTargetList?.(); setTimeout(() => document.getElementById("modfeatures-code-input")?.focus(), 15); }
+        else if (target === "modfeatures") { window.renderModFeaturesTargetList?.(); window.renderModTestingLog?.(); setTimeout(() => document.getElementById("modfeatures-code-input")?.focus(), 15); }
         else if (target === "shop") window.renderBananaShopApp?.();
-        else if (target === "hudstudio") window.renderHudStudioWorkspace?.();
         else if (target === "injector") window.renderInjectorModList?.();
-        else if (target === "settings") { window.renderFriendsList?.(); window.applyUiPrefs?.(); window.syncRoomStatusSettingUI?.(); }
+        else if (target === "settings") { window.renderFriendsList?.(); window.applyUiPrefs?.(); window.applyShellStylePref?.(); window.syncRoomStatusSettingUI?.(); }
         else if (target === "radio") window.initGorillaRadioUI?.();
       };
       window.triggerManualCloudSync = async function () { window.playTerminalSfx?.("click"); if (window.GorillaStorage?.syncNow) { const ok = await window.GorillaStorage.syncNow(); window.triggerModToast?.("CLOUD SYNC", ok ? "SAVE SYNCED TO SERVER." : "SIGN IN TO SYNC CLOUD SAVE."); } };
       function updateStatusBar() { const c = document.getElementById("ios-status-clock"), b = document.getElementById("ios-status-bananas"); if (c) c.textContent = new Date().toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }); if (b) b.textContent = `${localStorage.getItem("gtag_bananas") || "0"} BN`; }
       setInterval(updateStatusBar, 1000);
-      document.addEventListener("DOMContentLoaded", () => { updateStatusBar(); const origSwitch = window.switchTab; window.switchTab = function (tabName) { if (typeof origSwitch === "function") origSwitch(tabName); window.openGorillaApp(tabName); }; });
+      document.addEventListener("DOMContentLoaded", () => { updateStatusBar(); window.applyShellStylePref(); const origSwitch = window.switchTab; window.switchTab = function (tabName) { if (typeof origSwitch === "function") origSwitch(tabName); window.openGorillaApp(tabName); }; });
     })();
   </script>
   <script>
@@ -744,17 +664,17 @@
       document.head.appendChild(m);
     })();
   </script>
-  <script src="js/gorilla-radio.js?v=46"></script>
-  <script src="js/soundboard.js?v=46"></script>
-  <script src="js/ui-keybinds.js?v=46"></script>
-  <script src="js/storage.js?v=46"></script>
-  <script src="js/cctv.js?v=46"></script>
-  <script src="js/chat.js?v=46"></script>
-  <script src="js/banana-shop.js?v=46"></script>
-  <script src="js/gallery.js?v=46"></script>
-  <script src="js/editor.js?v=46"></script>
-  <script src="js/monkegram.js?v=50"></script>
-  <!-- DUAL-MODE BOOT LOADER (GTAG WEB OR GORILLA OS ONLY) -->
+  <script src="js/gorilla-radio.js?v=51"></script>
+  <script src="js/soundboard.js?v=51"></script>
+  <script src="js/ui-keybinds.js?v=51"></script>
+  <script src="js/storage.js?v=51"></script>
+  <script src="js/cctv.js?v=51"></script>
+  <script src="js/chat.js?v=51"></script>
+  <script src="js/elo-events.js?v=51"></script>
+  <script src="js/banana-shop.js?v=51"></script>
+  <script src="js/gallery.js?v=51"></script>
+  <script src="js/editor.js?v=51"></script>
+  <script src="js/monkegram.js?v=51"></script>
   <script>
     window.gorillaOsOnlyMode = false;
     window.startBootMode = async function (mode) {
