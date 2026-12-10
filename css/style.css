@@ -461,3 +461,21 @@ input[type="range"] { accent-color: var(--os-accent); cursor: pointer; }
 .cctv-grid-cell { position: relative; width: 100%; height: 100%; min-height: 82px; aspect-ratio: 16 / 9; background: #040101; border: 1.5px solid #ff3333; border-radius: 6px; overflow: hidden; display: flex; align-items: center; justify-content: center; }
 .cctv-cell-top { position: absolute; top: 4px; left: 5px; right: 5px; display: flex; justify-content: space-between; align-items: center; font-size: 5px; color: #ff8888; background: rgba(0, 0, 0, 0.78); padding: 2px 4px; border-radius: 4px; z-index: 4; }
 .cctv-menu-pill { background: #ff4444; color: #120202; padding: 1px 4px; border-radius: 3px; }
+.fn-spotlight { display: flex; justify-content: space-between; align-items: center; gap: 10px; border: 2px solid #facc15; border-radius: 12px; background: linear-gradient(120deg, rgba(161, 98, 7, 0.42), rgba(15, 23, 42, 0.92)); padding: 11px 12px; margin-bottom: 8px; }
+.fn-spot-kicker { font-size: 6px; color: #fde047; margin-bottom: 4px; }
+.fn-spot-title { font-size: 9.5px; color: #fff; margin-bottom: 4px; }
+.fn-tab-bar { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 8px; }
+.fn-tab-btn { background: #141923; color: #cbd5e1; border: 1.5px solid #334155; border-radius: 7px; padding: 5px 7px; font-family: 'Press Start 2P', monospace; font-size: 6px; cursor: pointer; }
+.fn-tab-btn.active, .fn-tab-btn:hover { background: #ffe135; color: #111; border-color: #ffe135; }
+.fn-shop-scroll { max-height: 205px; overflow-y: auto; padding-right: 4px; }
+.fn-section-head { display: flex; justify-content: space-between; align-items: center; font-size: 7px; color: #f8fafc; border-bottom: 1px solid rgba(255, 255, 255, 0.14); padding: 4px 0; margin: 8px 0 6px; }
+.fn-shop-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+.fn-shop-card { --rc: #64748b; border: 2px solid var(--rc); border-radius: 11px; background: linear-gradient(180deg, color-mix(in srgb, var(--rc) 20%, #0f172a) 0%, #090d16 100%); padding: 9px; display: flex; flex-direction: column; justify-content: space-between; gap: 7px; }
+.fn-rarity-bar { display: flex; justify-content: space-between; font-size: 5.5px; color: var(--rc); }
+.fn-card-body { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.rarity-uncommon { --rc: #22c55e; }
+.rarity-rare { --rc: #38bdf8; }
+.rarity-epic { --rc: #c084fc; }
+.rarity-legendary { --rc: #fb923c; }
+.rarity-mythic { --rc: #facc15; }
+.banana-buy-btn.equipped { border-color: #38bdf8; color: #38bdf8; background: #0c2233; }
