@@ -13,6 +13,11 @@
 
   const SHOP_ITEMS = [
     { id: "msgfx_apex_foil", section: "FEATURED", rarity: "mythic", title: "APEX FOIL CARD", cost: 260, desc: "Foil-trimmed MonkeCord message card.", msgFx: "apex_foil" },
+    { id: "premium_displayname", section: "FEATURED", rarity: "legendary", title: "DISPLAYNAME + COLOR", cost: 190, desc: "Custom display name & hex name color." },
+    { id: "status_grinding", section: "FEATURED", rarity: "uncommon", title: "STATUS: GRINDING", cost: 40, desc: "Shows GRINDING on ONLINE MONKES.", activity: "GRINDING" },
+    { id: "status_chilling", section: "FEATURED", rarity: "uncommon", title: "STATUS: CHILLING", cost: 40, desc: "Shows CHILLING on ONLINE MONKES.", activity: "CHILLING" },
+    { id: "status_comp", section: "FEATURED", rarity: "rare", title: "STATUS: COMP", cost: 60, desc: "Shows COMP on ONLINE MONKES.", activity: "COMP" },
+
     { id: "msgfx_glow_cyan", section: "CHAT FX", rarity: "rare", title: "CYAN GLOW CARD", cost: 65, desc: "Cyan border glow on your chat cards.", msgFx: "glow_cyan" },
     { id: "msgfx_glow_gold", section: "CHAT FX", rarity: "epic", title: "GOLD GLOW CARD", cost: 90, desc: "Gold border glow on your chat cards.", msgFx: "glow_gold" },
     { id: "msgfx_grad_sunset", section: "CHAT FX", rarity: "rare", title: "SUNSET WASH", cost: 70, desc: "Warm sunset tint on chat cards.", msgFx: "grad_sunset" },
@@ -21,10 +26,92 @@
     { id: "msgfx_prism_edge", section: "CHAT FX", rarity: "epic", title: "PRISM EDGE", cost: 110, desc: "Teal inner prism edge on messages.", msgFx: "prism_edge" },
     { id: "msgfx_velvet_dark", section: "CHAT FX", rarity: "rare", title: "VELVET DARK", cost: 75, desc: "Matte obsidian chat card backing.", msgFx: "velvet_dark" },
 
-    { id: "premium_displayname", section: "FEATURED", rarity: "legendary", title: "DISPLAYNAME + COLOR", cost: 190, desc: "Custom display name & hex name color." },
-    { id: "status_grinding", section: "FEATURED", rarity: "uncommon", title: "STATUS: GRINDING", cost: 40, desc: "Shows GRINDING on ONLINE MONKES.", activity: "GRINDING" },
-    { id: "status_chilling", section: "FEATURED", rarity: "uncommon", title: "STATUS: CHILLING", cost: 40, desc: "Shows CHILLING on ONLINE MONKES.", activity: "CHILLING" },
-    { id: "status_comp", section: "FEATURED", rarity: "rare", title: "STATUS: COMP", cost: 60, desc: "Shows COMP on ONLINE MONKES.", activity: "COMP" },
+    { id: "perk_chat_macros", section: "PERKS", rarity: "uncommon", title: "CHAT MACROS", cost: 95, desc: "4 one-tap callout chips above chat input." },
+    { id: "perk_chat_transform", section: "PERKS", rarity: "rare", title: "MESSAGE TRANSFORM", cost: 120, desc: "Filter: SPONGEBOB, REDACTED, MORSE, STUMP." },
+    { id: "perk_chat_slash", section: "PERKS", rarity: "uncommon", title: "SLASH COMMANDS", cost: 70, desc: "Expand /shrug, /coin, /roll, /room on send." },
+    { id: "perk_chat_draft", section: "PERKS", rarity: "uncommon", title: "DRAFT MEMORY", cost: 55, desc: "Saves unsent input text across reloads." },
+    { id: "perk_chat_quote", section: "PERKS", rarity: "rare", title: "QUICK REPLY QUOTE", cost: 80, desc: "Click any timestamp to prepend > snippet." },
+    { id: "perk_chat_spoiler", section: "PERKS", rarity: "rare", title: "SPOILER WRAP", cost: 85, desc: "Masks ||spoiler|| text until clicked." },
+    { id: "perk_chat_undo", section: "PERKS", rarity: "epic", title: "SLOW-SEND GUARD", cost: 130, desc: "1.5s cancel bar before sending." },
+    { id: "perk_chat_shout", section: "PERKS", rarity: "uncommon", title: "SHIFT SHOUT", cost: 50, desc: "Hold Shift + click Send for ALL CAPS." },
+    { id: "perk_chat_highlight", section: "PERKS", rarity: "rare", title: "WORD HIGHLIGHTER", cost: 90, desc: "Comma-separated trigger words tint lines." },
+    { id: "perk_chat_compact", section: "PERKS", rarity: "uncommon", title: "COMPACT IRC FEED", cost: 65, desc: "Toggle single-line dense chat cards." },
+
+    { id: "perk_lob_watch", section: "PERKS", rarity: "epic", title: "ROOM WATCHLIST", cost: 160, desc: "Alerts when a watched monke hits a code." },
+    { id: "perk_lob_diary", section: "PERKS", rarity: "rare", title: "LOBBY DIARY", cost: 110, desc: "Logs visited codes locally." },
+    { id: "perk_lob_favs", section: "PERKS", rarity: "uncommon", title: "FAVORITE CODES", cost: 65, desc: "Pin scrim codes with one-click copy." },
+    { id: "perk_lob_chime", section: "PERKS", rarity: "rare", title: "FRIEND ARRIVAL CHIME", cost: 85, desc: "Chimes when a friend comes online." },
+    { id: "perk_lob_zone", section: "PERKS", rarity: "uncommon", title: "ZONE FILTER", cost: 60, desc: "Filter ONLINE MONKES by zone." },
+    { id: "perk_lob_mates", section: "PERKS", rarity: "rare", title: "ROOM-MATE SPOTLIGHT", cost: 80, desc: "Pins players in your code to top." },
+    { id: "perk_lob_quiet", section: "PERKS", rarity: "rare", title: "QUIET HOURS HIDE", cost: 90, desc: "Auto-hides room status on a schedule." },
+    { id: "perk_lob_scrim", section: "PERKS", rarity: "uncommon", title: "SCRIM CODE ROLLER", cost: 50, desc: "Rolls fresh 4-letter lobby codes." },
+    { id: "perk_lob_notes", section: "PERKS", rarity: "rare", title: "NOTE-PER-MONKE", cost: 95, desc: "Private local tag per username." },
+    { id: "perk_lob_afk", section: "PERKS", rarity: "uncommon", title: "AFK AUTO-STATUS", cost: 55, desc: "Marks idle sessions TREE AFK." },
+
+    { id: "perk_aud_hotkeys", section: "PERKS", rarity: "epic", title: "SOUNDBOARD HOTKEYS", cost: 140, desc: "Alt+1/2/3 triggers 3 sound clips." },
+    { id: "perk_aud_queue", section: "PERKS", rarity: "rare", title: "SOUNDBOARD QUEUE", cost: 85, desc: "Chains 2 clips instead of cutting off." },
+    { id: "perk_aud_pitch", section: "PERKS", rarity: "uncommon", title: "PITCH RANDOMIZER", cost: 60, desc: "Slight pitch jitter on sound clips." },
+    { id: "perk_aud_morse", section: "PERKS", rarity: "rare", title: "MENTION MORSE", cost: 80, desc: "Beeps your initials on @mention." },
+    { id: "perk_aud_metro", section: "PERKS", rarity: "rare", title: "CLIMB METRONOME", cost: 95, desc: "BPM tick for wall & Lucio rhythm." },
+    { id: "perk_aud_panic", section: "PERKS", rarity: "uncommon", title: "PANIC MUTE KEY", cost: 55, desc: "Alt+M mutes terminal audio fast." },
+    { id: "perk_aud_duck", section: "PERKS", rarity: "rare", title: "FOCUS DUCKING", cost: 75, desc: "Lowers UI audio during pointer lock." },
+    { id: "perk_aud_hourly", section: "PERKS", rarity: "uncommon", title: "HOURLY CHIME", cost: 45, desc: "Two-note pip at :00." },
+    { id: "perk_aud_clack", section: "PERKS", rarity: "uncommon", title: "TYPING CLACK", cost: 65, desc: "Mechanical tick inside chat input." },
+    { id: "perk_aud_combo", section: "PERKS", rarity: "rare", title: "COMBO PITCH CLIMB", cost: 70, desc: "Raises beep pitch on fast clicks." },
+
+    { id: "perk_drl_split", section: "PERKS", rarity: "rare", title: "SPLIT STOPWATCH", cost: 90, desc: "Lap timer for route runs." },
+    { id: "perk_drl_pb", section: "PERKS", rarity: "rare", title: "PERSONAL BEST VAULT", cost: 85, desc: "Saves best split per route." },
+    { id: "perk_drl_rest", section: "PERKS", rarity: "uncommon", title: "WRIST REST TIMER", cost: 50, desc: "45s/90s break countdown." },
+    { id: "perk_drl_tally", section: "PERKS", rarity: "uncommon", title: "TALLY COUNTERS", cost: 60, desc: "3 renameable +1/-1 counters." },
+    { id: "perk_drl_goal", section: "PERKS", rarity: "uncommon", title: "SESSION GOAL BAR", cost: 65, desc: "Progress bar toward a self target." },
+    { id: "perk_drl_dice", section: "PERKS", rarity: "uncommon", title: "COIN & DICE ROLLER", cost: 45, desc: "Local tie-breaker widget." },
+    { id: "perk_drl_rules", section: "PERKS", rarity: "uncommon", title: "MINIGAME RULES", cost: 55, desc: "One-click Crate / Hide / Color rules." },
+    { id: "perk_drl_turn", section: "PERKS", rarity: "rare", title: "TURN PICKER", cost: 70, desc: "Picks a random online monke." },
+    { id: "perk_drl_bracket", section: "PERKS", rarity: "epic", title: "SCRIM BRACKET", cost: 135, desc: "4/8-player local elim tracker." },
+    { id: "perk_drl_warmup", section: "PERKS", rarity: "uncommon", title: "WARMUP CHECKLIST", cost: 50, desc: "Resettable pre-scrim list." },
+        { id: "perk_ui_snap", section: "PERKS", rarity: "epic", title: "LOADOUT SNAPSHOTS", cost: 130, desc: "Save/swap 3 shop setups." },
+    { id: "perk_ui_saver", section: "PERKS", rarity: "rare", title: "TERMINAL SCREENSAVER", cost: 85, desc: "Bouncing code badge after 45s idle." },
+    { id: "perk_ui_jump", section: "PERKS", rarity: "rare", title: "QUICK APP SWITCHER", cost: 90, desc: "Alt+K fuzzy jump prompt." },
+    { id: "perk_ui_mini", section: "PERKS", rarity: "rare", title: "MINI STRIP MODE", cost: 95, desc: "Shrinks shell to a corner strip." },
+    { id: "perk_ui_opacity", section: "PERKS", rarity: "uncommon", title: "OPACITY SLIDER", cost: 70, desc: "Live shell translucency." },
+    { id: "perk_ui_boss", section: "PERKS", rarity: "uncommon", title: "BOSS HIDE KEY", cost: 60, desc: "Alt+H hides shell, keeps scroll." },
+    { id: "perk_ui_boot", section: "PERKS", rarity: "uncommon", title: "STARTUP APP PICKER", cost: 55, desc: "Pick default tab on load." },
+    { id: "perk_ui_order", section: "PERKS", rarity: "rare", title: "TAB REORDER", cost: 75, desc: "Reorder sidebar nav buttons." },
+    { id: "perk_ui_mark", section: "PERKS", rarity: "uncommon", title: "SCROLL BOOKMARK", cost: 50, desc: "Drop & jump to a chat marker." },
+    { id: "perk_ui_dim", section: "PERKS", rarity: "uncommon", title: "IDLE DIMMER", cost: 55, desc: "Dims shell after 20s untouched." },
+
+    { id: "perk_not_pad", section: "PERKS", rarity: "uncommon", title: "STICKY SCRATCHPAD", cost: 60, desc: "Persistent local notes pad." },
+    { id: "perk_not_gloss", section: "PERKS", rarity: "rare", title: "CALLOUT GLOSSARY", cost: 80, desc: "Editable map-spot dictionary." },
+    { id: "perk_not_clips", section: "PERKS", rarity: "rare", title: "CHAT CLIP SAVER", cost: 75, desc: "Save lines to a quote book." },
+    { id: "perk_not_qotd", section: "PERKS", rarity: "uncommon", title: "QUOTE HEADER", cost: 50, desc: "Shows a saved quote in shop." },
+    { id: "perk_not_sum", section: "PERKS", rarity: "rare", title: "SESSION SUMMARY", cost: 85, desc: "Builds a pasteable recap block." },
+    { id: "perk_not_export", section: "PERKS", rarity: "uncommon", title: "JSON BACKUP", cost: 55, desc: "Export perks, notes & diary." },
+    { id: "perk_not_import", section: "PERKS", rarity: "uncommon", title: "JSON RESTORE", cost: 55, desc: "Re-import a saved backup." },
+    { id: "perk_not_clip", section: "PERKS", rarity: "rare", title: "CLIPBOARD HISTORY", cost: 90, desc: "Remembers last 5 copies." },
+    { id: "perk_not_share", section: "PERKS", rarity: "uncommon", title: "CODE-SHARE COPY", cost: 45, desc: "Copies CODE // ZONE // STATUS." },
+    { id: "perk_not_kiosk", section: "PERKS", rarity: "rare", title: "KIOSK LOCK", cost: 80, desc: "Blocks accidental clicks." },
+
+    { id: "perk_eco_scratch", section: "PERKS", rarity: "rare", title: "DAILY SCRATCHER", cost: 25, desc: "1/day 25 BN ticket (0–120 BN)." },
+    { id: "perk_eco_wish", section: "PERKS", rarity: "uncommon", title: "WISHLIST WATCH", cost: 55, desc: "Flags items you can afford." },
+    { id: "perk_eco_rand", section: "PERKS", rarity: "uncommon", title: "LOCKER RANDOMIZER", cost: 65, desc: "Shuffles owned cosmetics." },
+    { id: "perk_eco_gift", section: "PERKS", rarity: "uncommon", title: "BUILD SHARE CODE", cost: 45, desc: "Copies a loadout pick snippet." },
+    { id: "perk_eco_jar", section: "PERKS", rarity: "rare", title: "SAVINGS JAR", cost: 75, desc: "Locks BN away from impulse buys." },
+    { id: "perk_eco_spend", section: "PERKS", rarity: "uncommon", title: "SPEND BREAKDOWN", cost: 50, desc: "Shows owned count by section." },
+    { id: "perk_eco_streak", section: "PERKS", rarity: "uncommon", title: "STREAK CALENDAR", cost: 60, desc: "Tracks days opened." },
+    { id: "perk_eco_trial", section: "PERKS", rarity: "epic", title: "60S PERK TRIAL", cost: 145, desc: "Test 1 locked perk/day for 60s." },
+    { id: "perk_eco_refund", section: "PERKS", rarity: "epic", title: "WEEKLY REFUND", cost: 150, desc: "80% BN back on 1 item/week." },
+    { id: "perk_eco_mile", section: "PERKS", rarity: "rare", title: "COLLECTION BADGES", cost: 85, desc: "Tracks unlock tiers per tab." },
+
+    { id: "perk_toy_8ball", section: "PERKS", rarity: "uncommon", title: "STUMP 8-BALL", cost: 45, desc: "Yes/no oracle into chat." },
+    { id: "perk_toy_dare", section: "PERKS", rarity: "uncommon", title: "CHALLENGE WHEEL", cost: 60, desc: "Rolls self-imposed lobby rules." },
+    { id: "perk_toy_doodle", section: "PERKS", rarity: "rare", title: "16X16 DOODLE PAD", cost: 95, desc: "Tiny local pixel sketcher." },
+    { id: "perk_toy_ascii", section: "PERKS", rarity: "rare", title: "ASCII CODE BANNER", cost: 80, desc: "Turns a code into block text." },
+    { id: "perk_toy_morse", section: "PERKS", rarity: "uncommon", title: "MORSE TRAINER", cost: 55, desc: "Beep drills for 4-letter codes." },
+    { id: "perk_toy_react", section: "PERKS", rarity: "uncommon", title: "REACTION TIMER", cost: 65, desc: "Millisecond check in stump." },
+    { id: "perk_toy_rhythm", section: "PERKS", rarity: "rare", title: "RHYTHM TAPPER", cost: 75, desc: "Measures climb tap steadiness." },
+    { id: "perk_toy_boot", section: "PERKS", rarity: "uncommon", title: "KERNEL BOOT LOG", cost: 50, desc: "Cosmetic startup toast." },
+    { id: "perk_toy_preview", section: "PERKS", rarity: "uncommon", title: "TRANSFORM PREVIEW", cost: 55, desc: "Inspect filter output first." },
+    { id: "perk_toy_notes", section: "PERKS", rarity: "uncommon", title: "PATCH READER", cost: 40, desc: "Shows local build notes." },
 
     ...PREFIX_CATALOG.map((p) => ({
       id: p.id, section: "PREFIXES", rarity: p.rarity, title: p.title,
@@ -39,8 +126,7 @@
     { id: "hud_compact", section: "SHELL & HUD", rarity: "rare", title: "HUD: COMPACT", cost: 70, desc: "Stacks stats under ONLINE MONKES.", hudPreset: "hud_compact" },
     { id: "hud_cinema", section: "SHELL & HUD", rarity: "epic", title: "HUD: CINEMA", cost: 85, desc: "Softens HUD card opacity.", hudPreset: "hud_cinema" }
   ];
-
-  const SHOP_TABS = ["ALL", "FEATURED", "CHAT FX", "PREFIXES", "SHELL & HUD", "EMOJIS"];
+  const SHOP_TABS = ["ALL", "FEATURED", "PERKS", "CHAT FX", "PREFIXES", "SHELL & HUD", "EMOJIS"];
   let activeShopTab = "ALL";
   let shopEmojiItems = [];
   let earnSeconds = 0;
@@ -60,6 +146,7 @@
   function saveEquipped(o) { localStorage.setItem("gtag_shop_equipped", JSON.stringify(o)); }
 
   window.getShopPrefixCatalog = () => PREFIX_CATALOG;
+  window.hasShopUnlock = (id) => getOwned().includes(id);
 
   window.getBananaChatTagMeta = function () {
     const eq = getEquipped();
@@ -107,6 +194,7 @@
     if (hItem && owned.includes(hItem.id)) document.body.setAttribute("data-hud-preset", hItem.hudPreset);
     else document.body.removeAttribute("data-hud-preset");
   };
+
   async function loadShopEmojis() {
     try {
       const res = await fetch(`./emoji/emojis.json?t=${Date.now()}`, { cache: "no-store" });
@@ -133,7 +221,6 @@
   function findShopItem(id) {
     return SHOP_ITEMS.find((x) => x.id === id) || shopEmojiItems.find((x) => x.id === id) || null;
   }
-
   window.setBananaShopTab = function (tab) {
     activeShopTab = SHOP_TABS.includes(tab) ? tab : "ALL";
     window.playTerminalSfx?.("tab");
@@ -166,6 +253,7 @@
     saveEquipped(eq);
     window.applyEquippedShellAndHud();
     window.renderBananaShopApp?.();
+    window.dispatchEvent(new Event("gorilla:shopchange"));
     window.GorillaStorage?.pushToCloud?.();
   };
 
@@ -233,7 +321,9 @@
       `<button type="button" class="fn-tab-btn ${activeShopTab === t ? "active" : ""}" onclick="setBananaShopTab('${t}')">${t}</button>`
     ).join("");
 
-    const sections = activeShopTab === "ALL" ? ["FEATURED", "CHAT FX", "PREFIXES", "SHELL & HUD", "EMOJIS"] : [activeShopTab];
+    const sections = activeShopTab === "ALL"
+      ? ["FEATURED", "PERKS", "CHAT FX", "PREFIXES", "SHELL & HUD", "EMOJIS"]
+      : [activeShopTab];
     const sectionsHtml = sections.map((sec) => {
       const list = allItems.filter((i) => i.section === sec);
       if (!list.length) return "";
@@ -290,3 +380,4 @@
     window.renderBananaShopApp();
   });
 })();
+
