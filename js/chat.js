@@ -268,8 +268,9 @@
         recordPhotonEvent(`OP_${opCode}`, `t=${msgType} len=${bytes.length} ${hex}`);
       }
       if (msgType === 4 && opCode === 200) {
-        const hex = Array.from(bytes.slice(0, 48)).map((b) => b.toString(16).padStart(2, "0")).join(" ");
-        recordPhotonEvent("EV_200", `${isOutgoing ? "OUT" : "IN"} len=${bytes.length} ${hex}`);
+        if (window.currentPhotonTelemetry.code !== "NONE") {
+          extractActorsFromBytes(bytes, opCode, msgType);
+        }
         const idxPos = bytes.findIndex((b, i) => i >= 3 && b === 0x05 && bytes[i + 1] === 0x0B);
         const rpcIdx = idxPos !== -1 ? bytes[idxPos + 2] : -1;
         if (TAG_RPC_INDEX !== null && rpcIdx === TAG_RPC_INDEX) {
@@ -283,6 +284,7 @@
             syncDerivedTelemetry("got_tagged");
           }
         }
+        syncDerivedTelemetry();
       }
       if (msgType === 4 && opCode === 2) {
         const [tagger, victim] = extractUuids(ascii);
