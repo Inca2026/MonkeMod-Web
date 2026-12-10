@@ -85,7 +85,8 @@
     )).join("") || "<div>AWAITING PHOTON TRAFFIC...</div>";
   };
   (function installPhotonTelemetryLogger() {
-    let lastHeartbeatAt = 0, lastDebugNote = "";
+    let lastHeartbeatAt = 0, lastDebugNote = "", lastTagOutAt = 0;
+    const TAG_RPC_INDEX = null;
     const roomActors = new Set();
     const infectedActors = new Set();
 
@@ -255,7 +256,24 @@
         const hex = Array.from(bytes.slice(0, 48)).map((b) => b.toString(16).padStart(2, "0")).join(" ");
         recordPhotonEvent(`OP_${opCode}`, `t=${msgType} len=${bytes.length} ${hex}`);
       }
-      if (msgType === 4 && ![201, 202, 206, 253, 254, 255].includes(opCode)) {
+      if (msgType === 4 && opCode === 200) {
+        const hex = Array.from(bytes.slice(0, 48)).map((b) => b.toString(16).padStart(2, "0")).join(" ");
+        recordPhotonEvent("EV_200", `${isOutgoing ? "OUT" : "IN"} len=${bytes.length} ${hex}`);
+        const idxPos = bytes.findIndex((b, i) => i >= 3 && b === 0x05 && bytes[i + 1] === 0x0B);
+        const rpcIdx = idxPos !== -1 ? bytes[idxPos + 2] : -1;
+        if (TAG_RPC_INDEX !== null && rpcIdx === TAG_RPC_INDEX) {
+          const myId = String(window.currentPhotonTelemetry.actorNr || "");
+          if (isOutgoing && Date.now() - lastTagOutAt >= 1500) {
+            lastTagOutAt = Date.now();
+            window.currentPhotonTelemetry.tagsCount += 1;
+            syncDerivedTelemetry("tagged_other");
+          } else if (!isOutgoing && myId && ascii.includes(myId)) {
+            if (window.currentPhotonTelemetry.actorNr > 0) infectedActors.add(window.currentPhotonTelemetry.actorNr);
+            syncDerivedTelemetry("got_tagged");
+          }
+        }
+      }
+      if (msgType === 4 && ![200, 201, 202, 206, 253, 254, 255].includes(opCode)) {
         const hex = Array.from(bytes.slice(0, 48)).map((b) => b.toString(16).padStart(2, "0")).join(" ");
         recordPhotonEvent(`EV_${opCode}`, `${isOutgoing ? "OUT" : "IN"} len=${bytes.length} ${hex}`);
       }
