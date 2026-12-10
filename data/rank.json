@@ -1,0 +1,42 @@
+[
+  {
+    "id": "sub_zero",
+    "name": "FROZEN MONKE",
+    "min": null,
+    "max": -1,
+    "color": "#60a5fa",
+    "badge": "[ICE]"
+  },
+  {
+    "id": "stump",
+    "name": "STUMP MONKE",
+    "min": 0,
+    "max": 49,
+    "color": "#a3e635",
+    "badge": "[STUMP]"
+  },
+  {
+    "id": "forest",
+    "name": "FOREST RUNNER",
+    "min": 50,
+    "max": 149,
+    "color": "#33ff33",
+    "badge": "[FOREST]"
+  },
+  {
+    "id": "lava",
+    "name": "LAVA MONKE",
+    "min": 150,
+    "max": 299,
+    "color": "#fb923c",
+    "badge": "[LAVA]"
+  },
+  {
+    "id": "apex",
+    "name": "APEX GORILLA",
+    "min": 300,
+    "max": null,
+    "color": "#ffe135",
+    "badge": "[APEX]"
+  }
+]
