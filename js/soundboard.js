@@ -2,81 +2,35 @@
   "use strict";
 
   const DEFAULT_MODS = {
-    fov: 1.0,
-    contrast: 100,
-    sat: 100,
-    bright: 100,
-    gameVol: 100,
-    menuVol: 100,
-    leaderboard: true,
-    termsfx: true,
-    nightvision: false,
-    lavavision: false,
-    blueprint: false,
-    crt: false,
-    crosshair: false,
-    fps: false,
-    sessionclock: false,
-    keystrokes: false,
-    speedlines: false,
-    rainbow: false,
-    deepfried: false,
-    invert: false,
-    retro: false,
-    vignette: false,
-    cinematic: false,
-    mirrorview: false,
-    rgbcrosshair: false,
-    goldenui: false,
-    chatnotify: false,
-    vhsglitch: false,
-    ultrafov: false,
-    stumpbeacon: false,
-    rgbhud: false,
-    vipreticle: false,
-    autohop: false,
-    matrixrain: false
+    fov: 1.0, contrast: 100, sat: 100, bright: 100, gameVol: 100, menuVol: 100,
+    leaderboard: true, termsfx: true, nightvision: false, lavavision: false,
+    blueprint: false, crt: false, crosshair: false, fps: false,
+    sessionclock: false, keystrokes: false, speedlines: false, rainbow: false,
+    deepfried: false, invert: false, retro: false, vignette: false,
+    cinematic: false, mirrorview: false, rgbcrosshair: false, goldenui: false,
+    chatnotify: false, vhsglitch: false, ultrafov: false, stumpbeacon: false,
+    rgbhud: false, vipreticle: false, autohop: false, matrixrain: false
   };
 
   const MOD_LABELS = {
-    leaderboard: "LEADERBOARD",
-    termsfx: "TERMINAL SFX",
-    nightvision: "NIGHT VISION",
-    lavavision: "LAVA VISION",
-    blueprint: "BLUEPRINT WIRE",
-    crt: "CRT SCANLINES",
-    crosshair: "CROSSHAIR",
-    fps: "FPS COUNTER",
-    sessionclock: "SESSION CLOCK",
-    keystrokes: "KEYSTROKE HUD",
-    speedlines: "SPEED LINES",
-    rainbow: "RGB MONKE",
-    deepfried: "DEEP FRIED",
-    invert: "X-RAY INVERT",
-    retro: "GAMEBOY MODE",
-    vignette: "TUNNEL VISION",
-    cinematic: "CINEMATIC BARS",
-    mirrorview: "MIRROR WORLD",
-    rgbcrosshair: "RGB RETICLE",
-    goldenui: "GOLD TERMINAL",
-    chatnotify: "CHAT PING SFX",
-    vhsglitch: "VHS TRACKING",
-    ultrafov: "QUAKE PRO FOV",
-    stumpbeacon: "ONLINE RADAR PING",
-    rgbhud: "RAINBOW HUD BORDERS",
-    vipreticle: "DIAMOND RETICLE",
-    autohop: "SPACEBAR AUTO-HOP",
-    matrixrain: "MATRIX TINT OVERLAY"
+    leaderboard: "LEADERBOARD", termsfx: "TERMINAL SFX", nightvision: "NIGHT VISION",
+    lavavision: "LAVA VISION", blueprint: "BLUEPRINT WIRE", crt: "CRT SCANLINES",
+    crosshair: "CROSSHAIR", fps: "FPS COUNTER", sessionclock: "SESSION CLOCK",
+    keystrokes: "KEYSTROKE HUD", speedlines: "SPEED LINES", rainbow: "RGB MONKE",
+    deepfried: "DEEP FRIED", invert: "X-RAY INVERT", retro: "GAMEBOY MODE",
+    vignette: "TUNNEL VISION", cinematic: "CINEMATIC BARS", mirrorview: "MIRROR WORLD",
+    rgbcrosshair: "RGB RETICLE", goldenui: "GOLD TERMINAL", chatnotify: "CHAT PING SFX",
+    vhsglitch: "VHS TRACKING", ultrafov: "QUAKE PRO FOV", stumpbeacon: "ONLINE RADAR PING",
+    rgbhud: "RAINBOW HUD BORDERS", vipreticle: "DIAMOND RETICLE",
+    autohop: "SPACEBAR AUTO-HOP", matrixrain: "MATRIX TINT OVERLAY"
   };
 
   let savedMods = {};
-  try {
-    savedMods = JSON.parse(localStorage.getItem("gtag_mod_config") || "{}") || {};
-  } catch (_) {
-    savedMods = {};
-  }
+  try { savedMods = JSON.parse(localStorage.getItem("gtag_mod_config") || "{}") || {}; }
+  catch (_) { savedMods = {}; }
   window.gtagMods = { ...DEFAULT_MODS, ...savedMods };
   let flashTimer = null;
+
   window.triggerCodFlashbang = function (intensity = 1.0) {
     const layer = document.getElementById("gtag-flashbang-layer");
     const burnImg = document.getElementById("gtag-flashbang-afterimage");
@@ -84,7 +38,8 @@
     if (!layer) return;
 
     if (burnImg && canvas && canvas.width > 0) {
-      try { burnImg.src = canvas.toDataURL("image/jpeg", 0.45); burnImg.style.display = "block"; } catch (_) { burnImg.style.display = "none"; }
+      try { burnImg.src = canvas.toDataURL("image/jpeg", 0.45); burnImg.style.display = "block"; }
+      catch (_) { burnImg.style.display = "none"; }
     }
 
     layer.classList.remove("gtag-hidden", "flash-fading");
@@ -96,17 +51,24 @@
       const now = ctx.currentTime;
       const master = Math.max(0.15, Math.min(1, Number(window.gtagMods?.menuVol ?? 100) / 100));
       const pop = ctx.createOscillator(), popGain = ctx.createGain();
-      pop.type = "triangle"; pop.frequency.setValueAtTime(160, now); pop.frequency.exponentialRampToValueAtTime(32, now + 0.22);
-      popGain.gain.setValueAtTime(0.55 * master, now); popGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
-      pop.connect(popGain); popGain.connect(ctx.destination); pop.start(now); pop.stop(now + 0.25);
+      pop.type = "triangle";
+      pop.frequency.setValueAtTime(160, now);
+      pop.frequency.exponentialRampToValueAtTime(32, now + 0.22);
+      popGain.gain.setValueAtTime(0.55 * master, now);
+      popGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.24);
+      pop.connect(popGain); popGain.connect(ctx.destination);
+      pop.start(now); pop.stop(now + 0.25);
 
       const ring = ctx.createOscillator(), ringGain = ctx.createGain();
-      ring.type = "sine"; ring.frequency.setValueAtTime(3150, now); ring.frequency.linearRampToValueAtTime(2880, now + 4.4);
+      ring.type = "sine";
+      ring.frequency.setValueAtTime(3150, now);
+      ring.frequency.linearRampToValueAtTime(2880, now + 4.4);
       ringGain.gain.setValueAtTime(0.001, now);
       ringGain.gain.linearRampToValueAtTime(0.28 * master, now + 0.08);
       ringGain.gain.setValueAtTime(0.26 * master, now + 1.4);
       ringGain.gain.exponentialRampToValueAtTime(0.0001, now + 4.5);
-      ring.connect(ringGain); ringGain.connect(ctx.destination); ring.start(now); ring.stop(now + 4.6);
+      ring.connect(ringGain); ringGain.connect(ctx.destination);
+      ring.start(now); ring.stop(now + 4.6);
     }
 
     clearTimeout(flashTimer);
@@ -114,7 +76,10 @@
       layer.classList.add("flash-fading");
       layer.style.opacity = "0";
       if (burnImg) burnImg.style.opacity = "0";
-      setTimeout(() => { layer.classList.add("gtag-hidden"); layer.classList.remove("flash-fading"); }, 2800);
+      setTimeout(() => {
+        layer.classList.add("gtag-hidden");
+        layer.classList.remove("flash-fading");
+      }, 2800);
     }, 1500);
   };
 
@@ -123,19 +88,14 @@
   try {
     const parsed = JSON.parse(localStorage.getItem(INJECTOR_STORAGE_KEY) || "[]");
     uploadedMods = Array.isArray(parsed) ? parsed : [];
-  } catch (_) {
-    uploadedMods = [];
-  }
+  } catch (_) { uploadedMods = []; }
 
   let customCanvasFilterOverride = "";
   const activeModCleanups = new Map();
 
   function saveUploadedMods() {
-    try {
-      localStorage.setItem(INJECTOR_STORAGE_KEY, JSON.stringify(uploadedMods));
-    } catch (_) {
-      logInjector("STORAGE FULL — ACTIVE FOR CURRENT SESSION ONLY.");
-    }
+    try { localStorage.setItem(INJECTOR_STORAGE_KEY, JSON.stringify(uploadedMods)); }
+    catch (_) { logInjector("STORAGE FULL — ACTIVE FOR CURRENT SESSION ONLY."); }
   }
 
   function logInjector(msg) {
@@ -150,8 +110,7 @@
     const cleanupFns = [];
     activeModCleanups.set(modId, cleanupFns);
     return {
-      modId,
-      modName,
+      modId, modName,
       log: (text) => logInjector(`[${modName}] ${text}`),
       toast: (title, body) => window.triggerModToast?.(title || modName, body || ""),
       playSound: (snd) => window.playMonkeSound?.(snd),
@@ -163,15 +122,19 @@
 
   function cleanupModRuntime(modId) {
     document.getElementById(`zip-mod-frame-${modId}`)?.remove();
-    const fns = activeModCleanups.get(modId) || [];
-    fns.forEach((fn) => { try { fn(); } catch (_) {} });
+    (activeModCleanups.get(modId) || []).forEach((fn) => { try { fn(); } catch (_) {} });
     activeModCleanups.delete(modId);
     customCanvasFilterOverride = "";
   }
 
   function resolveMimeType(filePath) {
     const ext = (filePath.split(".").pop() || "").toLowerCase();
-    const map = { html: "text/html", css: "text/css", js: "application/javascript", json: "application/json", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", gif: "image/gif", svg: "image/svg+xml", wav: "audio/wav", mp3: "audio/mpeg", ogg: "audio/ogg" };
+    const map = {
+      html: "text/html", css: "text/css", js: "application/javascript",
+      json: "application/json", png: "image/png", jpg: "image/jpeg",
+      jpeg: "image/jpeg", gif: "image/gif", svg: "image/svg+xml",
+      wav: "audio/wav", mp3: "audio/mpeg", ogg: "audio/ogg"
+    };
     return map[ext] || "application/octet-stream";
   }
 
@@ -180,15 +143,15 @@
     const api = buildModSandboxApi(mod.id, mod.name);
     if (mod.ext === "zip" && mod.files && typeof mod.files === "object") {
       const entries = Object.keys(mod.files);
-      const htmlKey = entries.find((k) => /(^|\/)index\.html$/i.test(k)) || entries.find((k) => /\.html?$/i.test(k));
+      const htmlKey = entries.find((k) => /(^|\/)index\.html$/i.test(k))
+        || entries.find((k) => /\.html?$/i.test(k));
       if (!htmlKey) { logInjector(`ZIP ERROR: "${mod.name}" HAS NO index.html.`); return false; }
 
       const blobUrls = [];
       const assetMap = new Map();
       for (const path of entries) {
         if (path === htmlKey) continue;
-        const b64 = mod.files[path];
-        const bin = atob(b64);
+        const bin = atob(mod.files[path]);
         const bytes = new Uint8Array(bin.length);
         for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
         const url = URL.createObjectURL(new Blob([bytes], { type: resolveMimeType(path) }));
@@ -219,8 +182,7 @@
 
     if (mod.ext === "js") {
       try {
-        const fn = new Function("GorillaMod", mod.code || "");
-        fn(api);
+        new Function("GorillaMod", mod.code || "")(api);
         if (!silent) logInjector(`INJECTED SCRIPT: ${mod.name}`);
         return true;
       } catch (err) {
@@ -230,51 +192,49 @@
     }
     return false;
   }
-  async function handleModFileUpload(fileList) {
-    const files = Array.from(fileList || []);
-    if (files.length === 0) return;
 
-    for (const file of files) {
+  async function handleModFileUpload(fileList) {
+    for (const file of Array.from(fileList || [])) {
       const ext = (file.name.split(".").pop() || "").toLowerCase();
       if (ext === "zip") {
         if (!window.JSZip) {
-          logInjector("ERROR: JSZIP LIBRARY NOT LOADED — HARD REFRESH (CTRL+SHIFT+R) OR CHECK NETWORK.");
+          logInjector("ERROR: JSZIP NOT LOADED.");
           window.triggerModToast?.("INJECTOR ERROR", "JSZIP NOT LOADED.");
           continue;
         }
         try {
-          logInjector(`UNPACKING ${file.name}...`);
           const zip = await window.JSZip.loadAsync(await file.arrayBuffer());
           const fileMap = {};
           for (const [relPath, zipObj] of Object.entries(zip.files)) {
             if (!zipObj.dir) fileMap[relPath] = await zipObj.async("base64");
           }
-          const modObj = { id: `mod_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, name: file.name, ext: "zip", files: fileMap, enabled: true };
+          const modObj = {
+            id: `mod_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+            name: file.name, ext: "zip", files: fileMap, enabled: true
+          };
           uploadedMods.push(modObj);
           await executeUploadedMod(modObj);
-        } catch (err) {
-          logInjector(`ZIP PARSE ERROR (${file.name}): ${err.message}`);
-        }
+        } catch (err) { logInjector(`ZIP PARSE ERROR (${file.name}): ${err.message}`); }
       } else if (ext === "js") {
-        const code = await file.text();
-        const modObj = { id: `mod_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`, name: file.name, ext: "js", code, enabled: true };
+        const modObj = {
+          id: `mod_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+          name: file.name, ext: "js", code: await file.text(), enabled: true
+        };
         uploadedMods.push(modObj);
         await executeUploadedMod(modObj);
-      } else {
-        logInjector(`UNSUPPORTED FILE TYPE: ${file.name} (USE .ZIP OR .JS)`);
-      }
+      } else logInjector(`UNSUPPORTED FILE: ${file.name}`);
     }
     saveUploadedMods();
     window.renderInjectorModList();
   }
-
   window.renderInjectorModList = function () {
-    const list = document.getElementById("injector-mod-list"), pill = document.getElementById("injector-status-pill");
+    const list = document.getElementById("injector-mod-list");
+    const pill = document.getElementById("injector-status-pill");
     if (pill) pill.textContent = `${uploadedMods.filter((m) => m.enabled).length} ACTIVE / ${uploadedMods.length} LOADED`;
     if (!list) return;
     list.innerHTML = "";
-    if (uploadedMods.length === 0) {
-      list.innerHTML = `<div class="injector-empty-hint">NO CUSTOM MODS UPLOADED YET — UPLOAD A .ZIP CONTAINING index.html</div>`;
+    if (!uploadedMods.length) {
+      list.innerHTML = `<div class="injector-empty-hint">NO CUSTOM MODS UPLOADED YET</div>`;
       return;
     }
     uploadedMods.forEach((mod) => {
@@ -287,12 +247,23 @@
       toggleBtn.className = `gtag-btn ${mod.enabled ? "active" : ""}`;
       toggleBtn.style.cssText = "font-size:6px;padding:4px 6px;";
       toggleBtn.textContent = mod.enabled ? "ON" : "OFF";
-      toggleBtn.onclick = async () => { mod.enabled = !mod.enabled; if (mod.enabled) await executeUploadedMod(mod); else cleanupModRuntime(mod.id); saveUploadedMods(); window.renderInjectorModList(); };
+      toggleBtn.onclick = async () => {
+        mod.enabled = !mod.enabled;
+        if (mod.enabled) await executeUploadedMod(mod);
+        else cleanupModRuntime(mod.id);
+        saveUploadedMods();
+        window.renderInjectorModList();
+      };
       const delBtn = document.createElement("button");
       delBtn.className = "gtag-btn modfeat-tab-btn";
       delBtn.style.cssText = "font-size:6px;padding:4px 6px;";
       delBtn.textContent = "✕";
-      delBtn.onclick = () => { cleanupModRuntime(mod.id); uploadedMods = uploadedMods.filter((m) => m.id !== mod.id); saveUploadedMods(); window.renderInjectorModList(); };
+      delBtn.onclick = () => {
+        cleanupModRuntime(mod.id);
+        uploadedMods = uploadedMods.filter((m) => m.id !== mod.id);
+        saveUploadedMods();
+        window.renderInjectorModList();
+      };
       actions.append(toggleBtn, delBtn);
       card.appendChild(actions);
       list.appendChild(card);
@@ -316,6 +287,7 @@
     a.download = "gorilla-os-mod-template.zip";
     a.click();
   };
+
   let sharedAudioCtx = null;
   function getAudioContext() {
     if (!sharedAudioCtx) {
@@ -347,6 +319,11 @@
     osc.stop(now + duration + 0.02);
   }
 
+  window.playEquippedStinger = function () {
+    const key = window.getEquippedStinger?.();
+    if (key) window.playMonkeSound?.(key);
+  };
+
   window.playTerminalSfx = function (type = "click") {
     if (!window.gtagMods?.termsfx) return;
     const ctx = getAudioContext();
@@ -357,26 +334,40 @@
     else if (type === "error") playTone(ctx, { type: "sawtooth", freq: 190, endFreq: 110, duration: 0.18, gain: 0.18 });
     else playTone(ctx, { type: "square", freq: 480, duration: 0.045, gain: 0.1 });
   };
-
   window.playMonkeSound = function (soundName) {
     if (soundName === "flashbang") { window.triggerCodFlashbang?.(1.0); return; }
     const ctx = getAudioContext();
     if (!ctx) return;
-    if (soundName === "tag") { playTone(ctx, { type: "triangle", freq: 240, endFreq: 55, duration: 0.11, gain: 0.42 }); playTone(ctx, { type: "square", freq: 920, endFreq: 210, duration: 0.06, gain: 0.24 }); }
-    else if (soundName === "roundstart") { playTone(ctx, { type: "square", freq: 440, start: 0, duration: 0.12, gain: 0.22 }); playTone(ctx, { type: "square", freq: 554, start: 0.13, duration: 0.12, gain: 0.22 }); playTone(ctx, { type: "square", freq: 659, start: 0.26, duration: 0.24, gain: 0.26 }); }
-    else if (soundName === "monke") { playTone(ctx, { type: "triangle", freq: 310, endFreq: 540, start: 0, duration: 0.13, gain: 0.28 }); playTone(ctx, { type: "sawtooth", freq: 640, endFreq: 260, start: 0.16, duration: 0.22, gain: 0.25 }); }
-    else if (soundName === "lava") { playTone(ctx, { type: "sawtooth", freq: 680, endFreq: 340, start: 0, duration: 0.22, gain: 0.26 }); }
-    else if (soundName === "computer") { playTone(ctx, { type: "square", freq: 1046, start: 0, duration: 0.06, gain: 0.18 }); playTone(ctx, { type: "square", freq: 1318, start: 0.07, duration: 0.08, gain: 0.18 }); }
-    else if (soundName === "win") { [523, 659, 784, 1046].forEach((n, i) => playTone(ctx, { type: "triangle", freq: n, start: i * 0.1, duration: 0.18, gain: 0.24 })); }
-    else if (soundName === "banshee") { playTone(ctx, { type: "sawtooth", freq: 980, endFreq: 1480, start: 0, duration: 0.22, gain: 0.3 }); playTone(ctx, { type: "sawtooth", freq: 1480, endFreq: 420, start: 0.22, duration: 0.42, gain: 0.28 }); }
-    else if (soundName === "airhorn") { [370, 466, 554].forEach((c) => playTone(ctx, { type: "sawtooth", freq: c, start: 0, duration: 0.35, gain: 0.2 })); }
-    else if (soundName === "shinyrock") { [1174, 1567, 2093, 2637].forEach((c, i) => playTone(ctx, { type: "sine", freq: c, start: i * 0.07, duration: 0.3, gain: 0.2 })); }
-    else playTone(ctx, { type: "sine", freq: 520, duration: 0.1, gain: 0.18 });
+    const map = {
+      tag: () => { playTone(ctx, { type: "triangle", freq: 240, endFreq: 55, duration: 0.11, gain: 0.42 }); playTone(ctx, { type: "square", freq: 920, endFreq: 210, duration: 0.06, gain: 0.24 }); },
+      roundstart: () => [440, 554, 659].forEach((f, i) => playTone(ctx, { type: "square", freq: f, start: i * 0.13, duration: 0.14, gain: 0.24 })),
+      monke: () => { playTone(ctx, { type: "triangle", freq: 310, endFreq: 540, duration: 0.13, gain: 0.28 }); playTone(ctx, { type: "sawtooth", freq: 640, endFreq: 260, start: 0.16, duration: 0.22, gain: 0.25 }); },
+      lava: () => playTone(ctx, { type: "sawtooth", freq: 680, endFreq: 340, duration: 0.22, gain: 0.26 }),
+      computer: () => { playTone(ctx, { type: "square", freq: 1046, duration: 0.06, gain: 0.18 }); playTone(ctx, { type: "square", freq: 1318, start: 0.07, duration: 0.08, gain: 0.18 }); },
+      win: () => [523, 659, 784, 1046].forEach((n, i) => playTone(ctx, { type: "triangle", freq: n, start: i * 0.1, duration: 0.18, gain: 0.24 })),
+      banshee: () => { playTone(ctx, { type: "sawtooth", freq: 980, endFreq: 1480, duration: 0.22, gain: 0.3 }); playTone(ctx, { type: "sawtooth", freq: 1480, endFreq: 420, start: 0.22, duration: 0.42, gain: 0.28 }); },
+      airhorn: () => [370, 466, 554].forEach((c) => playTone(ctx, { type: "sawtooth", freq: c, duration: 0.35, gain: 0.2 })),
+      shinyrock: () => [1174, 1567, 2093, 2637].forEach((c, i) => playTone(ctx, { type: "sine", freq: c, start: i * 0.07, duration: 0.3, gain: 0.2 })),
+      chime_coin: () => { playTone(ctx, { type: "square", freq: 988, duration: 0.07, gain: 0.18 }); playTone(ctx, { type: "square", freq: 1319, start: 0.07, duration: 0.18, gain: 0.18 }); },
+      chime_sonar: () => playTone(ctx, { type: "sine", freq: 1480, endFreq: 1440, duration: 0.36, gain: 0.2 }),
+      chime_chord: () => [440, 554, 659, 880].forEach((f) => playTone(ctx, { type: "triangle", freq: f, duration: 0.28, gain: 0.12 })),
+      chime_laser: () => playTone(ctx, { type: "sawtooth", freq: 1200, endFreq: 180, duration: 0.16, gain: 0.2 }),
+      chime_bell: () => playTone(ctx, { type: "sine", freq: 1760, endFreq: 1750, duration: 0.4, gain: 0.2 }),
+      chime_drop: () => playTone(ctx, { type: "sine", freq: 150, endFreq: 38, duration: 0.35, gain: 0.35 }),
+      chime_fanfare: () => [523, 659, 784, 1046, 1319].forEach((f, i) => playTone(ctx, { type: "square", freq: f, start: i * 0.07, duration: 0.16, gain: 0.16 })),
+      sfx_arcade: () => [587, 880, 1175].forEach((f, i) => playTone(ctx, { type: "square", freq: f, start: i * 0.06, duration: 0.1, gain: 0.2 })),
+      sfx_bass: () => playTone(ctx, { type: "triangle", freq: 110, endFreq: 42, duration: 0.42, gain: 0.38 }),
+      sfx_sonar: () => [1320, 1320].forEach((f, i) => playTone(ctx, { type: "sine", freq: f, start: i * 0.22, duration: 0.18, gain: 0.2 })),
+      sfx_crystal: () => [1568, 2093, 2637].forEach((f, i) => playTone(ctx, { type: "sine", freq: f, start: i * 0.08, duration: 0.25, gain: 0.18 }))
+    };
+    (map[soundName] || (() => playTone(ctx, { type: "sine", freq: 520, duration: 0.1, gain: 0.18 })))();
   };
 
   let toastTimeout = null;
   window.triggerModToast = function (title, body) {
-    const toast = document.getElementById("gtag-toast"), titleEl = document.getElementById("gtag-toast-title"), bodyEl = document.getElementById("gtag-toast-body");
+    const toast = document.getElementById("gtag-toast");
+    const titleEl = document.getElementById("gtag-toast-title");
+    const bodyEl = document.getElementById("gtag-toast-body");
     if (!toast || !titleEl || !bodyEl) return;
     titleEl.textContent = title || "GORILLA OS";
     bodyEl.textContent = body || "";
@@ -384,7 +375,18 @@
     clearTimeout(toastTimeout);
     toastTimeout = setTimeout(() => toast.classList.add("gtag-hidden"), 3500);
   };
-  let rgbHue = 0, spaceHeld = false;
+
+  let rgbHue = 0, spaceHeld = false, wasdCount = 0;
+  function updateReticleFx() {
+    const ch = document.getElementById("gtag-crosshair");
+    if (!ch) return;
+    const fx = window.getEquippedReticleFx?.() || "";
+    const pulse = (fx === "rfx_pulse" || fx === "rfx_dual") && spaceHeld ? 1.45 : 1;
+    const move = (fx === "rfx_move" || fx === "rfx_dual") && wasdCount > 0 ? 1.25 : 1;
+    ch.style.transform = `translate(-50%, -50%) scale(${(pulse * move).toFixed(2)})`;
+    ch.style.mixBlendMode = fx === "rfx_invert" ? "difference" : "";
+  }
+
   window.syncModUI = function () {
     const m = window.gtagMods;
     const crtMode = window.getCrtOverlayMode?.() || "animated";
@@ -399,7 +401,13 @@
       }
     });
 
-    [["fov", "slider-fov", "val-fov", (v) => `${Number(v).toFixed(2)}x`], ["contrast", "slider-contrast", "val-contrast", (v) => `${v}%`], ["sat", "slider-sat", "val-sat", (v) => `${v}%`], ["bright", "slider-bright", "val-bright", (v) => `${v}%`], ["gameVol", "slider-gamevol", "val-gamevol", (v) => `${v}%`], ["menuVol", "slider-menuvol", "val-menuvol", (v) => `${v}%`]].forEach(([k, sId, vId, fmt]) => {
+    [["fov", "slider-fov", "val-fov", (v) => `${Number(v).toFixed(2)}x`],
+      ["contrast", "slider-contrast", "val-contrast", (v) => `${v}%`],
+      ["sat", "slider-sat", "val-sat", (v) => `${v}%`],
+      ["bright", "slider-bright", "val-bright", (v) => `${v}%`],
+      ["gameVol", "slider-gamevol", "val-gamevol", (v) => `${v}%`],
+      ["menuVol", "slider-menuvol", "val-menuvol", (v) => `${v}%`]
+    ].forEach(([k, sId, vId, fmt]) => {
       const s = document.getElementById(sId), l = document.getElementById(vId);
       if (s) s.value = m[k];
       if (l) l.textContent = fmt(m[k]);
@@ -421,8 +429,12 @@
     document.getElementById("gtag-keystrokes")?.classList.toggle("gtag-hidden", !m.keystrokes);
     window.applyUiPrefs?.();
 
-    const crosshair = document.getElementById("gtag-crosshair");
-    if (crosshair) { crosshair.classList.toggle("gtag-hidden", !(m.crosshair || m.rgbcrosshair || m.vipreticle)); crosshair.textContent = m.vipreticle ? "◆" : "+"; }
+    const ch = document.getElementById("gtag-crosshair");
+    if (ch) {
+      ch.classList.toggle("gtag-hidden", !(m.crosshair || m.rgbcrosshair || m.vipreticle));
+      if (m.vipreticle) ch.textContent = "◆";
+    }
+    updateReticleFx();
     document.querySelector(".gtag-terminal")?.classList.toggle("golden-theme", Boolean(m.goldenui));
 
     const canvas = document.getElementById("unity-canvas");
@@ -442,21 +454,60 @@
       canvas.style.transform = `translateX(${m.vhsglitch ? (Math.random() - 0.5) * 4 : 0}px) scale(${m.mirrorview ? -baseScale : baseScale}, ${baseScale})`;
     }
   };
-
   window.updateSliderMod = function (key, value) { window.gtagMods[key] = Number(value); window.syncModUI(); };
   window.toggleMod = function (key) {
     if (!(key in window.gtagMods)) return;
-    if (key === "crt") { const cur = window.getCrtOverlayMode?.() || "animated"; window.updateCrtModeSetting?.(cur === "off" ? "animated" : "off"); return; }
+    if (key === "crt") {
+      const cur = window.getCrtOverlayMode?.() || "animated";
+      window.updateCrtModeSetting?.(cur === "off" ? "animated" : "off");
+      return;
+    }
     window.gtagMods[key] = !window.gtagMods[key];
     window.playTerminalSfx("click");
     window.syncModUI();
   };
-  window.saveModConfig = function () { localStorage.setItem("gtag_mod_config", JSON.stringify(window.gtagMods)); window.playTerminalSfx("open"); window.triggerModToast("CONFIG SAVED", "VISUAL & AUDIO MOD SETTINGS SAVED."); };
-  window.resetAllMods = function () { window.gtagMods = { ...DEFAULT_MODS }; localStorage.removeItem("gtag_mod_config"); window.playTerminalSfx("close"); window.syncModUI(); };
-  window.clearUnityCosmetics = function () { window.playTerminalSfx("click"); window.triggerModToast("COSMETIC RESET", "CLEARED LOCAL HAT / VIEW TRANSFORM OVERLAY."); };
+  window.saveModConfig = function () {
+    localStorage.setItem("gtag_mod_config", JSON.stringify(window.gtagMods));
+    window.playTerminalSfx("open");
+    window.triggerModToast("CONFIG SAVED", "MOD SETTINGS SAVED.");
+  };
+  window.resetAllMods = function () {
+    window.gtagMods = { ...DEFAULT_MODS };
+    localStorage.removeItem("gtag_mod_config");
+    window.playTerminalSfx("close");
+    window.syncModUI();
+  };
+  window.clearUnityCosmetics = function () {
+    window.playTerminalSfx("click");
+    window.triggerModToast("COSMETIC RESET", "CLEARED LOCAL OVERLAY.");
+  };
 
-  window.addEventListener("keydown", (e) => { if (["W", "A", "S", "D"].includes((e.key || "").toUpperCase())) document.querySelector(`.gtag-key-cap[data-key="${e.key.toUpperCase()}"]`)?.classList.add("pressed"); if (e.code === "Space" && e.isTrusted) spaceHeld = true; }, true);
-  window.addEventListener("keyup", (e) => { if (["W", "A", "S", "D"].includes((e.key || "").toUpperCase())) document.querySelector(`.gtag-key-cap[data-key="${e.key.toUpperCase()}"]`)?.classList.remove("pressed"); if (e.code === "Space" && e.isTrusted) spaceHeld = false; }, true);
+  window.addEventListener("gorilla:tagevent", (ev) => {
+    if (ev.detail?.kind === "tagged_other" || ev.detail?.kind === "room") {
+      window.playEquippedStinger?.();
+    }
+  });
+
+  window.addEventListener("keydown", (e) => {
+    const k = (e.key || "").toUpperCase();
+    if (["W", "A", "S", "D"].includes(k)) {
+      document.querySelector(`.gtag-key-cap[data-key="${k}"]`)?.classList.add("pressed");
+      wasdCount = document.querySelectorAll(".gtag-key-cap.pressed").length;
+      updateReticleFx();
+    }
+    if (e.code === "Space" && e.isTrusted) { spaceHeld = true; updateReticleFx(); }
+  }, true);
+
+  window.addEventListener("keyup", (e) => {
+    const k = (e.key || "").toUpperCase();
+    if (["W", "A", "S", "D"].includes(k)) {
+      document.querySelector(`.gtag-key-cap[data-key="${k}"]`)?.classList.remove("pressed");
+      wasdCount = document.querySelectorAll(".gtag-key-cap.pressed").length;
+      updateReticleFx();
+    }
+    if (e.code === "Space" && e.isTrusted) { spaceHeld = false; updateReticleFx(); }
+  }, true);
+
   setInterval(() => {
     if (!window.gtagMods?.autohop || !spaceHeld) return;
     const overlay = document.getElementById("gtag-overlay");
@@ -471,8 +522,16 @@
     if (m.rainbow || m.rgbcrosshair || m.rgbhud || m.vhsglitch) {
       rgbHue = (rgbHue + 3) % 360;
       const rgbColor = `hsl(${rgbHue}, 100%, 55%)`;
-      if (m.rgbcrosshair) { const ch = document.getElementById("gtag-crosshair"); if (ch) { ch.style.color = rgbColor; ch.style.textShadow = `0 0 8px ${rgbColor}`; } }
-      if (m.rgbhud) ["gtag-leaderboard", "gtag-hud-hint", "gtag-stats-hud"].forEach((id) => { const el = document.getElementById(id); if (el) el.style.borderColor = rgbColor; });
+      if (m.rgbcrosshair) {
+        const ch = document.getElementById("gtag-crosshair");
+        if (ch) { ch.style.color = rgbColor; ch.style.textShadow = `0 0 8px ${rgbColor}`; }
+      }
+      if (m.rgbhud) {
+        ["gtag-leaderboard", "gtag-hud-hint", "gtag-stats-hud"].forEach((id) => {
+          const el = document.getElementById(id);
+          if (el) el.style.borderColor = rgbColor;
+        });
+      }
       if (m.rainbow || m.vhsglitch) window.syncModUI();
     }
     requestAnimationFrame(animationTick);
@@ -481,10 +540,15 @@
   document.addEventListener("DOMContentLoaded", async () => {
     const fileInput = document.getElementById("injector-file-input");
     const dropzone = document.getElementById("injector-dropzone");
-    fileInput?.addEventListener("change", async (e) => { await handleModFileUpload(e.target.files); fileInput.value = ""; });
+    fileInput?.addEventListener("change", async (e) => {
+      await handleModFileUpload(e.target.files);
+      fileInput.value = "";
+    });
     dropzone?.addEventListener("dragover", (e) => { e.preventDefault(); });
-    dropzone?.addEventListener("drop", async (e) => { e.preventDefault(); await handleModFileUpload(e.dataTransfer?.files); });
-
+    dropzone?.addEventListener("drop", async (e) => {
+      e.preventDefault();
+      await handleModFileUpload(e.dataTransfer?.files);
+    });
     for (const mod of uploadedMods) { if (mod.enabled) await executeUploadedMod(mod, true); }
     window.renderInjectorModList();
     window.syncModUI();
