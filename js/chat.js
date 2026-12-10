@@ -17,7 +17,10 @@
   let modFeaturesUnlocked = localStorage.getItem(MOD_CACHE_KEY) === "1", selectedModTarget = "ALL";
 
   window.currentGorillaActiveMenu = "IN-GAME";
-  window.currentPhotonTelemetry = { code: "NONE", zone: "STUMP" };
+  window.currentPhotonTelemetry = {
+    code: "NONE", zone: "STUMP", actorNr: 0, actorCount: 0,
+    isTagged: false, tagsCount: 0, eloEligible: false
+  };
   window.isModPortalUnlocked = () => modFeaturesUnlocked;
   window.getSelectedModTarget = () => selectedModTarget;
   window.sendGorillaRelayPacket = async (pkt) => (activeToken && relayRoomId ? sendRoomText(relayRoomId, pkt).catch(() => false) : false);
@@ -39,18 +42,77 @@
     btn.classList.toggle("active", on);
   };
 
+  let photonLogEntries = [], photonCaptureOn = true;
+  function recordPhotonEvent(kind, summary, extra = {}) {
+    if (!photonCaptureOn) return;
+    const t = window.currentPhotonTelemetry;
+    photonLogEntries.push({
+      ts: new Date().toISOString(), kind, summary,
+      room: t.code, actorNr: t.actorNr, actorCount: t.actorCount,
+      isTagged: t.isTagged, tagsCount: t.tagsCount, eloEligible: t.eloEligible, ...extra
+    });
+    if (photonLogEntries.length > 500) photonLogEntries.shift();
+    window.renderModTestingLog?.();
+  }
+
+  window.toggleModTestingCapture = function () {
+    photonCaptureOn = !photonCaptureOn;
+    const btn = document.getElementById("mp-test-cap-btn");
+    if (btn) { btn.textContent = `CAPTURE: ${photonCaptureOn ? "ON" : "OFF"}`; btn.classList.toggle("active", photonCaptureOn); }
+  };
+  window.clearModTestingLog = function () { photonLogEntries = []; window.renderModTestingLog?.(); };
+  window.downloadModTestingLog = function (fmt = "json") {
+    const isTxt = fmt === "txt";
+    const body = isTxt
+      ? photonLogEntries.map((e) => `[${e.ts}] ${e.kind} | ${e.summary} | room=${e.room} actors=${e.actorCount} it=${e.isTagged} tags=${e.tagsCount}`).join("\n")
+      : JSON.stringify({ exportedAt: new Date().toISOString(), telemetry: window.currentPhotonTelemetry, entries: photonLogEntries }, null, 2);
+    const blob = new Blob([body], { type: isTxt ? "text/plain" : "application/json" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `photon-test-log-${Date.now()}.${isTxt ? "txt" : "json"}`;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  };
+  window.renderModTestingLog = function () {
+    const pills = document.getElementById("mp-test-pills"), box = document.getElementById("mp-test-log-box");
+    const t = window.currentPhotonTelemetry;
+    if (pills) {
+      pills.textContent = `ROOM: ${t.code} • ACTORS: ${t.actorCount} • IT: ${t.isTagged ? "YES" : "NO"} • TAGS: ${t.tagsCount} • ELO GATE: ${t.eloEligible ? "ON" : "OFF"} (${photonLogEntries.length})`;
+    }
+    if (!box) return;
+    box.innerHTML = photonLogEntries.slice(-60).reverse().map((e) => (
+      `<div>[${e.ts.slice(11, 19)}] <b>${e.kind}</b>: ${e.summary}</div>`
+    )).join("") || "<div>AWAITING PHOTON TRAFFIC...</div>";
+  };
   (function installPhotonTelemetryLogger() {
     let lastHeartbeatAt = 0, lastDebugNote = "";
+    const roomActors = new Set();
+    const infectedActors = new Set();
+
     function stripRegionSuffix(raw) {
       let code = String(raw || "").trim().toUpperCase();
       if (code.length > 4 && code.endsWith("US")) code = code.slice(0, -2);
       return code;
     }
-    function refreshAboutLine() {
+    function syncDerivedTelemetry(emitTagKind = "", extra = {}) {
+      const t = window.currentPhotonTelemetry;
+      t.actorCount = roomActors.size;
+      t.eloEligible = t.code !== "NONE" && t.actorCount >= 3;
+      const wasTagged = t.isTagged;
+      t.isTagged = t.actorNr > 0 && infectedActors.has(t.actorNr);
       const dbgEl = document.getElementById("about-photon-debug");
-      if (!dbgEl) return;
-      const base = `ROOM CODE: ${window.currentPhotonTelemetry.code}`;
-      dbgEl.textContent = lastDebugNote ? `${base} (${lastDebugNote})` : base;
+      if (dbgEl) {
+        const base = `ROOM: ${t.code} | ACTORS: ${t.actorCount} | IT: ${t.isTagged ? "YES" : "NO"} | TAGS: ${t.tagsCount}`;
+        dbgEl.textContent = lastDebugNote ? `${base} (${lastDebugNote})` : base;
+      }
+      window.renderModTestingLog?.();
+      if (!wasTagged && t.isTagged) {
+        recordPhotonEvent("TAG_STATE", "LOCAL PLAYER BECAME IT");
+        window.dispatchEvent(new CustomEvent("gorilla:tagevent", { detail: { kind: "got_tagged", room: t.code } }));
+      }
+      if (emitTagKind) {
+        window.dispatchEvent(new CustomEvent("gorilla:tagevent", { detail: { kind: emitTagKind, room: t.code, ...extra } }));
+      }
     }
     function updateTelemetry(newCode, note = "") {
       let changed = false;
@@ -58,15 +120,71 @@
       if (note) lastDebugNote = note;
       if (newCode) {
         const clean = newCode === "NONE" ? "NONE" : stripRegionSuffix(newCode);
-        if (clean && window.currentPhotonTelemetry.code !== clean) { window.currentPhotonTelemetry.code = clean; changed = true; }
-      }
-      refreshAboutLine();
+        if (clean && window.currentPhotonTelemetry.code !== clean) {
+          window.currentPhotonTelemetry.code = clean;
+          changed = true;
+          if (clean === "NONE") {
+            roomActors.clear(); infectedActors.clear();
+            window.currentPhotonTelemetry.actorNr = 0;
+            window.currentPhotonTelemetry.tagsCount = 0;
+          }
+          recordPhotonEvent("ROOM", `ROOM -> ${clean}`);
+          syncDerivedTelemetry("room", { room: clean });
+        }
+      } else syncDerivedTelemetry();
       if (changed && typeof sendPresenceHeartbeat === "function" && Date.now() - lastHeartbeatAt > 1000) {
         lastHeartbeatAt = Date.now();
         sendPresenceHeartbeat();
       }
     }
 
+    function readPhotonInt(bytes, idx) {
+      if (idx + 4 > bytes.length) return null;
+      return (bytes[idx] << 24) | (bytes[idx + 1] << 16) | (bytes[idx + 2] << 8) | bytes[idx + 3];
+    }
+    function extractActorsFromBytes(bytes) {
+      for (let i = 3; i < bytes.length - 5; i++) {
+        if (bytes[i] === 0xFE && bytes[i + 1] === 0x69) {
+          const nr = readPhotonInt(bytes, i + 2);
+          if (nr && nr > 0 && nr < 256) {
+            window.currentPhotonTelemetry.actorNr = nr;
+            roomActors.add(nr);
+          }
+        } else if (bytes[i] === 0xFC && bytes[i + 1] === 0x79 && i + 5 <= bytes.length) {
+          const count = (bytes[i + 2] << 8) | bytes[i + 3];
+          const elemType = bytes[i + 4];
+          if (elemType === 0x69 && count > 0 && count <= 25 && i + 5 + count * 4 <= bytes.length) {
+            for (let k = 0; k < count; k++) {
+              const id = readPhotonInt(bytes, i + 5 + k * 4);
+              if (id && id > 0 && id < 256) roomActors.add(id);
+            }
+          }
+        }
+      }
+    }
+    function inspectTagSignals(bytes, ascii, isOutgoing) {
+      const lower = ascii.toLowerCase();
+      if (isOutgoing && (lower.includes("reporttag") || lower.includes("processtag"))) {
+        window.currentPhotonTelemetry.tagsCount += 1;
+        recordPhotonEvent("TAG_OUT", "REPORTED TAG ON OTHER PLAYER");
+        syncDerivedTelemetry("tagged_other");
+        return;
+      }
+      if (lower.includes("infected") || lower.includes("istagged") || lower.includes("taggedby")) {
+        const hasTrue = bytes.some((b, idx) => b === 0x6F && bytes[idx + 1] === 0x01);
+        const hasFalse = bytes.some((b, idx) => b === 0x6F && bytes[idx + 1] === 0x00);
+        const nr = window.currentPhotonTelemetry.actorNr;
+        if (nr > 0 && hasTrue && !hasFalse) infectedActors.add(nr);
+        else if (nr > 0 && hasFalse && !hasTrue) infectedActors.delete(nr);
+        recordPhotonEvent("PROP_TAG", `TAG PROP UPDATE (true=${hasTrue} false=${hasFalse})`);
+        syncDerivedTelemetry();
+      }
+      if (lower.includes("roundend") || lower.includes("infectionreset") || lower.includes("matchend")) {
+        infectedActors.clear();
+        recordPhotonEvent("ROUND_RESET", "INFECTION ROUND RESET");
+        syncDerivedTelemetry("round_reset");
+      }
+    }
     function scanUnityLogLine(rawStr) {
       if (!rawStr || typeof rawStr !== "string") return;
       const up = rawStr.toUpperCase();
@@ -74,6 +192,19 @@
       const groupMatch = up.match(/GROUP ID TO LOOK UP:\s*([A-Z0-9_-]{1,16})/);
       if (groupMatch && groupMatch[1]) { updateTelemetry(groupMatch[1], "CONNECTED"); return; }
       if (/ONLEFTROOM|LEFT ROOM|DISCONNECTED FROM PHOTON|LEAVING ROOM/.test(up)) { updateTelemetry("NONE", "LEFT ROOM"); return; }
+      if (/REPORTTAG|TAGGED PLAYER/.test(up)) {
+        window.currentPhotonTelemetry.tagsCount += 1;
+        recordPhotonEvent("LOG_TAG_OUT", rawStr.slice(0, 80));
+        syncDerivedTelemetry("tagged_other");
+        return;
+      }
+      if (/YOU WERE TAGGED|LOCAL.*INFECTED|BECAME IT/.test(up)) {
+        if (window.currentPhotonTelemetry.actorNr > 0) infectedActors.add(window.currentPhotonTelemetry.actorNr);
+        window.currentPhotonTelemetry.isTagged = true;
+        recordPhotonEvent("LOG_TAG_IN", rawStr.slice(0, 80));
+        syncDerivedTelemetry("got_tagged");
+        return;
+      }
       const roomMatch = up.match(/(?:JOINSPECIFICROOM|JOINROOM|JOINED ROOM|CURRENT ROOM|ATTEMPTING TO JOIN)[:=\s"']+([A-Z0-9_-]{1,16})/);
       if (roomMatch && !["NONE", "NULL", "ROOM", "CODE", "JOIN", "GAME", "TRUE", "FALSE"].includes(roomMatch[1])) updateTelemetry(roomMatch[1], "CONNECTED");
     }
@@ -88,11 +219,27 @@
       }
     });
 
-    function parsePhotonBytes(bytes) {
+    function parsePhotonBytes(bytes, isOutgoing = false) {
       if (!bytes || bytes.length < 4 || bytes[0] !== 0xF3) return;
       const msgType = bytes[1] & 0x7F, opCode = bytes[2];
+      const ascii = new TextDecoder("latin1").decode(bytes);
       if (opCode === 254 && msgType === 2) { updateTelemetry("NONE", "LEFT ROOM"); return; }
+      if (opCode === 255 && msgType === 4) {
+        extractActorsFromBytes(bytes);
+        recordPhotonEvent("ACTOR_JOIN", `ACTOR JOINED (total=${roomActors.size})`);
+        syncDerivedTelemetry();
+      } else if (opCode === 254 && msgType === 4) {
+        for (let i = 3; i < bytes.length - 5; i++) {
+          if (bytes[i] === 0xFE && bytes[i + 1] === 0x69) {
+            const leftId = readPhotonInt(bytes, i + 2);
+            if (leftId) { roomActors.delete(leftId); infectedActors.delete(leftId); }
+          }
+        }
+        recordPhotonEvent("ACTOR_LEAVE", `ACTOR LEFT (total=${roomActors.size})`);
+        syncDerivedTelemetry();
+      }
       if ((opCode === 225 || opCode === 226 || opCode === 227) && (msgType === 2 || msgType === 3)) {
+        extractActorsFromBytes(bytes);
         for (let i = 3; i < bytes.length - 4; i++) {
           if (bytes[i] !== 0xFF) continue;
           let roomStr = "";
@@ -104,16 +251,17 @@
             if (len >= 1 && len <= 24 && i + 3 + len <= bytes.length) roomStr = new TextDecoder("latin1").decode(bytes.subarray(i + 3, i + 3 + len));
           }
           const cleanRoom = roomStr.trim().toUpperCase();
-          if (/^[A-Z0-9_-]{1,20}$/.test(cleanRoom)) { updateTelemetry(cleanRoom, "CONNECTED"); return; }
+          if (/^[A-Z0-9_-]{1,20}$/.test(cleanRoom)) { updateTelemetry(cleanRoom, "CONNECTED"); break; }
         }
       }
+      if (opCode === 252 || opCode === 253) inspectTagSignals(bytes, ascii, isOutgoing);
     }
 
-    function handlePacketData(data) {
+    function handlePacketData(data, isOutgoing = false) {
       try {
-        if (data instanceof ArrayBuffer) parsePhotonBytes(new Uint8Array(data));
-        else if (ArrayBuffer.isView(data)) parsePhotonBytes(new Uint8Array(data.buffer, data.byteOffset, data.byteLength));
-        else if (data instanceof Blob) data.arrayBuffer().then((b) => parsePhotonBytes(new Uint8Array(b))).catch(() => {});
+        if (data instanceof ArrayBuffer) parsePhotonBytes(new Uint8Array(data), isOutgoing);
+        else if (ArrayBuffer.isView(data)) parsePhotonBytes(new Uint8Array(data.buffer, data.byteOffset, data.byteLength), isOutgoing);
+        else if (data instanceof Blob) data.arrayBuffer().then((b) => parsePhotonBytes(new Uint8Array(b), isOutgoing)).catch(() => {});
       } catch (_) {}
     }
 
@@ -122,8 +270,8 @@
     if (OrigWS) {
       window.WebSocket = function (...args) {
         const ws = new OrigWS(...args), origSend = ws.send;
-        ws.send = function (data) { handlePacketData(data); return origSend.apply(this, arguments); };
-        ws.addEventListener("message", (ev) => handlePacketData(ev.data));
+        ws.send = function (data) { handlePacketData(data, true); return origSend.apply(this, arguments); };
+        ws.addEventListener("message", (ev) => handlePacketData(ev.data, false));
         return ws;
       };
       window.WebSocket.prototype = OrigWS.prototype;
@@ -203,6 +351,7 @@
       picker.appendChild(btn);
     });
   }
+
   window.toggleChatEmojiPicker = function () {
     const picker = document.getElementById("chat-emoji-picker");
     if (!picker) return;
@@ -216,7 +365,6 @@
     if (!picker) return;
     renderEmojiPickerInto(pickerId, inputId); picker.classList.toggle("gtag-hidden"); window.playTerminalSfx?.("click");
   };
-
   function getMyIdentityAliases() {
     const aliases = new Set(["everyone"]);
     const disp = (window.getMyGorillaName?.() || "").toLowerCase().replace(/[^a-z0-9_-]/g, "");
@@ -274,6 +422,7 @@
     });
     popup.classList.remove("gtag-hidden");
   }
+
   window.getAccountUsername = function () {
     if (isNormalAccount && accountUsername) return accountUsername;
     if (activeUserId) return activeUserId.replace(/^@/, "").split(":")[0];
@@ -392,6 +541,7 @@
     });
     updateChatInputLockState();
   }
+
   function formatChatTimestamp(tsMs) {
     const d = new Date(tsMs || Date.now());
     return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -408,6 +558,18 @@
     }
   }
 
+  function extractPrefixPill(rawText) {
+    let text = String(rawText || ""), fx = "";
+    const fxMatch = text.match(/\s*\[MSGFX\|([a-z0-9_]+)\]$/i);
+    if (fxMatch) { fx = fxMatch[1].toLowerCase(); text = text.slice(0, -fxMatch[0].length); }
+    const pMatch = text.match(/^\[([^|\]]{1,12})(?:\|(#[0-9a-fA-F]{6}))?\]\s*(.*)$/);
+    if (!pMatch) return { pill: null, text, fx };
+    const tag = pMatch[1].trim().toUpperCase();
+    if (["FLARE", "MOD", "STUMP", "GUEST"].includes(tag)) return { pill: null, text, fx };
+    const cat = (window.getShopPrefixCatalog?.() || []).find((i) => i.badgeText === tag);
+    const color = pMatch[2] || cat?.pillColor || "#ffe135";
+    return { pill: { text: tag, color }, text: pMatch[3], fx };
+  }
   function appendChatLine(sender, text, isVip = false, nameColor = "", tsMs = Date.now(), flareType = "", isHistory = false, isMod = false) {
     const box = document.getElementById("chat-messages");
     if (!box) return;
@@ -415,7 +577,20 @@
     if (flareType === "vip") line.classList.add("chat-flare-vip");
     if (flareType === "mod") line.classList.add("chat-flare-mod");
 
+    const parsed = flareType ? { pill: null, text, fx: "" } : extractPrefixPill(text);
+    if (parsed.fx) line.classList.add(`msgfx-${parsed.fx}`);
+
     const header = document.createElement("div"); header.className = "mc-msg-header";
+    const leftHead = document.createElement("span");
+    leftHead.style.cssText = "display:inline-flex;align-items:center;gap:5px;flex-wrap:wrap;";
+    if (parsed.pill) {
+      const pillEl = document.createElement("span");
+      pillEl.className = "mc-prefix-pill";
+      pillEl.style.setProperty("--pill-color", parsed.pill.color);
+      pillEl.textContent = parsed.pill.text;
+      leftHead.appendChild(pillEl);
+    }
+
     const userSpan = document.createElement("span"); userSpan.className = "chat-user";
     if (flareType === "vip") { userSpan.style.color = "#ffaa00"; userSpan.textContent = `[★ VIP FLARE] ${sender}`; }
     else if (flareType === "mod") { userSpan.style.color = "#ff4444"; userSpan.textContent = `[🛡️ DEV FLARE] ${sender}`; }
@@ -424,47 +599,40 @@
       userSpan.textContent = `${isMod ? "[🛡️] " : ""}${isVip ? "[★] " : ""}${sender}`;
     }
     userSpan.style.cursor = "pointer"; userSpan.onclick = () => window.insertChatMention?.(`@${sender}`);
+    leftHead.appendChild(userSpan);
+
     const timeSpan = document.createElement("span"); timeSpan.className = "chat-time"; timeSpan.textContent = formatChatTimestamp(tsMs);
-    header.append(userSpan, timeSpan);
+    header.append(leftHead, timeSpan);
 
     const msgSpan = document.createElement("div"); msgSpan.className = "mc-msg-body";
-    const { frag, mentionedMe } = buildRichFragment(text, true);
+    const { frag, mentionedMe } = buildRichFragment(parsed.text, true);
     msgSpan.appendChild(frag);
     if (mentionedMe) {
       line.classList.add("mc-mentioned-line");
       const isFresh = !isHistory && (Date.now() - tsMs < 15000);
       const isNotSelf = sender.toLowerCase() !== window.getMyGorillaName().toLowerCase() && sender.toLowerCase() !== window.getAccountUsername().toLowerCase();
-      if (isFresh && isNotSelf) triggerMentionNotification(sender, currentRoomId, text);
+      if (isFresh && isNotSelf) triggerMentionNotification(sender, currentRoomId, parsed.text);
     }
     line.append(header, msgSpan); box.appendChild(line); box.scrollTop = box.scrollHeight;
     if (!isHistory && window.gtagMods?.chatnotify && typeof playTerminalSfx === "function") playTerminalSfx("click");
   }
 
-  function appendSharedHudCard(sender, hudTitle, encodedPayload, isVip = false, nameColor = "", tsMs = Date.now(), isMod = false) {
-    const box = document.getElementById("chat-messages");
-    if (!box) return;
-    const card = document.createElement("div"); card.className = "chat-hud-share-card";
-    const header = document.createElement("div"); header.className = "chat-hud-share-header";
-    const senderSpan = document.createElement("span"); senderSpan.className = "chat-user";
-    if (nameColor && /^#[0-9a-fA-F]{6}$/.test(nameColor)) senderSpan.style.color = nameColor;
-    senderSpan.textContent = `${isMod ? "[🛡️] " : ""}${isVip ? "[★] " : ""}${sender} • ${formatChatTimestamp(tsMs)}`;
-    const tagSpan = document.createElement("span"); tagSpan.className = "chat-hud-share-badge"; tagSpan.textContent = "HUD STUDIO";
-    header.append(senderSpan, tagSpan);
-    const bodyRow = document.createElement("div"); bodyRow.className = "chat-hud-share-body";
-    const titleEl = document.createElement("span"); titleEl.className = "chat-hud-share-title"; titleEl.textContent = hudTitle;
-    const installBtn = document.createElement("button"); installBtn.className = "gtag-btn chat-hud-install-btn"; installBtn.textContent = "INSTALL HUD";
-    installBtn.onclick = () => { window.playTerminalSfx?.("open"); if (window.importSharedHudMenu?.(encodedPayload)) window.openGorillaApp?.("hudstudio"); };
-    bodyRow.append(titleEl, installBtn); card.append(header, bodyRow); box.appendChild(card); box.scrollTop = box.scrollHeight;
-  }
   function getMyTelemetryPayload() {
     const menu = window.currentGorillaActiveMenu || "IN-GAME";
-    if (!window.isRoomStatusEnabled()) return { menu, room: "HIDDEN", zone: "HIDDEN" };
-    return { menu, room: window.currentPhotonTelemetry?.code || "NONE", zone: window.currentPhotonTelemetry?.zone || "STUMP" };
+    const elo = window.getMyEloDisplay?.() ?? 0;
+    const act = window.getEquippedStatusActivity?.() || "";
+    const it = window.currentPhotonTelemetry?.isTagged ? "1" : "0";
+    if (!window.isRoomStatusEnabled()) return { menu, room: "HIDDEN", zone: "HIDDEN", elo, act, it };
+    return { menu, room: window.currentPhotonTelemetry?.code || "NONE", zone: window.currentPhotonTelemetry?.zone || "STUMP", elo, act, it };
   }
 
   function refreshLeaderboardAndTargets() {
     const now = Date.now(), me = window.getMyGorillaName(), myTel = getMyTelemetryPayload();
-    onlinePlayers.set(me.toLowerCase(), { name: me, isVip: Boolean(activeToken && !isNormalAccount), isMod: Boolean(modFeaturesUnlocked), menu: myTel.menu, room: myTel.room, zone: myTel.zone, lastSeen: now });
+    onlinePlayers.set(me.toLowerCase(), {
+      name: me, isVip: Boolean(activeToken && !isNormalAccount), isMod: Boolean(modFeaturesUnlocked),
+      menu: myTel.menu, room: myTel.room, zone: myTel.zone,
+      elo: myTel.elo, act: myTel.act, it: myTel.it === "1", lastSeen: now
+    });
     for (const [key, info] of onlinePlayers.entries()) { if (now - info.lastSeen > 65000 && key !== me.toLowerCase()) onlinePlayers.delete(key); }
     const lbList = document.getElementById("lb-list"), lbCount = document.getElementById("lb-count");
     if (lbCount) lbCount.textContent = `${onlinePlayers.size} ONLINE`;
@@ -473,8 +641,15 @@
       onlinePlayers.forEach((info) => {
         const row = document.createElement("div"), isSelf = info.name.toLowerCase() === me.toLowerCase();
         row.className = `lb-row ${isSelf ? "self-entry" : ""}`;
-        const statusTag = (info.room && info.room !== "HIDDEN") ? `${info.room} • ${info.zone}` : (isSelf ? "YOU" : "ONLINE");
-        row.innerHTML = `<span>${info.isMod ? "[🛡️] " : ""}${info.isVip ? "[★] " : ""}${info.name}</span><span style="font-size:6.5px;color:#9cff9c;">${statusTag}</span>`;
+        const rk = window.resolveEloRank?.(info.elo ?? 0);
+        const roomPart = (info.room && info.room !== "HIDDEN") ? info.room : (isSelf ? "YOU" : "ON");
+        const meta = `${rk ? `${rk.badge} ` : ""}${Math.round(info.elo ?? 0)}${info.it ? " [IT]" : ""}${info.act ? ` • ${info.act}` : ""} • ${roomPart}`;
+        const left = document.createElement("span");
+        left.textContent = `${info.isMod ? "[🛡️] " : ""}${info.isVip ? "[★] " : ""}${info.name}`;
+        const right = document.createElement("span");
+        right.style.cssText = "font-size:6px;color:#9cff9c;";
+        right.textContent = meta;
+        row.append(left, right);
         lbList.appendChild(row);
       });
     }
@@ -493,10 +668,9 @@
   function sendPresenceHeartbeat() {
     if (!activeToken || !relayRoomId) return;
     const t = getMyTelemetryPayload();
-    sendRoomText(relayRoomId, `[PRESENCE|${window.getMyGorillaName()}|${!isNormalAccount ? "1" : "0"}|${modFeaturesUnlocked ? "1" : "0"}|${t.menu}|${t.room}|${t.zone}]`).catch(() => {});
+    sendRoomText(relayRoomId, `[PRESENCE|${window.getMyGorillaName()}|${!isNormalAccount ? "1" : "0"}|${modFeaturesUnlocked ? "1" : "0"}|${t.menu}|${t.room}|${t.zone}|${t.elo}|${t.act}|${t.it}]`).catch(() => {});
     refreshLeaderboardAndTargets();
   }
-
   function applyTempBanState() {
     const screen = document.getElementById("gtag-tempban-screen"), timerText = document.getElementById("tempban-timer-text"), reasonText = document.getElementById("tempban-reason-text");
     const banUntil = parseInt(localStorage.getItem("gtag_tempban_until") || "0", 10);
@@ -514,15 +688,20 @@
   }
 
   function startTempBanWatchdog() { applyTempBanState(); if (!tempBanInterval) tempBanInterval = setInterval(applyTempBanState, 1000); }
+
   function handleRelayPacket(senderUserId, body, tsMs = Date.now()) {
     const isStalePacket = (tsMs && tsMs < PAGE_BOOT_TIME - 2000) || (Date.now() - tsMs > 12000);
     const me = window.getMyGorillaName().toLowerCase(), rawUser = window.getAccountUsername().toLowerCase();
     const isMeTarget = (t) => { const low = (t || "").toLowerCase(); return low === me || low === rawUser; };
 
     if (body.startsWith("[PRESENCE|") && body.endsWith("]")) {
-      const [name, vipFlag, modFlag, menu, room, zone] = body.slice(10, -1).split("|");
+      const [name, vipFlag, modFlag, menu, room, zone, eloRaw, act, itFlag] = body.slice(10, -1).split("|");
       if (name) {
-        onlinePlayers.set(name.toLowerCase(), { name, isVip: vipFlag === "1", isMod: modFlag === "1", menu: menu || "IN-GAME", room: room || "NONE", zone: zone || "STUMP", lastSeen: tsMs || Date.now() });
+        onlinePlayers.set(name.toLowerCase(), {
+          name, isVip: vipFlag === "1", isMod: modFlag === "1",
+          menu: menu || "IN-GAME", room: room || "NONE", zone: zone || "STUMP",
+          elo: Number(eloRaw) || 0, act: act || "", it: itFlag === "1", lastSeen: tsMs || Date.now()
+        });
         refreshLeaderboardAndTargets();
       }
       return;
@@ -569,6 +748,7 @@
     }
     if (body.startsWith("[BANANA_SET|")) window.handleBananaRelayPacket?.(body);
   }
+
   function processTimelineEvent(roomId, ev, isHistory = false) {
     if (!ev || ev.type !== "m.room.message" || !ev.content?.body) return;
     const seen = getRoomSeenSet(roomId);
@@ -594,16 +774,17 @@
     }
     if (!isHistory) {
       const prev = onlinePlayers.get(displaySender.toLowerCase());
-      onlinePlayers.set(displaySender.toLowerCase(), { name: displaySender, isVip: isVip || Boolean(prev?.isVip), isMod: isMod || Boolean(prev?.isMod), menu: prev?.menu || "IN-GAME", room: prev?.room || "NONE", zone: prev?.zone || "STUMP", lastSeen: Date.now() });
+      onlinePlayers.set(displaySender.toLowerCase(), {
+        name: displaySender, isVip: isVip || Boolean(prev?.isVip), isMod: isMod || Boolean(prev?.isMod),
+        menu: prev?.menu || "IN-GAME", room: prev?.room || "NONE", zone: prev?.zone || "STUMP",
+        elo: prev?.elo ?? 0, act: prev?.act || "", it: Boolean(prev?.it), lastSeen: Date.now()
+      });
       refreshLeaderboardAndTargets();
     }
     const flareMatch = displayText.match(/^\[FLARE\|(vip|mod)\|([^|\]]+)\|(.*)\]$/);
     if (flareMatch) { const [, fType, fSender, fMsg] = flareMatch; appendChatLine(fSender, fMsg, fType === "vip", fType === "vip" ? "#ffaa00" : "#ff4444", tsMs, fType, isHistory, fType === "mod"); return; }
-    const hudShareMatch = displayText.match(/^\[HUD_SHARE\|([^|\]]+)\|([A-Za-z0-9+/=]+)\]$/);
-    if (hudShareMatch) { appendSharedHudCard(displaySender, hudShareMatch[1], hudShareMatch[2], isVip, nameColor, tsMs, isMod); return; }
     appendChatLine(displaySender, displayText, isVip, nameColor, tsMs, "", isHistory, isMod);
   }
-
   async function startMatrixSyncLoop() {
     if (isSyncRunning || !activeToken) return;
     isSyncRunning = true;
@@ -639,9 +820,11 @@
     if (joinedRooms.length === 0) { generalRoomId = await resolveAndJoinRoom(GENERAL_ROOM_ALIAS); if (generalRoomId) joinedRooms.push({ id: generalRoomId, name: "#GENERAL", readOnly: false }); }
     currentRoomId = generalRoomId; renderRoomSidebar(); await loadRoomHistory(currentRoomId, 100);
     await window.GorillaStorage?.pullFromCloud?.();
+    await window.syncEloAndEvents?.();
     updateAccountStatusUI(); window.renderFriendsList?.(); sendPresenceHeartbeat();
     clearInterval(heartbeatTimer); heartbeatTimer = setInterval(sendPresenceHeartbeat, 20000); startMatrixSyncLoop();
   }
+
   window.sendVipBroadcastFlare = async () => {
     if (!isNormalAccount && activeToken && relayRoomId) {
       const i = document.getElementById("vip-flare-input"), m = (i?.value || "").trim(); if (!m) return;
@@ -650,7 +833,6 @@
       if (generalRoomId) await sendRoomText(generalRoomId, `[FLARE|vip|${window.getMyGorillaName()}|${m}]`);
     }
   };
-
   window.sendModBroadcastFlare = async () => {
     if (modFeaturesUnlocked && relayRoomId) {
       const i = document.getElementById("mod-flare-input"), m = (i?.value || "").trim(); if (!m) return;
@@ -665,7 +847,11 @@
     if (activeRoom?.readOnly && !modFeaturesUnlocked) { window.playTerminalSfx?.("error"); window.triggerModToast?.("MOD ONLY ROOM", `ONLY MODS CAN TYPE IN ${activeRoom.name}.`); return; }
     const input = document.getElementById("chat-input"), raw = (input?.value || "").trim(); if (!raw || !currentRoomId || !activeToken) return;
     input.value = ""; document.getElementById("chat-emoji-picker")?.classList.add("gtag-hidden"); document.getElementById("chat-mention-popup")?.classList.add("gtag-hidden");
-    const prefixTag = window.getBananaChatTags?.() || "", formattedMsg = prefixTag ? `${prefixTag} ${raw}` : raw, nameCol = window.getPremiumNameColor?.() || "";
+    const tagMeta = window.getBananaChatTagMeta?.();
+    const prefixTok = tagMeta ? `[${tagMeta.text}|${tagMeta.color}] ` : "";
+    const msgFx = window.getEquippedMsgFx?.() || "";
+    const fxTail = msgFx ? ` [MSGFX|${msgFx}]` : "";
+    const formattedMsg = `${prefixTok}${raw}${fxTail}`, nameCol = window.getPremiumNameColor?.() || "";
     const outbound = modFeaturesUnlocked ? `[MOD|${window.getMyGorillaName()}|${nameCol}] ${formattedMsg}` : isNormalAccount ? `[STUMP|${window.getMyGorillaName()}|${nameCol}] ${formattedMsg}` : formattedMsg;
     await sendRoomText(currentRoomId, outbound);
   };
@@ -693,7 +879,6 @@
       setLoginError(""); await enterConnectedSession(); await window.GorillaStorage?.pushToCloud?.();
     } catch (_) { setLoginError("NETWORK ERROR."); }
   };
-
   window.loginNormalAccount = async function (autoUser = "", autoHash = "") {
     await window.loadGorillaTokens();
     const relayToken = tokenConfig.guestRelayToken, relayUser = tokenConfig.guestRelayUser || "@meebo:matrix.org";
@@ -712,6 +897,7 @@
       setLoginError(""); await enterConnectedSession(); return true;
     } catch (_) { return false; }
   };
+
   window.loginElementAccount = async function () {
     const userInput = (document.getElementById("matrix-user-input")?.value || "").trim(), passInput = document.getElementById("matrix-pass-input")?.value || "";
     if (!userInput || !passInput) { setLoginError("ENTER ELEMENT USERNAME & PASSWORD."); return; }
@@ -743,20 +929,12 @@
     updateAccountStatusUI(); if (reason) setLoginError(reason); window.toggleOverlay?.(true, "chat");
   };
 
-  window.sendSharedHudMenuPacket = async function (hudTitle, encodedPayload) {
-    const targetRoom = currentRoomId || generalRoomId;
-    if (!activeToken || !targetRoom || !encodedPayload) return false;
-    const packet = `[HUD_SHARE|${String(hudTitle || "CUSTOM HUD").replace(/[\[\]|]/g, "").trim().slice(0, 22)}|${encodedPayload}]`;
-    const outbound = modFeaturesUnlocked ? `[MOD|${window.getMyGorillaName()}|${window.getPremiumNameColor?.() || ""}] ${packet}` : isNormalAccount ? `[STUMP|${window.getMyGorillaName()}|${window.getPremiumNameColor?.() || ""}] ${packet}` : packet;
-    return await sendRoomText(targetRoom, outbound);
-  };
-
   function applyCachedModPortalState() {
     modFeaturesUnlocked = localStorage.getItem(MOD_CACHE_KEY) === "1";
     document.getElementById("modfeatures-locked-view")?.classList.toggle("gtag-hidden", modFeaturesUnlocked);
     document.getElementById("modfeatures-unlocked-view")?.classList.toggle("gtag-hidden", !modFeaturesUnlocked);
     updateChatInputLockState();
-    if (modFeaturesUnlocked) { window.renderModFeaturesTargetList?.(); sendPresenceHeartbeat(); }
+    if (modFeaturesUnlocked) { window.renderModFeaturesTargetList?.(); window.renderModTestingLog?.(); sendPresenceHeartbeat(); }
   }
 
   window.unlockModFeatures = async function () {
@@ -768,7 +946,6 @@
   };
 
   window.lockModFeatures = function () { localStorage.removeItem(MOD_CACHE_KEY); window.stopCctvStream?.(); applyCachedModPortalState(); sendPresenceHeartbeat(); };
-
   window.renderModFeaturesTargetList = function () {
     const list = document.getElementById("modfeatures-target-list"), label = document.getElementById("modfeatures-selected-label");
     if (!list) return;
