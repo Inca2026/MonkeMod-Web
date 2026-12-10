@@ -110,7 +110,6 @@
       window.currentPhotonTelemetry.ev8Count = 0;
     }
 
-    }
     function syncDerivedTelemetry(emitTagKind = "", extra = {}) {
       const t = window.currentPhotonTelemetry;
       t.actorCount = t.code === "NONE" ? 0 : (t.ev8Count || Math.max(roomActors.size, 1));
