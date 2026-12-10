@@ -138,39 +138,53 @@
       }
     }
 
-    function readPhotonInt(bytes, idx) {
-      if (idx + 4 > bytes.length) return null;
-      return (bytes[idx] << 24) | (bytes[idx + 1] << 16) | (bytes[idx + 2] << 8) | bytes[idx + 3];
+    function readVarUint(bytes, idx) {
+      let val = 0, shift = 0, p = idx;
+      while (p < bytes.length && shift < 35) {
+        const b = bytes[p++];
+        val |= (b & 0x7F) << shift;
+        if ((b & 0x80) === 0) return { val, next: p };
+        shift += 7;
+      }
+      return null;
     }
-    function extractActorsFromBytes(bytes) {
-      for (let i = 3; i < bytes.length - 3; i++) {
+    function readActorParam(bytes, idx) {
+      const t = bytes[idx];
+      if (t === 0x0B) {
+        const u = readVarUint(bytes, idx + 1);
+        return u ? u.val : null;
+      }
+      if (t === 0x69 && idx + 5 <= bytes.length) {
+        return (bytes[idx + 1] << 24) | (bytes[idx + 2] << 16) | (bytes[idx + 3] << 8) | bytes[idx + 4];
+      }
+      return null;
+    }
+    function extractActorsFromBytes(bytes, opCode, msgType) {
+      const setLocal = opCode === 226 && msgType === 3;
+      for (let i = 3; i < bytes.length - 2; i++) {
         const k = bytes[i], t = bytes[i + 1];
-        if (k === 0xFE && t === 0x69 && i + 6 <= bytes.length) {
-          const nr = readPhotonInt(bytes, i + 2);
-          if (nr > 0 && nr < 256) {
-            window.currentPhotonTelemetry.actorNr = nr;
-            roomActors.add(nr);
+        if (k === 0xFE) {
+          const nr = readActorParam(bytes, i + 1);
+          if (nr > 0 && nr < 512) {
+            if (setLocal) window.currentPhotonTelemetry.actorNr = nr;
+            if (opCode !== 254) roomActors.add(nr);
           }
-        } else if (k === 0xFC && t === 0x79 && i + 5 <= bytes.length) {
-          const n = (bytes[i + 2] << 8) | bytes[i + 3], et = bytes[i + 4];
-          if (et === 0x69 && n > 0 && n <= 25 && i + 5 + n * 4 <= bytes.length) {
-            for (let j = 0; j < n; j++) {
-              const id = readPhotonInt(bytes, i + 5 + j * 4);
-              if (id > 0 && id < 256) roomActors.add(id);
+        } else if (k === 0xFC && t === 0x49 && i + 3 <= bytes.length) {
+          const n = bytes[i + 2];
+          if (n > 0 && n <= 32) {
+            const parsed = [];
+            let p = i + 3;
+            for (let j = 0; j < n && p < bytes.length; j++) {
+              const u = readVarUint(bytes, p);
+              if (!u) break;
+              const id = (u.val >>> 1) ^ -(u.val & 1);
+              if (id > 0 && id < 512) parsed.push(id);
+              p = u.next;
             }
-          }
-        } else if (k === 0xFC && t === 0x7A && i + 4 <= bytes.length) {
-          const n = (bytes[i + 2] << 8) | bytes[i + 3];
-          let p = i + 4;
-          for (let j = 0; j < n && p + 5 <= bytes.length && n <= 25; j++) {
-            if (bytes[p] === 0x69) {
-              const id = readPhotonInt(bytes, p + 1);
-              if (id > 0 && id < 256) roomActors.add(id);
-              p += 5;
-            } else if (bytes[p] === 0x62) {
-              if (bytes[p + 1] > 0) roomActors.add(bytes[p + 1]);
-              p += 2;
-            } else break;
+            if (parsed.length === n) {
+              roomActors.clear();
+              parsed.forEach((id) => roomActors.add(id));
+            }
           }
         }
       }
@@ -243,13 +257,14 @@
       }
       if (opCode === 254 && msgType === 2) { updateTelemetry("NONE", "LEFT ROOM"); return; }
       if (opCode === 255 && msgType === 4) {
-        extractActorsFromBytes(bytes);
+        extractActorsFromBytes(bytes, opCode, msgType);
         recordPhotonEvent("ACTOR_JOIN", `ACTOR JOINED (total=${roomActors.size})`);
         syncDerivedTelemetry();
       } else if (opCode === 254 && msgType === 4) {
-        for (let i = 3; i < bytes.length - 5; i++) {
-          if (bytes[i] === 0xFE && bytes[i + 1] === 0x69) {
-            const leftId = readPhotonInt(bytes, i + 2);
+        extractActorsFromBytes(bytes, opCode, msgType);
+        for (let i = 3; i < bytes.length - 2; i++) {
+          if (bytes[i] === 0xFE) {
+            const leftId = readActorParam(bytes, i + 1);
             if (leftId) { roomActors.delete(leftId); infectedActors.delete(leftId); }
           }
         }
@@ -257,7 +272,7 @@
         syncDerivedTelemetry();
       }
       if ((opCode === 225 || opCode === 226 || opCode === 227) && (msgType === 2 || msgType === 3)) {
-        extractActorsFromBytes(bytes);
+        extractActorsFromBytes(bytes, opCode, msgType);
         for (let i = 3; i < bytes.length - 4; i++) {
           if (bytes[i] !== 0xFF) continue;
           let roomStr = "";
@@ -272,9 +287,12 @@
           if (/^[A-Z0-9_-]{1,20}$/.test(cleanRoom)) { updateTelemetry(cleanRoom, "CONNECTED"); break; }
         }
       }
-      if (opCode === 252 || opCode === 253) inspectTagSignals(bytes, ascii, isOutgoing);
+      if (opCode === 252 || opCode === 253) {
+        extractActorsFromBytes(bytes, opCode, msgType);
+        inspectTagSignals(bytes, ascii, isOutgoing);
+        syncDerivedTelemetry();
+      }
     }
-
     function handlePacketData(data, isOutgoing = false) {
       try {
         if (data instanceof ArrayBuffer) parsePhotonBytes(new Uint8Array(data), isOutgoing);
@@ -295,6 +313,7 @@
       window.WebSocket.prototype = OrigWS.prototype;
     }
   })();
+
   const onlinePlayers = new Map(), roomSeenEventIds = new Map(), customEmojiMap = new Map();
   window.GorillaOnlinePlayers = onlinePlayers;
   let emojiCatalog = [], activeEmojiCategory = "All";
@@ -369,7 +388,6 @@
       picker.appendChild(btn);
     });
   }
-
   window.toggleChatEmojiPicker = function () {
     const picker = document.getElementById("chat-emoji-picker");
     if (!picker) return;
@@ -383,6 +401,7 @@
     if (!picker) return;
     renderEmojiPickerInto(pickerId, inputId); picker.classList.toggle("gtag-hidden"); window.playTerminalSfx?.("click");
   };
+
   function getMyIdentityAliases() {
     const aliases = new Set(["everyone"]);
     const disp = (window.getMyGorillaName?.() || "").toLowerCase().replace(/[^a-z0-9_-]/g, "");
@@ -468,7 +487,6 @@
     for (let i = 0; i < raw.length; i++) { h ^= raw.charCodeAt(i); h = Math.imul(h, 16777619); }
     return (h >>> 0).toString(16);
   }
-
   function getAuthHeaders(json = true, overrideToken = "") {
     const headers = { Authorization: `Bearer ${overrideToken || activeToken}` };
     if (json) headers["Content-Type"] = "application/json";
@@ -499,6 +517,7 @@
     if (aboutEl) aboutEl.textContent = statusText;
     if (setEl) setEl.textContent = statusText;
   }
+
   async function resolveAndJoinRoom(aliasOrId, overrideToken = "") {
     const tok = overrideToken || activeToken;
     if (!tok || !aliasOrId) return "";
