@@ -479,3 +479,19 @@ input[type="range"] { accent-color: var(--os-accent); cursor: pointer; }
 .rarity-legendary { --rc: #fb923c; }
 .rarity-mythic { --rc: #facc15; }
 .banana-buy-btn.equipped { border-color: #38bdf8; color: #38bdf8; background: #0c2233; }
+.perk-chat-bar { display: none; gap: 4px; flex-wrap: wrap; margin-bottom: 5px; }
+.perk-chip { background: #111827; color: #cbd5e1; border: 1px solid #334155; border-radius: 5px; padding: 3px 6px; font-family: 'Press Start 2P', monospace; font-size: 5.5px; cursor: pointer; }
+.perk-chip.active { border-color: #34d399; color: #34d399; }
+.perk-chip.perk-undo { border-color: #f43f5e; color: #fda4af; }
+.perk-spoiler { background: #1e293b; color: transparent; border-radius: 3px; padding: 0 3px; cursor: pointer; }
+.perk-spoiler.revealed { color: inherit; background: rgba(255, 255, 255, 0.08); }
+.perk-word-hit { border-left: 3px solid #facc15; background: rgba(250, 204, 21, 0.09); }
+.perk-compact-feed .mc-msg-card { display: flex; gap: 6px; align-items: baseline; padding: 3px 6px; }
+.perk-compact-feed .mc-msg-header { margin-bottom: 0; flex-shrink: 0; }
+.perk-idle-dim { opacity: 0.45; transition: opacity 200ms ease; }
+.perk-drawer { display: none; gap: 4px; flex-wrap: wrap; padding: 5px; margin-bottom: 5px; background: #0b101b; border: 1px solid #334155; border-radius: 6px; max-height: 78px; overflow-y: auto; }
+.perk-drawer.open { display: flex; }
+.perk-bookmark { font-size: 5.5px; color: #facc15; text-align: center; padding: 3px 0; cursor: pointer; }
+.perk-mini-shell { max-width: 340px !important; max-height: 180px !important; }
+.perk-kiosk button:not(.perk-chip) { pointer-events: none; opacity: 0.65; }
+.perk-saver { position: absolute; right: 12px; bottom: 12px; padding: 4px 8px; background: #090d16; border: 1px solid #34d399; color: #34d399; font-size: 7px; pointer-events: none; }
